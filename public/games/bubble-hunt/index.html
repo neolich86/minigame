@@ -13,6 +13,11 @@ html,body{height:100%;overflow:hidden;background:#2a3554;font-family:system-ui,-
 #cv{display:block;width:100%;flex:1 1 auto;min-height:0;touch-action:none}
 #pad{height:146px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:8px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#4a5c94,#3a4a78);border-top:4px solid #2a3560}
 .b{border:0;background:none;color:#fff;font:inherit;font-weight:900;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative}
+.strip{position:relative;flex:1;height:100%;border-radius:22px;background:rgba(20,28,60,.35);border:2px dashed rgba(255,255,255,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden}
+.hint{display:flex;align-items:center;gap:10px;font-size:14px;color:#dfe7ff}.hint img{width:26px;height:26px;opacity:.8}
+.sub{font-size:12px;color:#aebbe6;font-weight:700}
+.thumb{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.22);border:3px solid rgba(255,255,255,.5);transform:translate(-50%,-50%);pointer-events:none;display:none}
+.mode{width:64px;height:64px;font-size:12px;line-height:1.25;border-style:solid;border-width:12px 12px 16px;border-image:url(/games/bubble-hunt/a/ui_yellow_square.png) 14 14 18 fill / 12px 12px 16px stretch;color:#7a4a00;padding:0}
 .mv{width:90px;height:90px;border-style:solid;border-width:14px 14px 18px;border-image:url(/games/bubble-hunt/a/ui_blue_square.png) 14 14 18 fill / 14px 14px 18px stretch}
 .mv img{width:34px;height:34px;image-rendering:auto;margin-top:-2px}
 .mv.on,.fire.on{transform:translateY(4px);filter:brightness(.92)}
@@ -36,8 +41,8 @@ html,body{height:100%;overflow:hidden;background:#2a3554;font-family:system-ui,-
 <body>
 <div id="app">
   <canvas id="cv"></canvas>
-  <div id="pad"><button class="b mv" id="bl"><img src="/games/bubble-hunt/a/ui_arrow_basic_w.png" alt="왼쪽"></button><button class="b mv" id="br"><img src="/games/bubble-hunt/a/ui_arrow_basic_e.png" alt="오른쪽"></button><span class="sp"></span><button class="b fire" id="bf"><img src="/games/bubble-hunt/a/ui_arrow_decorative_n.png" alt="">발사<small id="wpn">작살</small></button></div>
-  <div class="ov" id="ov"><div class="panel"><h1 id="ovT">BUBBLE HUNT<small>방울 사냥꾼</small></h1><p id="ovP">작살을 위로 쏴서 방울을 터뜨리세요.<br>큰 방울은 맞으면 <b>둘로 쪼개져요</b>.<br>모두 터뜨리면 다음 무대! 방울에 닿으면 목숨 −1</p>
+  <div id="pad"><div class="strip"><div class="hint"><img src="/games/bubble-hunt/a/ui_arrow_basic_w.png" alt=""><span>엄지로 <b>좌우로 밀어서</b> 이동</span><img src="/games/bubble-hunt/a/ui_arrow_basic_e.png" alt=""></div><div class="sub"><span id="wpn">작살</span> · <span id="modeTx">자동 발사</span></div><div class="thumb" id="thumb"></div></div><button class="b mode" id="modeB">발사<br>방식</button></div>
+  <div class="ov" id="ov"><div class="panel"><h1 id="ovT">BUBBLE HUNT<small>방울 사냥꾼</small></h1><p id="ovP"><b>엄지 하나로</b> 좌우로 밀어서 움직여요. 작살은 저절로 위로 쏴져요.<br>큰 방울은 맞으면 <b>둘로 쪼개져요</b>.<br>모두 터뜨리면 다음 무대! 방울에 닿으면 목숨 −1</p>
     <div class="items" id="ovI"><span><i style="background-image:url(/games/bubble-hunt/a/ui_yellow_round.png)">x2</i>쌍작살 · 두 발</span><span><i style="background-image:url(/games/bubble-hunt/a/ui_red_round.png)">P</i>고정 작살 · 3초</span><span><i style="background-image:url(/games/bubble-hunt/a/ui_green_round.png)">G</i>연발총 · 꾹 누르기</span><span><i style="background-image:url(/games/bubble-hunt/a/ui_blue_round.png)">II</i>시계 · 4초 멈춤</span><span><i id="ic_bomb"></i>폭탄 · 모두 쪼갬</span><span><i id="ic_star"></i>별 · 방어막</span><span><i id="ic_heart"></i>하트 · 목숨 +1</span><span><i id="ic_gem"></i>보석 · 500점</span></div>
     <button id="ovB">시작</button></div></div>
 </div>
@@ -76,7 +81,19 @@ function loadStage(i) {
 const keys = { l: 0, r: 0, f: 0 }; let firePressed = false;
 function hold(id, k) { const el = document.getElementById(id); const on = (e) => { e.preventDefault(); keys[k] = 1; el.classList.add('on'); if (k === 'f') firePressed = true; }; const off = (e) => { e.preventDefault(); keys[k] = 0; el.classList.remove('on'); };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off); }
-hold('bl', 'l'); hold('br', 'r'); hold('bf', 'f');
+// 한 손 조작: 화면(게임판·아래 띠) 어디든 엄지로 좌우로 밀면 이동. 발사는 자동 또는 손을 떼면.
+let mode = localStorage.getItem('bh_mode') || 'auto', drag = null, tx = null;
+const thumb = document.getElementById('thumb');
+function setMode(m) { mode = m; localStorage.setItem('bh_mode', m); document.getElementById('modeTx').textContent = m === 'auto' ? '자동 발사' : '손 떼면 발사'; }
+setMode(mode);
+document.getElementById('modeB').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); setMode(mode === 'auto' ? 'release' : 'auto'); msg = { t: mode === 'auto' ? '자동 발사' : '손 떼면 발사', life: 1.2 }; });
+const area = document.getElementById('app');
+area.addEventListener('pointerdown', (e) => { if (state !== 'play' || e.target.closest('.ov,#modeB')) return; e.preventDefault(); drag = { id: e.pointerId, x: e.clientX, moved: 0, t: performance.now() }; tx = P.x; try { area.setPointerCapture(e.pointerId); } catch (er) {}
+  const r = document.getElementById('pad').getBoundingClientRect(); if (e.clientY > r.top) { thumb.style.display = 'block'; thumb.style.left = e.clientX - r.left - 16 + 'px'; thumb.style.top = e.clientY - r.top - 8 + 'px'; } });
+area.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; const dx = (e.clientX - drag.x) / SC * 1.4; drag.x = e.clientX; drag.moved += Math.abs(dx); tx = clamp((tx ?? P.x) + dx, 14, AW - 14);
+  const r = document.getElementById('pad').getBoundingClientRect(); thumb.style.left = e.clientX - r.left - 16 + 'px'; });
+const endDrag = (e) => { if (!drag || e.pointerId !== drag.id) return; if (mode === 'release' && state === 'play') firePressed = true; drag = null; tx = null; thumb.style.display = 'none'; };
+area.addEventListener('pointerup', endDrag); area.addEventListener('pointercancel', endDrag);
 addEventListener('keydown', (e) => { if (e.repeat) return; if (e.key === 'ArrowLeft' || e.key === 'a') keys.l = 1; if (e.key === 'ArrowRight' || e.key === 'd') keys.r = 1; if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'z') { keys.f = 1; firePressed = true; } });
 addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'a') keys.l = 0; if (e.key === 'ArrowRight' || e.key === 'd') keys.r = 0; if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'z') keys.f = 0; });
 const WNAME = { wire: '작살', double: '쌍작살', power: '고정 작살', gun: '연발총' };
@@ -112,10 +129,10 @@ function update(dt) {
   if (state !== 'play') return;
   T -= dt; if (T <= 0) return die('시간 초과!');
   // 플레이어
-  P.vx = (keys.r - keys.l) * 125; if (P.vx) P.face = Math.sign(P.vx); P.x = clamp(P.x + P.vx * dt, 14, AW - 14); P.walk += Math.abs(P.vx) * dt;
+  P.vx = (keys.r - keys.l) * 125; if (tx != null && !P.vx) { const d = tx - P.x; P.vx = Math.abs(d) < 2 ? 0 : Math.sign(d) * Math.min(150, Math.abs(d) * 12); } if (P.vx) P.face = Math.sign(P.vx); P.x = clamp(P.x + P.vx * dt, 14, AW - 14); P.walk += Math.abs(P.vx) * dt;
   for (const b of blocks) if (b.y + b.h > FLOOR() - P.h && P.x + 9 > b.x && P.x - 9 < b.x + b.w) P.x = P.x < b.x + b.w / 2 ? b.x - 9 : b.x + b.w + 9;
   P.inv = Math.max(0, P.inv - dt); P.cool -= dt; P.shoot = Math.max(0, P.shoot - dt);
-  if (firePressed || (keys.f && P.weapon === 'gun')) fire(); firePressed = false;
+  if (firePressed || (keys.f && P.weapon === 'gun') || mode === 'auto' || (mode === 'release' && drag && P.weapon === 'gun')) fire(); firePressed = false;
   // 작살·총알
   for (const w of wires) { if (w.k === 'shot') { w.top -= 520 * dt; w.y = w.top + 14; if (w.top < 0) w.dead = 1; }
     else if (!w.stuck) { w.top -= 330 * dt; let ceil = 0; for (const b of blocks) if (w.x > b.x && w.x < b.x + b.w && b.y + b.h < w.y0 && w.top <= b.y + b.h) { ceil = Math.max(ceil, b.y + b.h); if (b.brk) { b.dead = 1; score += 100; if (R() < 0.5) dropItem(b.x + b.w / 2, b.y + b.h); popFx({ s: 1, c: 'gold', x: b.x + b.w / 2, y: b.y }, true); } }
@@ -217,7 +234,7 @@ document.getElementById('ovB').onclick = () => { document.getElementById('ov').h
   state = 'play'; };
 let last = performance.now(); function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.033, (t - last) / 1000); last = t; update(dt); draw(); }
 loadStage(Number((location.search.match(/lv=(\d)/) || [])[1] || 0)); requestAnimationFrame(loop);
-window.__bh = { get S() { return { P, balls, wires, items, blocks, score, lives, state, T, lv }; }, start(i) { document.getElementById('ov').hidden = true; score = 0; lives = 3; loadStage(i || 0); state = 'play'; }, key(k, v) { keys[k] = v; if (k === 'f' && v) firePressed = true; }, item(k) { takeItem({ k, x: P.x, y: 100 }); }, drop(k, x) { items.push({ k, x, y: 60, vy: 0, life: 6 }); }, foe() { foeT = 0; } };
+window.__bh = { get S() { return { P, balls, wires, items, blocks, score, lives, state, T, lv }; }, start(i) { document.getElementById('ov').hidden = true; score = 0; lives = 3; loadStage(i || 0); state = 'play'; }, key(k, v) { keys[k] = v; if (k === 'f' && v) firePressed = true; }, item(k) { takeItem({ k, x: P.x, y: 100 }); }, drop(k, x) { items.push({ k, x, y: 60, vy: 0, life: 6 }); }, foe() { foeT = 0; }, mode(m) { setMode(m); }, drag(x) { tx = x; } };
 </script>
 </body>
 </html>
