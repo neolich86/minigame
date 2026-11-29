@@ -6,18 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>방울 사냥꾼 (샘플)</title>
 <style>
-@font-face{font-family:KF;src:url(a/kenney_future.ttf)}
+@font-face{font-family:KF;src:url(/games/bubble-hunt/a/kenney_future.ttf)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#2a3554;font-family:system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color:#fff}
 #app{position:relative;height:100%;width:min(100%,calc(100dvh*.5625));margin:0 auto;display:flex;flex-direction:column;background:#3a4a78}
 #cv{display:block;width:100%;flex:1 1 auto;min-height:0;touch-action:none}
 #pad{height:146px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:8px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#4a5c94,#3a4a78);border-top:4px solid #2a3560}
 .b{border:0;background:none;color:#fff;font:inherit;font-weight:900;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative}
-.mv{width:90px;height:90px;border-style:solid;border-width:14px 14px 18px;border-image:url(a/ui_blue_square.png) 14 14 18 fill / 14px 14px 18px stretch}
+.mv{width:90px;height:90px;border-style:solid;border-width:14px 14px 18px;border-image:url(/games/bubble-hunt/a/ui_blue_square.png) 14 14 18 fill / 14px 14px 18px stretch}
 .mv img{width:34px;height:34px;image-rendering:auto;margin-top:-2px}
 .mv.on,.fire.on{transform:translateY(4px);filter:brightness(.92)}
 .sp{flex:1}
-.fire{width:118px;height:118px;background:url(a/ui_red_round.png) center/100% 100% no-repeat;flex-direction:column;gap:0;padding-bottom:10px;font-size:19px;text-shadow:0 2px 0 rgba(120,20,20,.6)}
+.fire{width:118px;height:118px;background:url(/games/bubble-hunt/a/ui_red_round.png) center/100% 100% no-repeat;flex-direction:column;gap:0;padding-bottom:10px;font-size:19px;text-shadow:0 2px 0 rgba(120,20,20,.6)}
 .fire img{width:30px;height:30px;margin-bottom:-2px}
 .fire small{font-size:11px;font-weight:800;opacity:.95}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(20,26,50,.6);z-index:3;padding:22px}
@@ -28,7 +28,7 @@ html,body{height:100%;overflow:hidden;background:#2a3554;font-family:system-ui,-
 .ov .items{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px;color:#4a4f66;text-align:left;width:100%}
 .ov .items span{display:flex;align-items:center;gap:6px}
 .ov .items i{width:24px;height:24px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-family:KF,system-ui;font-weight:900;font-size:11px;color:#fff;background:center/100% 100% no-repeat}
-.ov button{border-style:solid;border-width:14px 18px 18px;border-image:url(a/ui_yellow_rectangle.png) 14 18 18 fill / 14px 18px 18px stretch;background:none;padding:2px 30px;font:inherit;font-size:18px;font-weight:900;color:#7a4a00;min-width:180px}
+.ov button{border-style:solid;border-width:14px 18px 18px;border-image:url(/games/bubble-hunt/a/ui_yellow_rectangle.png) 14 18 18 fill / 14px 18px 18px stretch;background:none;padding:2px 30px;font:inherit;font-size:18px;font-weight:900;color:#7a4a00;min-width:180px}
 .ov button:active{transform:translateY(3px)}
 [hidden]{display:none!important}
 </style>
@@ -36,9 +36,9 @@ html,body{height:100%;overflow:hidden;background:#2a3554;font-family:system-ui,-
 <body>
 <div id="app">
   <canvas id="cv"></canvas>
-  <div id="pad"><button class="b mv" id="bl"><img src="a/ui_arrow_basic_w.png" alt="왼쪽"></button><button class="b mv" id="br"><img src="a/ui_arrow_basic_e.png" alt="오른쪽"></button><span class="sp"></span><button class="b fire" id="bf"><img src="a/ui_arrow_decorative_n.png" alt="">발사<small id="wpn">작살</small></button></div>
+  <div id="pad"><button class="b mv" id="bl"><img src="/games/bubble-hunt/a/ui_arrow_basic_w.png" alt="왼쪽"></button><button class="b mv" id="br"><img src="/games/bubble-hunt/a/ui_arrow_basic_e.png" alt="오른쪽"></button><span class="sp"></span><button class="b fire" id="bf"><img src="/games/bubble-hunt/a/ui_arrow_decorative_n.png" alt="">발사<small id="wpn">작살</small></button></div>
   <div class="ov" id="ov"><div class="panel"><h1 id="ovT">BUBBLE HUNT<small>방울 사냥꾼</small></h1><p id="ovP">작살을 위로 쏴서 방울을 터뜨리세요.<br>큰 방울은 맞으면 <b>둘로 쪼개져요</b>.<br>모두 터뜨리면 다음 무대! 방울에 닿으면 목숨 −1</p>
-    <div class="items" id="ovI"><span><i style="background-image:url(a/ui_yellow_round.png)">x2</i>쌍작살 · 두 발</span><span><i style="background-image:url(a/ui_red_round.png)">P</i>고정 작살 · 3초</span><span><i style="background-image:url(a/ui_green_round.png)">G</i>연발총 · 꾹 누르기</span><span><i style="background-image:url(a/ui_blue_round.png)">II</i>시계 · 4초 멈춤</span><span><i id="ic_bomb"></i>폭탄 · 모두 쪼갬</span><span><i id="ic_star"></i>별 · 방어막</span><span><i id="ic_heart"></i>하트 · 목숨 +1</span><span><i id="ic_gem"></i>보석 · 500점</span></div>
+    <div class="items" id="ovI"><span><i style="background-image:url(/games/bubble-hunt/a/ui_yellow_round.png)">x2</i>쌍작살 · 두 발</span><span><i style="background-image:url(/games/bubble-hunt/a/ui_red_round.png)">P</i>고정 작살 · 3초</span><span><i style="background-image:url(/games/bubble-hunt/a/ui_green_round.png)">G</i>연발총 · 꾹 누르기</span><span><i style="background-image:url(/games/bubble-hunt/a/ui_blue_round.png)">II</i>시계 · 4초 멈춤</span><span><i id="ic_bomb"></i>폭탄 · 모두 쪼갬</span><span><i id="ic_star"></i>별 · 방어막</span><span><i id="ic_heart"></i>하트 · 목숨 +1</span><span><i id="ic_gem"></i>보석 · 500점</span></div>
     <button id="ovB">시작</button></div></div>
 </div>
 <script>
@@ -50,12 +50,12 @@ const G = 520; // 중력
 const SIZES = [{ r: 34, h: 250, sc: 50 }, { r: 23, h: 200, sc: 100 }, { r: 14, h: 150, sc: 150 }, { r: 7.5, h: 105, sc: 200 }]; // 크기별 반지름·튀는 높이·점수
 const COLORS = { red: ['#ffb0a8', '#ff3b3b', '#8a0f1a'], blue: ['#b8d4ff', '#2f6bff', '#0f2a8a'], green: ['#c8ffb8', '#2fcf4a', '#0d6a22'], gold: ['#fff2b0', '#ffb81f', '#8a5a0a'], purple: ['#e8c8ff', '#a64bff', '#4a1a8a'] };
 // ---------- 그림 (Kenney CC0) ----------
-const IMG = {}; for (const n of ['hero', 'tiles', 'bg', 'ui_yellow_round', 'ui_red_round', 'ui_green_round', 'ui_blue_round']) { IMG[n] = new Image(); IMG[n].src = `a/${n}.png`; }
+const IMG = {}; for (const n of ['hero', 'tiles', 'bg', 'ui_yellow_round', 'ui_red_round', 'ui_green_round', 'ui_blue_round']) { IMG[n] = new Image(); IMG[n].src = `/games/bubble-hunt/a/${n}.png`; }
 const TI = {"terrain_grass_block_top": 0, "terrain_grass_block_center": 1, "terrain_sand_block_top": 2, "terrain_sand_block_center": 3, "terrain_snow_block_top": 4, "terrain_snow_block_center": 5, "terrain_purple_block_top": 6, "terrain_purple_block_center": 7, "block_strong_empty": 8, "bricks_grey": 9, "block_yellow": 10, "block_planks": 11, "bricks_brown": 12, "bomb": 13, "heart": 14, "gem_blue": 15, "star": 16, "coin_gold": 17, "hud_heart": 18, "hud_heart_empty": 19, "bush": 20, "cactus": 21, "mushroom_red": 22, "fence": 23, "rock": 24, "grass": 25, "snow": 26, "grass_purple": 27, "snail_walk_a": 28, "snail_walk_b": 29, "ladybug_walk_a": 30, "ladybug_walk_b": 31, "snail_shell": 32, "gem_red": 33, "gem_green": 34, "gem_yellow": 35, "key_yellow": 36, "hud_coin": 37};
 const BGI = { sky: 0, clouds: 1, fade_hills: 2, color_hills: 3, fade_trees: 4, color_trees: 5, fade_desert: 6, color_desert: 7, fade_mushrooms: 8, color_mushrooms: 9 };
 const HF = { idle: 0, walk_a: 1, walk_b: 2, front: 3, hit: 4, jump: 5 };
 function tile(n, x, y, w, h, flip) { const i = TI[n]; if (i == null) return; ctx.save(); ctx.translate(x + w / 2, y + h / 2); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG.tiles, (i % 10) * 64, Math.floor(i / 10) * 64, 64, 64, -w / 2, -h / 2, w, h); ctx.restore(); }
-for (const [id, n] of [['ic_bomb', 'bomb'], ['ic_star', 'star'], ['ic_heart', 'heart'], ['ic_gem', 'gem_blue']]) { const i = TI[n], el = document.getElementById(id); el.style.background = `url(a/tiles.png) ${-(i % 10) * 24}px ${-Math.floor(i / 10) * 24}px / 240px auto no-repeat`; }
+for (const [id, n] of [['ic_bomb', 'bomb'], ['ic_star', 'star'], ['ic_heart', 'heart'], ['ic_gem', 'gem_blue']]) { const i = TI[n], el = document.getElementById(id); el.style.background = `url(/games/bubble-hunt/a/tiles.png) ${-(i % 10) * 24}px ${-Math.floor(i / 10) * 24}px / 240px auto no-repeat`; }
 // ---------- 무대 ----------
 const STAGES = [
   { name: '초록 언덕', layer: 'hills', ground: 'grass', deco: ['bush', 'grass', 'grass', 'rock'], tint: null, balls: [[0, 'blue', 90, 120, 1]], blocks: [] },
