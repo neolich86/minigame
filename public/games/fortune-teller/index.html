@@ -96,7 +96,7 @@ let B = null, fx = [];
 function startBattle() { state = 'battle'; ui(); const m = { hp: H.hp, max: H.max, atk: H.atk, atkM: 1, spd: 1, def: 0, goldM: 1 }, e = { hpM: 1, atkM: 1, spdM: 1, extra: 0 };
   const apply = (s) => FX[s.c.number][s.rev ? 1 : 0][1](m, e); spread.forEach(apply); if (m.world) spread.filter((s) => !s.rev && s.c.number !== 21).forEach(apply);
   const cnt = Math.max(1, (floor === 5 ? 1 : 2 + Math.floor(floor / 2)) + e.extra), foes = [];
-  for (let k = 0; k < cnt; k++) { const boss = floor === 5 && k === 0, kind = boss ? 'giant' : k % 3 === 2 ? 'tnt' : 'torch'; const hp = (boss ? 160 : kind === 'tnt' ? 18 : 24) * (1 + floor * 0.35) * e.hpM; foes.push({ kind, hp, max: hp, atk: (boss ? 7 : 3) * (1 + floor * 0.12) * e.atkM, cd: 1 + k * 0.4 + (e.sleep && k === 0 ? 3 : 0), x: 250 + k * 34, y: 150 + (k % 2) * 22, t: R(), ranged: kind === 'tnt', revive: e.revive && k === 0 }); }
+  for (let k = 0; k < cnt; k++) { const boss = floor === 5 && k === 0, kind = boss ? 'giant' : k % 3 === 2 ? 'tnt' : 'torch'; const hp = (boss ? 150 : kind === 'tnt' ? 13 : 18) * (1 + floor * 0.3) * e.hpM; foes.push({ kind, hp, max: hp, atk: (boss ? 7 : 3) * (1 + floor * 0.12) * e.atkM, cd: 1 + k * 0.4 + (e.sleep && k === 0 ? 3 : 0), x: 250 + k * 34, y: 150 + (k % 2) * 22, t: R(), ranged: kind === 'tnt', revive: e.revive && k === 0 }); }
   B = { m: { ...m, x: 80, y: 160, cd: (m.stun || 0) + 0.3, t: 0, at: -1 }, e, foes, t: 0, ally: m.ally ? { x: 40, y: 140, cd: 0.6, t: 0, at: -1 } : null, end: 0 }; }
 function battleStep(dt) { if (!B || B.end) return; const m = B.m, e = B.e; B.t += dt; m.t += dt; if (m.regen) m.hp = Math.min(m.max, m.hp + m.regen * dt);
   const live = B.foes.filter((f) => f.hp > 0); if (!live.length) return finish(true);
@@ -110,7 +110,7 @@ function hit(f, d) { f.hp -= d; f.hitT = 0.15; fxt(`${Math.round(d)}`, f.x, f.y 
 function fxt(s, x, y, c) { fx.push({ k: 't', s, x, y, c, t: 0 }); }
 function finish(win) { B.end = 1; const m = B.m; setTimeout(() => {
   if (!win) { state = 'over'; return panel(`<h1>운명에 졌어요</h1><p>${floor}층에서 쓰러졌어요.<br>모은 금 ${H.gold}</p><button class="btn" id="go">다시 점 보기</button>`, newRun); }
-  let hp = m.hp; if (m.afterHeal && !m.noHeal) hp = Math.min(m.max, hp + m.max * m.afterHeal); if (m.afterHurt) hp = Math.max(1, hp - m.afterHurt); H.hp = Math.round(hp); H.max = m.max; const g = Math.round((10 + floor * 6) * m.goldM); H.gold += g;
+  let hp = m.hp; if (m.afterHeal && !m.noHeal) hp = Math.min(m.max, hp + m.max * m.afterHeal); if (m.afterHurt) hp = Math.max(1, hp - m.afterHurt); if (!m.noHeal) hp = Math.min(m.max, hp + m.max * 0.25); H.hp = Math.round(hp); H.max = m.max; const g = Math.round((10 + floor * 6) * m.goldM); H.gold += g;
   if (floor >= 5) { state = 'over'; return panel(`<h1>운명을 이겨냈어요!</h1><p>흑기사 거인을 물리쳤어요.<br>모은 금 <b>${H.gold}</b></p><button class="btn" id="go">다시 점 보기</button>`, newRun); }
   state = 'shop'; const offers = [{ n: '수정구 조각', d: '층마다 뒤집기 +1 (영구)', c: 25, f: () => H.flips++ }, { n: '치유의 차', d: '체력 전부 회복', c: 15, f: () => (H.hp = H.max) }, { n: '날 선 검', d: '공격 +2', c: 20, f: () => (H.atk += 2) }, { n: '튼튼한 갑옷', d: '최대 체력 +8', c: 18, f: () => { H.max += 8; H.hp += 8; } }];
   panel(`<h1>${floor}층 통과</h1><p>보상 금 +${g} · 지금 ${H.gold}금 · 체력 ${H.hp}/${H.max}</p><div class="shop">${offers.map((o, i) => `<button data-i="${i}"${H.gold < o.c ? ' disabled' : ''}><div><b>${o.n}</b><br><small>${o.d}</small></div><span>${o.c}금</span></button>`).join('')}</div><button class="btn" id="go">${floor + 1}층으로</button>`, () => { B = null; nextFloor(); });
