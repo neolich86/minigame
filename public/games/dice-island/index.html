@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>주사위 섬 (샘플)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#1d4f6a;font-family:system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color:#3a2a1a}
+#app{position:relative;height:100%;width:min(100%,calc(100dvh*.5625));margin:0 auto;display:flex;flex-direction:column;background:#2f84a8}
+#cv{display:block;width:100%;flex:1 1 auto;min-height:0;touch-action:none}
+#ui{flex-shrink:0;background:#f3e3bf;border-top:4px solid #8a5a2a;padding:8px 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px}
+#res{display:flex;gap:6px;justify-content:space-between}
+.r{flex:1;display:flex;align-items:center;gap:4px;background:#fff8e6;border-radius:10px;padding:4px 6px;font-weight:900;font-size:16px;box-shadow:inset 0 -2px 0 #e2cfa2}
+.r i,.bt i{width:24px;height:24px;flex-shrink:0;background:url(/games/dice-island/a/icons.webp) 0 0/1300% 100% no-repeat}
+.r small{font-size:10px;color:#8a6a40;font-weight:700;margin-left:auto}
+#acts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.bt{border:0;border-radius:12px;background:#fff;box-shadow:0 3px 0 #c9a66b;font:inherit;font-weight:900;font-size:12.5px;color:#4a3018;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.bt small{font-size:10px;color:#8a6a40;font-weight:700}
+.bt:disabled{opacity:.42}
+.bt.on{background:#ffe08a}
+#roll{grid-column:span 3;flex-direction:row;justify-content:center;gap:8px;font-size:17px;padding:10px;background:linear-gradient(#ffd26a,#f0a83a);box-shadow:0 4px 0 #a8701a;color:#3a2000}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,30,40,.6);z-index:3;padding:18px}
+.panel{width:100%;max-width:340px;border-style:solid;border-width:24px 24px 30px;border-image:url(/games/lane-war/a/ui_banner.png) 64 fill / 24px 24px 30px stretch;text-align:center;display:flex;flex-direction:column;gap:9px;align-items:center}
+.panel h1{font-size:25px;font-weight:900;color:#6a3a12}.panel p{font-size:13px;line-height:1.6;color:#5a4630}
+.btn{border-style:solid;border-width:14px;border-image:url(/games/lane-war/a/ui_btn_blue.png) 64 fill / 14px stretch;background:none;font:inherit;color:#fff;font-weight:900;font-size:16px;padding:0 22px 3px}
+.dice{display:flex;flex-direction:column;gap:8px;width:100%}
+.die{display:flex;gap:4px;justify-content:center;align-items:center}.die b{width:40px;font-size:12px}
+.face{width:34px;height:34px;border-radius:8px;background:#fff;border:2px solid #8a5a2a;font-weight:900;font-size:17px;display:flex;align-items:center;justify-content:center}
+.face.sel{background:#ffe08a}
+.pm{display:flex;gap:10px;justify-content:center}.pm button{border:0;border-radius:10px;background:#fff;box-shadow:0 3px 0 #c9a66b;font:inherit;font-weight:900;font-size:15px;padding:8px 16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"><canvas id="cv"></canvas>
+<div id="ui"><div id="res"></div><div id="acts"></div></div>
+<div class="ov" id="ov"><div class="panel" id="pan"><h1>주사위 섬</h1><p>주사위 두 개를 굴리면 <b>그 숫자 땅</b>에서 자원이 나와요.<br>마을을 넓히고, 성벽과 병사로 <b>4턴마다 오는 해적</b>을 막아요.<br>핵심은 <b>주사위 개조</b> — 면의 숫자를 바꿔서 원하는 땅이 잘 나오게 만들어요!<br>7이 나오면 <b>행운의 7</b>: 원하는 땅 하나에서 2개를 받아요.</p><button class="btn" id="go">섬에 상륙</button></div></div>
+</div>
+<script>
+'use strict';
+const IC = new Image(); IC.src = '/games/dice-island/a/icons.webp'; const HO = new Image(); HO.src = '/games/dice-island/a/house1.png'; const CA = new Image(); CA.src = '/games/dice-island/a/castle.png'; const TO = new Image(); TO.src = '/games/dice-island/a/tower.png';
+const I = { wood: 0, stone: 1, wheat: 2, house: 3, castle: 4, sword: 5, shield: 6, flag: 7, ship: 8, die: 9, hammer: 10, spark: 11 };
+const TER = { wood: { n: '숲', c1: '#5fae4a', c2: '#2f7a3a' }, stone: { n: '산', c1: '#b5b2ab', c2: '#7a766e' }, wheat: { n: '밭', c1: '#f2d66a', c2: '#d8a83a' }, desert: { n: '폐허', c1: '#e8d2a0', c2: '#c9a66b' } };
+const RN = { wood: '나무', stone: '돌', wheat: '밀' }, R = Math.random;
+const COST = { village: { wood: 1, stone: 1, wheat: 1 }, city: { stone: 2, wheat: 2 }, wall: { stone: 2 }, soldier: { wheat: 1, wood: 1 }, dice: { wood: 2, stone: 1 } };
+let hexes, res, dice, turn, wall, soldier, mode = null, rolled = 0, rollAnim = null, lucky7 = 0, state = 'title', fx = [], log = null, raidsWon = 0, editSel = null;
+function newGame() { const axial = []; for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) if (Math.abs(q + r) <= 2) axial.push([q, r]);
+  const ter = ['wood', 'wood', 'wood', 'wood', 'wood', 'stone', 'stone', 'stone', 'stone', 'wheat', 'wheat', 'wheat', 'wheat', 'wheat', 'wood', 'stone', 'wheat', 'wheat'].sort(() => R() - 0.5); const nums = [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11].sort(() => R() - 0.5);
+  let k = 0; hexes = axial.map(([q, r]) => (q === 0 && r === 0 ? { q, r, t: 'desert', num: 0, own: 0 } : { q, r, t: ter[k], num: nums[k++], own: 0 }));
+  const good = hexes.filter((h) => h.num === 6 || h.num === 8).sort(() => R() - 0.5); good[0].own = 1; (good.find((h) => h.t !== good[0].t) || good[1]).own = 1;
+  res = { wood: 2, stone: 2, wheat: 2 }; dice = [[1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6]]; turn = 1; wall = 0; soldier = 1; mode = null; rolled = 0; raidsWon = 0; lucky7 = 0; state = 'play'; say('6·8 땅에 마을 두 개로 시작해요', '#fff'); ui(); }
+const neigh = (h) => hexes.filter((o) => Math.abs(o.q - h.q) + Math.abs(o.r - h.r) + Math.abs(o.q + o.r - h.q - h.r) === 2);
+const can = (c) => Object.entries(c).every(([k, v]) => res[k] >= v), pay = (c) => { for (const [k, v] of Object.entries(c)) res[k] -= v; };
+const raidAt = (t) => t % 4 === 0, raidPower = (t) => Math.round(1 + t * 0.6);
+function roll() { if (rolled || state !== 'play') return; const a = dice[0][Math.floor(R() * 6)], b = dice[1][Math.floor(R() * 6)]; rollAnim = { t: 0, a, b }; rolled = 1; ui();
+  setTimeout(() => { const s = a + b; if (s === 7) { lucky7 = 1; mode = 'lucky'; say('행운의 7! 원하는 땅을 눌러 2개 받기', '#ffd23f'); }
+    else { const got = {}; for (const h of hexes) if (h.num === s && h.own) { got[h.t] = (got[h.t] || 0) + h.own; h.pulse = 1; } for (const [k, v] of Object.entries(got)) res[k] += v; const txt = Object.entries(got).map(([k, v]) => `${RN[k]} +${v}`).join(' · '); say(txt ? `${s}! ${txt}` : `${s}… 이번엔 아무것도 안 나왔어요`, txt ? '#fff' : '#ffc9a0'); for (const h of hexes) if (h.num === s && !h.own) h.miss = 1; }
+    ui(); }, 850); }
+function endTurn() { if (!rolled || mode === 'lucky') return; if (raidAt(turn)) return raid(); turn++; rolled = 0; mode = null; if (turn > 16) return finish(); if (raidAt(turn)) say(`해적선이 다가와요! 이번 턴 끝에 습격 (힘 ${raidPower(turn)})`, '#ff9a8a'); ui(); }
+function raid() { const pw = raidPower(turn) + Math.floor(R() * 3), df = wall * 2 + soldier; state = 'raid'; fx.push({ k: 'raid', t: 0 });
+  setTimeout(() => { if (df >= pw) { raidsWon++; const loot = ['wood', 'stone', 'wheat'][Math.floor(R() * 3)]; res[loot] += 3; panel(`<h1>해적을 막았어요!</h1><p>해적 힘 ${pw} vs 우리 방어 ${df} (성벽 ${wall}×2 + 병사 ${soldier})<br>전리품 ${RN[loot]} +3</p><button class="btn" id="go">계속</button>`, () => { state = 'play'; turn++; rolled = 0; mode = null; turn > 16 ? finish() : ui(); }); }
+    else { for (const k in res) res[k] = Math.floor(res[k] / 2); const mine = hexes.filter((h) => h.own).sort((a, b) => a.own - b.own); if (mine.length > 1) { mine[0].own -= 1; } soldier = Math.max(0, soldier - 2);
+      panel(`<h1>해적에게 털렸어요</h1><p>해적 힘 ${pw} vs 우리 방어 ${df}<br>자원 절반을 빼앗기고, 마을 하나가 불탔어요.</p><button class="btn" id="go">계속</button>`, () => { state = 'play'; turn++; rolled = 0; mode = null; turn > 16 ? finish() : ui(); }); } }, 1200); }
+function finish() { state = 'over'; const v = hexes.filter((h) => h.own === 1).length, c = hexes.filter((h) => h.own === 2).length, sc = v + c * 2 + raidsWon * 2; panel(`<h1>16턴 끝!</h1><p>마을 ${v} · 도시 ${c} · 해적 격퇴 ${raidsWon}번<br>점수 <b>${sc}</b></p><button class="btn" id="go">다시 하기</button>`, newGame); }
+function build(kind) { if (!rolled || state !== 'play') return say('먼저 주사위를 굴려요', '#ffc9a0'); if (!can(COST[kind])) return say('자원이 모자라요', '#ffc9a0');
+  if (kind === 'village' || kind === 'city') { mode = mode === kind ? null : kind; say(kind === 'village' ? '내 땅 옆 빈 땅을 눌러 마을 짓기' : '내 마을을 눌러 도시로', '#fff'); return ui(); }
+  if (kind === 'wall') { pay(COST.wall); wall++; say(`성벽 ${wall}단계 (방어 +2)`, '#9cd0ff'); }
+  if (kind === 'soldier') { pay(COST.soldier); soldier++; say(`병사 ${soldier}명 (방어 +1)`, '#9cd0ff'); }
+  if (kind === 'dice') return editDice(); ui(); }
+function editDice() { editSel = null; const draw = () => { document.getElementById('dz').innerHTML = dice.map((d, i) => `<div class="die"><b>주사위 ${i + 1}</b>${d.map((v, j) => `<span class="face${editSel && editSel[0] === i && editSel[1] === j ? ' sel' : ''}" data-d="${i}" data-f="${j}">${v}</span>`).join('')}</div>`).join(''); document.querySelectorAll('#dz .face').forEach((f) => f.onclick = () => { editSel = [+f.dataset.d, +f.dataset.f]; draw(); }); };
+  panel(`<h1>주사위 개조</h1><p>바꿀 면을 고르고 +1 또는 −1 (나무 2·돌 1)</p><div class="dice" id="dz"></div><div class="pm"><button id="m">− 1</button><button id="p">+ 1</button></div><button class="btn" id="go">닫기</button>`, () => ui()); draw();
+  const ch = (d) => { if (!editSel) return; if (!can(COST.dice)) return; const [i, j] = editSel, v = dice[i][j] + d; if (v < 1 || v > 6) return; pay(COST.dice); dice[i][j] = v; draw(); say(`주사위 ${i + 1}의 면이 ${v}(으)로 바뀌었어요`, '#ffd23f'); ui(); };
+  document.getElementById('m').onclick = () => ch(-1); document.getElementById('p').onclick = () => ch(1); }
+function panel(html, onGo) { document.getElementById('pan').innerHTML = html; document.getElementById('ov').hidden = false; document.getElementById('go').onclick = () => { document.getElementById('ov').hidden = true; onGo && onGo(); }; }
+function say(t, c) { log = { t, c, life: 2.8 }; }
+function ui() { const icon = (i) => `<i style="background-position:${i / 12 * 100}% 0"></i>`; const prod = (t) => hexes ? hexes.filter((h) => h.t === t && h.own).length : 0;
+  document.getElementById('res').innerHTML = ['wood', 'stone', 'wheat'].map((k) => `<div class="r">${icon(I[k])}${res ? res[k] : 0}<small>${RN[k]}·땅${prod(k)}</small></div>`).join('') + `<div class="r">${icon(I.shield)}${wall * 2 + soldier}<small>방어</small></div>`;
+  const B = (k, ic, n, c) => `<button class="bt${mode === k ? ' on' : ''}" data-k="${k}" ${res && can(COST[k]) && rolled ? '' : 'disabled'}>${icon(ic)}${n}<small>${c}</small></button>`;
+  document.getElementById('acts').innerHTML = B('village', I.house, '마을', '나무1 돌1 밀1') + B('city', I.castle, '도시', '돌2 밀2') + B('dice', I.die, '주사위 개조', '나무2 돌1') + B('wall', I.shield, '성벽', '돌2') + B('soldier', I.sword, '병사', '밀1 나무1') + `<button class="bt" id="end" ${rolled && mode !== 'lucky' ? '' : 'disabled'}>${icon(I.flag)}턴 끝<small>${raidAt(turn) ? '해적 습격!' : '다음 턴'}</small></button>` + `<button class="bt" id="roll" ${rolled ? 'disabled' : ''}>${icon(I.die)}주사위 굴리기</button>`;
+  document.querySelectorAll('.bt[data-k]').forEach((b) => b.onclick = () => build(b.dataset.k)); document.getElementById('end').onclick = endTurn; document.getElementById('roll').onclick = roll; }
+// ---------- 화면 ----------
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let W, H, DPR, HS, CX, CY;
+function resize() { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1); cv.width = W * DPR; cv.height = H * DPR; HS = Math.min(W / 9.4, (H - 110) / 8.6); CX = W / 2; CY = H / 2 + 28; }
+new ResizeObserver(resize).observe(cv);
+const hxy = (h) => [CX + HS * Math.sqrt(3) * (h.q + h.r / 2), CY + HS * 1.5 * h.r];
+function hexPath(x, y, s) { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k - 30); ctx.lineTo(x + s * Math.cos(a), y + s * Math.sin(a)); } ctx.closePath(); }
+function icon(i, x, y, s, a) { ctx.save(); if (a != null) ctx.globalAlpha = a; ctx.drawImage(IC, i * 96, 0, 96, 96, x - s / 2, y - s / 2, s, s); ctx.restore(); }
+const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
+function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a9cc4'); g.addColorStop(1, '#22688a'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2; for (let k = 0; k < 14; k++) { const y = (k * 61) % H, x = ((k * 97 + tm * 14) % (W + 60)) - 30; ctx.beginPath(); ctx.arc(x, y, 10, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+  if (!hexes) return;
+  // 섬 그림자·모래
+  for (const h of hexes) { const [x, y] = hxy(h); ctx.fillStyle = '#e9d7a4'; hexPath(x, y + 4, HS * 1.12); ctx.fill(); }
+  for (const h of hexes) { const [x, y] = hxy(h), T = TER[h.t]; const gg = ctx.createLinearGradient(x, y - HS, x, y + HS); gg.addColorStop(0, T.c1); gg.addColorStop(1, T.c2); ctx.fillStyle = gg; hexPath(x, y, HS * 0.97); ctx.fill(); ctx.strokeStyle = 'rgba(80,50,20,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    if (h.pulse > 0) { ctx.strokeStyle = `rgba(255,240,120,${h.pulse})`; ctx.lineWidth = 5; hexPath(x, y, HS * 0.9); ctx.stroke(); }
+    if (h.miss > 0) { ctx.fillStyle = `rgba(255,255,255,${h.miss * 0.35})`; hexPath(x, y, HS * 0.9); ctx.fill(); }
+    if (h.t !== 'desert') icon(I[h.t], x, y - HS * 0.42, HS * 0.62, h.own ? 1 : 0.85);
+    if (h.num) { ctx.fillStyle = '#f6e7c4'; ctx.beginPath(); ctx.arc(x, y + HS * 0.18, HS * 0.3, 0, 7); ctx.fill(); ctx.strokeStyle = '#8a6a40'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = h.num === 6 || h.num === 8 ? '#c8361a' : '#3a2a1a'; ctx.font = `900 ${HS * 0.3}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(h.num, x, y + HS * 0.15); ctx.fillStyle = ctx.fillStyle; for (let p = 0; p < PIPS[h.num]; p++) { ctx.beginPath(); ctx.arc(x + (p - (PIPS[h.num] - 1) / 2) * 4, y + HS * 0.36, 1.4, 0, 7); ctx.fill(); } }
+    if (h.own) { const img = h.own === 2 ? CA : HO, w = h.own === 2 ? HS * 1.25 : HS * 0.7, hh = w * img.height / img.width; ctx.drawImage(img, x + HS * 0.22 - w / 2, y + HS * 0.62 - hh, w, hh); }
+    if ((mode === 'village' && !h.own && h.t !== 'desert' && neigh(h).some((o) => o.own)) || (mode === 'city' && h.own === 1) || mode === 'lucky' && h.t !== 'desert') { ctx.fillStyle = `rgba(255,240,140,${0.25 + 0.2 * Math.sin(tm * 6)})`; hexPath(x, y, HS * 0.9); ctx.fill(); ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); hexPath(x, y, HS * 0.86); ctx.stroke(); ctx.setLineDash([]); } }
+  // 주사위 면 표시
+  ctx.fillStyle = 'rgba(20,40,60,.55)'; ctx.beginPath(); ctx.roundRect(W / 2 - 130, H - 84, 260, 26, 13); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`내 주사위  [${dice[0].join(' ')}]   [${dice[1].join(' ')}]`, W / 2, H - 70);
+  if (wall) for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k + 0.3, x = CX + Math.cos(a) * HS * 4.6, y = CY + Math.sin(a) * HS * 4.2; ctx.drawImage(TO, x - 10, y - 30, 20, 40); }
+  // 해적선
+  if (raidAt(turn) && state !== 'over') { const x = W - 40 - Math.sin(tm) * 6, y = 70 + Math.sin(tm * 2) * 3; icon(I.ship, x, y, 52); icon(I.flag, x + 4, y - 30, 22); ctx.fillStyle = '#fff'; ctx.font = '900 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`해적 힘 ${raidPower(turn)}~${raidPower(turn) + 2}`, x, y + 36); }
+  for (const f of fx) if (f.k === 'raid') { const a = Math.max(0, 1 - f.t / 1.2); ctx.fillStyle = `rgba(200,40,30,${a * 0.35})`; ctx.fillRect(0, 0, W, H); icon(I.ship, W / 2, H / 2 - 40 + f.t * 30, 120, a); }
+  // 위 표시
+  ctx.fillStyle = 'rgba(20,40,60,.6)'; ctx.beginPath(); ctx.roundRect(10, 10, W - 20, 30, 15); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 14px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(`${turn}/16턴`, 22, 26); ctx.textAlign = 'right'; ctx.fillText(`다음 해적 ${raidAt(turn) ? '이번 턴!' : (4 - turn % 4) + '턴 뒤'}`, W - 22, 26);
+  
+  // 굴러가는 주사위
+  if (rollAnim) { const k = Math.min(1, rollAnim.t / 0.8); for (let d = 0; d < 2; d++) { const x = W / 2 + (d ? 34 : -34), y = 86 + (1 - k) * -10 * Math.abs(Math.sin(rollAnim.t * 20)); ctx.save(); ctx.translate(x, y); ctx.rotate((1 - k) * 6 * (d ? 1 : -1)); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-22, -22, 44, 44, 9); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#c8361a'; ctx.font = '900 24px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(k < 1 ? 1 + Math.floor(R() * 6) : d ? rollAnim.b : rollAnim.a, 0, 1); ctx.restore(); }
+    if (k >= 1) { ctx.fillStyle = '#fff'; ctx.font = '900 16px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`= ${rollAnim.a + rollAnim.b}`, W / 2 + 84, 88); } }
+  if (log) { ctx.globalAlpha = Math.min(1, log.life * 2); ctx.fillStyle = 'rgba(20,40,60,.75)'; ctx.beginPath(); ctx.roundRect(20, H - 46, W - 40, 34, 17); ctx.fill(); ctx.fillStyle = log.c; ctx.font = '800 13.5px system-ui'; ctx.textAlign = 'center'; ctx.fillText(log.t, W / 2, H - 28); ctx.globalAlpha = 1; }
+  ctx.textBaseline = 'alphabetic'; }
+cv.addEventListener('pointerdown', (e) => { if (!mode || state !== 'play') return; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; const h = hexes.find((o) => { const [x, y] = hxy(o); return Math.hypot(px - x, py - y) < HS * 0.9; }); if (!h) return;
+  if (mode === 'village' && !h.own && h.t !== 'desert' && neigh(h).some((o) => o.own) && can(COST.village)) { pay(COST.village); h.own = 1; h.pulse = 1; say(`${TER[h.t].n}(${h.num})에 마을을 지었어요`, '#fff'); mode = null; }
+  else if (mode === 'city' && h.own === 1 && can(COST.city)) { pay(COST.city); h.own = 2; h.pulse = 1; say('도시로 키웠어요! 생산 2배', '#fff'); mode = null; }
+  else if (mode === 'lucky' && h.t !== 'desert') { res[h.t] += 2; h.pulse = 1; say(`행운의 7: ${RN[h.t]} +2`, '#ffd23f'); mode = null; lucky7 = 0; }
+  ui(); });
+document.getElementById('go').onclick = () => { document.getElementById('ov').hidden = true; newGame(); };
+let last = performance.now(); function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); last = t; if (rollAnim) rollAnim.t += dt; for (const h of hexes || []) { h.pulse = Math.max(0, (h.pulse || 0) - dt); h.miss = Math.max(0, (h.miss || 0) - dt); } for (const f of fx) f.t += dt; fx = fx.filter((f) => f.t < 1.2); if (log && (log.life -= dt) <= 0) log = null; draw(t / 1000); }
+requestAnimationFrame(loop); res = { wood: 0, stone: 0, wheat: 0 }; dice = [[1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6]]; turn = 1; wall = 0; soldier = 0; ui();
+window.__di = { get S() { return { hexes, res, dice, turn, wall, soldier, state, mode }; }, roll, endTurn, build, give(o) { Object.assign(res, o); ui(); }, newGame };
+</script>
+</body>
+</html>

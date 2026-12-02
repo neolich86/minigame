@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>동전 밀기 마을 (샘플)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#1a1030;font-family:system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color:#3a2a1a}
+#app{position:relative;height:100%;width:min(100%,calc(100dvh*.5625));margin:0 auto;display:flex;flex-direction:column;background:linear-gradient(#2a1a4a,#4a2a6a)}
+#cv{display:block;width:100%;flex:1 1 auto;min-height:0;touch-action:none}
+#ups{flex-shrink:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#f3e3bf;border-top:4px solid #8a5a2a}
+.u{border:0;border-radius:12px;background:#fff;box-shadow:0 3px 0 #c9a66b;font:inherit;font-weight:900;font-size:12.5px;color:#4a3018;padding:6px 3px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.u i{width:24px;height:24px;background:url(/games/coin-pusher/a/icons.webp) 0 0/1000% 100% no-repeat}
+.u small{font-size:10px;color:#8a6a40;font-weight:700}
+.u:disabled{opacity:.42}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,8,30,.65);z-index:3;padding:18px}
+.panel{width:100%;max-width:340px;border-style:solid;border-width:24px 24px 30px;border-image:url(/games/lane-war/a/ui_banner.png) 64 fill / 24px 24px 30px stretch;text-align:center;display:flex;flex-direction:column;gap:9px;align-items:center}
+.panel h1{font-size:25px;font-weight:900;color:#6a3a12}.panel p{font-size:13px;line-height:1.6;color:#5a4630}
+.btn{border-style:solid;border-width:14px;border-image:url(/games/lane-war/a/ui_btn_red.png) 64 fill / 14px stretch;background:none;font:inherit;color:#fff;font-weight:900;font-size:16px;padding:0 22px 3px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"><canvas id="cv"></canvas><div id="ups"></div>
+<div class="ov" id="ov"><div class="panel"><h1>동전 밀기 마을</h1><p>기계 안을 눌러 <b>동전을 떨어뜨려요</b>. 밀대가 동전을 앞으로 밀어요.<br>앞으로 떨어진 동전과 보석은 <b>마을의 금</b>이 되고, 옆으로 빠지면 잃어요.<br>금으로 집을 지으면 동전이 저절로 들어오고, 기계도 업그레이드할 수 있어요.<br><b>선물 상자</b>를 떨어뜨리면 건물이 공짜!</p><button class="btn" id="go">동전 넣기</button></div></div>
+</div>
+<script>
+'use strict';
+const IC = new Image(); IC.src = '/games/coin-pusher/a/icons.webp'; const BLD = {}; for (const n of ['house1', 'house2', 'house3', 'castle', 'tower']) { BLD[n] = new Image(); BLD[n].src = '/games/coin-pusher/a/' + n + '.png'; }
+const I = { coin: 0, gem: 1, gift: 2, star: 3, crown: 4, magnet: 5, house: 6, hammer: 7, spark: 8, bag: 9 };
+const MW = 360, MH = 600, FX0 = 36, FX1 = 324, BACK = 92, FRONT = 410, R = Math.random;
+let coins, pusher, wallet, gold, total, houses = [], up = {}, fx = [], state = 'title', msg = null, fever = 0, passiveT = 0;
+const UPS = [{ k: 'house', n: '집 짓기', ic: I.house, c: () => 10 + houses.length * 6, d: '10초마다 동전 +1' }, { k: 'bumper', n: '옆 범퍼', ic: I.hammer, c: () => 25, d: '옆 구멍 막기', once: 1 }, { k: 'wide', n: '긴 밀대', ic: I.spark, c: () => 30, d: '더 멀리 밀어요', once: 1 }, { k: 'magnet', n: '자석', ic: I.magnet, c: () => 20, d: '앞쪽 동전을 가운데로', once: 1 }, { k: 'rain', n: '동전 꾸러미', ic: I.bag, c: () => 8, d: '동전 +12' }, { k: 'castle', n: '성 짓기', ic: I.crown, c: () => 80, d: '마을 완성!', once: 1 }];
+function newGame() { coins = []; wallet = 30; gold = 0; total = 0; houses = []; up = {}; fx = []; fever = 0; pusher = { y: 0, t: 0 };
+  // 판에 미리 깔린 동전 (육각 배치)
+  let row = 0; for (let y = 175; y < FRONT - 34; y += 20, row++) for (let x = FX0 + 14 + (row % 2) * 11; x < FX1 - 12; x += 23) if (R() < 0.92) coins.push(mk(x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, 'coin'));
+  for (const k of ['gem', 'gift', 'gem', 'crown', 'star']) { const c = coins[Math.floor(R() * coins.length)]; c.k = k; c.r = k === 'crown' ? 17 : 15; }
+  state = 'play'; ui(); }
+function mk(x, y, k) { return { x, y, vx: 0, vy: 0, r: k === 'coin' ? 12 : 15, k, rot: R() * 6 }; }
+const pFront = () => BACK + 54 + (up.wide ? 22 : 0) * (0.5 - 0.5 * Math.cos(pusher.t)) + 46 * (0.5 - 0.5 * Math.cos(pusher.t)) - 46 * 0 ;
+function drop(x) { if (state !== 'play') return; if (wallet <= 0 && fever <= 0) return say('동전이 없어요! 집이 동전을 벌어 줘요', '#ff9a8a'); if (fever <= 0) wallet--; const c = mk(Math.max(FX0 + 13, Math.min(FX1 - 13, x)), pFront() + 13, 'coin'); c.vy = 30; c.drop = 0.25; coins.push(c); }
+function say(t, c) { msg = { t, c, life: 2.2 }; }
+function step(dt) {
+  pusher.t += dt * 1.35;
+  const pf = pFront();
+  for (const c of coins) { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= Math.pow(0.02, dt); c.vy *= Math.pow(0.02, dt); if (c.drop) c.drop = Math.max(0, c.drop - dt);
+    if (up.magnet && c.y > FRONT - 90) c.vx += (180 - c.x) * 0.6 * dt; }
+  for (let it = 0; it < 5; it++) {
+    for (const c of coins) { if (c.y - c.r < pf) { const push = pf - (c.y - c.r); c.y += push; c.vy = Math.max(c.vy, push * 20); } if (c.x < FX0 + c.r) c.x = FX0 + c.r; if (c.x > FX1 - c.r) c.x = FX1 - c.r; }
+    for (let i = 0; i < coins.length; i++) { const a = coins[i];
+      for (let j = i + 1; j < coins.length; j++) { const b = coins[j], dx = b.x - a.x, dy = b.y - a.y, md = a.r + b.r; if (Math.abs(dx) > md || Math.abs(dy) > md) continue; const d = Math.hypot(dx, dy); if (d >= md || d < 0.001) continue;
+        const o = (md - d) / d * 0.5, ax = dx * o, ay = dy * o;
+        // 밀대 쪽(뒤) 동전이 앞 동전을 밀어냄 — 뒤로는 거의 안 밀림
+        if (a.y < b.y) { a.x -= ax * 0.6; a.y -= ay * 0.15; b.x += ax * 1.4; b.y += ay * 1.85; } else { b.x += ax * 0.6; b.y += ay * 0.15; a.x -= ax * 1.4; a.y -= ay * 1.85; } } } }
+  // 떨어짐
+  for (const c of coins) { const side = !up.bumper && c.y > FRONT - 70 && (c.x < FX0 + 16 || c.x > FX1 - 16);
+    if (c.y > FRONT + 4) { c.gone = 1; collect(c); } else if (side && R() < dt * 2) { c.gone = 1; fx.push({ k: 'lost', x: c.x, y: c.y, t: 0 }); if (c.k !== 'coin') say('보물이 옆으로 빠졌어요…', '#ff9a8a'); } }
+  coins = coins.filter((c) => !c.gone);
+  if (fever > 0) { fever -= dt; if (R() < dt * 7) { const c = mk(FX0 + 14 + R() * (FX1 - FX0 - 28), pFront() + 13, 'coin'); coins.push(c); } }
+  if ((passiveT += dt) > 10) { passiveT = 0; if (houses.length) { wallet += houses.length; fx.push({ k: 'txt', s: `집에서 동전 +${houses.length}`, x: 180, y: 560, c: '#ffe27a', t: 0 }); } }
+  if (coins.length < 40 && R() < dt * 0.5) { for (let k = 0; k < 6; k++) coins.push(mk(FX0 + 14 + R() * (FX1 - FX0 - 28), pFront() + 13 + R() * 30, 'coin')); }
+}
+function collect(c) { const v = { coin: 1, gem: 8, gift: 0, star: 0, crown: 25 }[c.k]; gold += v; total += v; fx.push({ k: 'fall', x: c.x, y: FRONT, ic: I[c.k], t: 0 }); fx.push({ k: 'txt', s: c.k === 'coin' ? '+1' : c.k === 'gem' ? '보석 +8' : c.k === 'crown' ? '왕관 +25!' : c.k === 'gift' ? '선물!' : '별!', x: c.x, y: FRONT + 20, c: c.k === 'coin' ? '#ffe27a' : '#9cf0ff', t: 0 });
+  if (c.k === 'gift') { const b = ['house1', 'house2', 'house3'][Math.floor(R() * 3)]; houses.push(b); say('선물 상자! 집이 공짜로 생겼어요', '#ffd23f'); }
+  if (c.k === 'star') { fever = 4; say('별! 4초 동안 동전 비가 내려요', '#ffd23f'); }
+  if (c.k !== 'coin') setTimeout(() => { const n = coins.length; const k = ['gem', 'gift', 'crown', 'star', 'gem'][Math.floor(R() * 5)]; const p = mk(FX0 + 30 + R() * (FX1 - FX0 - 60), pFront() + 18, k); p.r = 15; coins.push(p); }, 1500); ui(); }
+function buy(k) { const U = UPS.find((u) => u.k === k), c = U.c(); if (gold < c || (U.once && up[k])) return; gold -= c; if (k === 'house') houses.push(['house1', 'house2', 'house3'][houses.length % 3]); else if (k === 'rain') wallet += 12; else up[k] = 1; say(`${U.n} 완료!`, '#9cf0a8'); if (k === 'castle') setTimeout(() => { state = 'over'; document.querySelector('.panel').innerHTML = `<h1>마을 완성!</h1><p>성까지 지었어요. 모은 금 ${total}</p><button class="btn" id="go2">다시 하기</button>`; document.getElementById('ov').hidden = false; document.getElementById('go2').onclick = () => { document.getElementById('ov').hidden = true; newGame(); }; }, 1200); ui(); }
+function ui() { document.getElementById('ups').innerHTML = UPS.map((u) => `<button class="u" data-k="${u.k}" ${(u.once && up && up[u.k]) || gold < u.c() ? 'disabled' : ''}><i style="background-position:${u.ic / 9 * 100}% 0"></i>${u.n}<small>${u.once && up && up[u.k] ? '완료' : `금 ${u.c()} · ${u.d}`}</small></button>`).join(''); document.querySelectorAll('.u').forEach((b) => b.onclick = () => buy(b.dataset.k)); }
+// ---------- 그리기 ----------
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let S = 1, OX = 0, OY = 0, DPR = 1;
+function resize() { const r = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); cv.width = r.width * DPR; cv.height = r.height * DPR; S = Math.min(r.width / MW, r.height / MH); OX = (r.width - MW * S) / 2; OY = (r.height - MH * S) / 2; }
+new ResizeObserver(resize).observe(cv);
+function icon(i, x, y, s, rot) { ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.drawImage(IC, i * 96, 0, 96, 96, -s / 2, -s / 2, s, s); ctx.restore(); }
+function draw(tm) { const r = cv.getBoundingClientRect(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, r.width, r.height); if (!coins) return; ctx.setTransform(DPR * S, 0, 0, DPR * S, DPR * OX, DPR * OY);
+  // 위 표시
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(10, 8, 160, 34, 17); ctx.fill(); ctx.beginPath(); ctx.roundRect(190, 8, 160, 34, 17); ctx.fill(); icon(I.coin, 30, 25, 26); icon(I.bag, 210, 25, 26); ctx.fillStyle = '#ffe27a'; ctx.font = '900 16px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(`넣을 동전 ${wallet}`, 48, 26); ctx.fillStyle = '#9cf0a8'; ctx.fillText(`마을 금 ${gold}`, 228, 26);
+  // 기계 몸체
+  const cab = ctx.createLinearGradient(0, 50, 0, FRONT + 40); cab.addColorStop(0, '#d8344a'); cab.addColorStop(1, '#8a1a2a'); ctx.fillStyle = cab; ctx.beginPath(); ctx.roundRect(14, 52, MW - 28, FRONT - 20, 20); ctx.fill(); ctx.fillStyle = '#ffd23f'; for (let k = 0; k < 16; k++) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(tm * 6 + k); ctx.beginPath(); ctx.arc(26 + k * 20.5, 62, 3, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
+  // 판
+  const fl = ctx.createLinearGradient(0, BACK, 0, FRONT); fl.addColorStop(0, '#2a6a8a'); fl.addColorStop(1, '#4aa0c0'); ctx.fillStyle = fl; ctx.fillRect(FX0, BACK, FX1 - FX0, FRONT - BACK);
+  ctx.fillStyle = 'rgba(255,255,255,.06)'; for (let y = BACK; y < FRONT; y += 16) ctx.fillRect(FX0, y, FX1 - FX0, 1);
+  if (!up.bumper) { ctx.fillStyle = '#1a0a14'; ctx.fillRect(FX0 - 4, FRONT - 70, 8, 70); ctx.fillRect(FX1 - 4, FRONT - 70, 8, 70); ctx.fillStyle = '#ff9a8a'; ctx.font = '800 9px system-ui'; ctx.textAlign = 'center'; ctx.save(); ctx.translate(FX0 - 10, FRONT - 35); ctx.rotate(-Math.PI / 2); ctx.fillText('옆 구멍', 0, 0); ctx.restore(); ctx.save(); ctx.translate(FX1 + 10, FRONT - 35); ctx.rotate(Math.PI / 2); ctx.fillText('옆 구멍', 0, 0); ctx.restore(); }
+  else { ctx.fillStyle = '#ffd23f'; ctx.fillRect(FX0 - 4, FRONT - 70, 6, 70); ctx.fillRect(FX1 - 2, FRONT - 70, 6, 70); }
+  if (up.magnet) { ctx.strokeStyle = `rgba(255,80,80,${0.3 + 0.2 * Math.sin(tm * 4)})`; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(180, FRONT + 6, 30 + k * 18, Math.PI, 0); ctx.stroke(); } icon(I.magnet, 180, FRONT + 8, 24); }
+  // 동전
+  for (const c of [...coins].sort((a, b) => a.y - b.y)) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(c.x + 2, c.y + 3, c.r, c.r * 0.8, 0, 0, 7); ctx.fill(); icon(I[c.k], c.x, c.y - (c.drop ? c.drop * 40 : 0), c.r * 2.15, c.k === 'coin' ? c.rot : 0); if (c.k !== 'coin') { ctx.strokeStyle = `rgba(255,255,255,${0.4 + 0.4 * Math.sin(tm * 5 + c.x)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, c.y, c.r + 3, 0, 7); ctx.stroke(); } }
+  // 밀대
+  const pf = pFront(); const pg = ctx.createLinearGradient(0, BACK, 0, pf); pg.addColorStop(0, '#c0c8d8'); pg.addColorStop(1, '#8a92a8'); ctx.fillStyle = pg; ctx.fillRect(FX0, BACK - 30, FX1 - FX0, pf - BACK + 30); ctx.fillStyle = '#e8ecf4'; ctx.fillRect(FX0, pf - 5, FX1 - FX0, 5); ctx.fillStyle = 'rgba(40,40,60,.5)'; ctx.font = '900 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('▼  여기를 눌러 동전 넣기  ▼', 180, BACK + 10);
+  // 앞 가장자리 (떨어지는 곳)
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(FX0, FRONT, FX1 - FX0, 4); ctx.fillStyle = '#3a0a14'; ctx.fillRect(FX0 - 10, FRONT + 4, FX1 - FX0 + 20, 30); ctx.fillStyle = '#ffe27a'; ctx.font = '900 11px system-ui'; ctx.fillText('받는 곳', 180, FRONT + 22);
+  // 마을
+  const gy = 490; const gg = ctx.createLinearGradient(0, gy - 20, 0, MH); gg.addColorStop(0, '#6ab04a'); gg.addColorStop(1, '#3a7a2a'); ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(0, gy); for (let x = 0; x <= MW; x += 20) ctx.lineTo(x, gy - 8 + Math.sin(x * 0.05) * 6); ctx.lineTo(MW, MH); ctx.lineTo(0, MH); ctx.fill();
+  houses.forEach((h, i) => { const img = BLD[h], x = 30 + (i % 7) * 46, y = gy + 50 + Math.floor(i / 7) * 26; if (img.complete) ctx.drawImage(img, x - 22, y - 66, 44, 66); });
+  if (up.castle && BLD.castle.complete) ctx.drawImage(BLD.castle, 230, gy - 30, 120, 96);
+  if (!houses.length) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '800 12px system-ui'; ctx.fillText('빈 땅 — 금으로 집을 지어 보세요', 180, gy + 40); }
+  for (const f of fx) { const a = Math.max(0, 1 - f.t); if (f.k === 'txt') { ctx.globalAlpha = a; ctx.font = '900 14px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(f.s, f.x, f.y - f.t * 26); ctx.fillStyle = f.c; ctx.fillText(f.s, f.x, f.y - f.t * 26); ctx.globalAlpha = 1; } else if (f.k === 'fall') { ctx.globalAlpha = a; icon(f.ic, f.x, f.y + f.t * 60, 24 * (1 - f.t * 0.5)); ctx.globalAlpha = 1; } else if (f.k === 'lost') { ctx.globalAlpha = a; ctx.fillStyle = '#ff6a6a'; ctx.font = '900 12px system-ui'; ctx.fillText('빠짐', f.x, f.y - f.t * 20); ctx.globalAlpha = 1; } }
+  if (fever > 0) { ctx.fillStyle = '#ffd23f'; ctx.font = '900 18px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`동전 비! ${fever.toFixed(1)}`, 180, BACK - 22); }
+  if (msg) { ctx.globalAlpha = Math.min(1, msg.life * 2); ctx.fillStyle = 'rgba(20,10,30,.8)'; ctx.beginPath(); ctx.roundRect(30, 448, 300, 30, 15); ctx.fill(); ctx.fillStyle = msg.c; ctx.font = '800 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(msg.t, 180, 464); ctx.globalAlpha = 1; }
+  ctx.textBaseline = 'alphabetic'; }
+cv.addEventListener('pointerdown', (e) => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - OX) / S, y = (e.clientY - r.top - OY) / S; if (y > 40 && y < FRONT) drop(x); });
+document.getElementById('go').onclick = () => { document.getElementById('ov').hidden = true; newGame(); };
+let last = performance.now(), acc = 0; function loop(t) { requestAnimationFrame(loop); let dt = Math.min(0.05, (t - last) / 1000) * (window.__speed || 1); last = t; if (state === 'play') { acc += dt; while (acc > 1 / 60) { step(1 / 60); acc -= 1 / 60; } } for (const f of fx) f.t += dt; fx = fx.filter((f) => f.t < 1); if (msg && (msg.life -= dt) <= 0) msg = null; draw(t / 1000); }
+requestAnimationFrame(loop);
+window.__cp = { get S() { return { coins, wallet, gold, houses, up, state }; }, drop, give(g) { gold += g; ui(); }, buy };
+</script>
+</body>
+</html>

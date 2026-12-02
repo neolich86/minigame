@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>빙고 요새 (샘플)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#2b3a3a;font-family:system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color:#3a2a1a}
+#app{position:relative;height:100%;width:min(100%,calc(100dvh*.5625));margin:0 auto;background:#47aba9}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,30,30,.55);z-index:3;padding:16px}
+.panel{width:100%;max-width:340px;border-style:solid;border-width:24px 24px 30px;border-image:url(/games/lane-war/a/ui_banner.png) 64 fill / 24px 24px 30px stretch;text-align:center;display:flex;flex-direction:column;gap:9px;align-items:center}
+.panel h1{font-size:25px;font-weight:900;color:#6a3a12}.panel p{font-size:13px;line-height:1.6;color:#5a4630}
+.btn{border-style:solid;border-width:14px;border-image:url(/games/lane-war/a/ui_btn_blue.png) 64 fill / 14px stretch;background:none;font:inherit;color:#fff;font-weight:900;font-size:16px;padding:0 22px 3px;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.pick{display:flex;flex-direction:column;gap:6px;width:100%}
+.pick button{border:0;border-radius:12px;background:#f2e2bf;box-shadow:0 3px 0 #b89a64;padding:9px 10px;font:inherit;color:#4a3018;text-align:left}
+.pick b{font-size:14px;display:block}.pick small{font-size:11.5px;color:#7a6040}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"><canvas id="cv"></canvas>
+<div class="ov" id="ov"><div class="panel" id="pan"><h1>빙고 요새</h1><p>빙고판 칸마다 병사가 서 있어요.<br>번호가 불리면 <b>그 칸 병사가 깨어나</b> 계속 싸워요.<br>가로·세로·대각선 <b>한 줄을 완성하면 필살 일제 사격!</b><br>성문까지 고블린이 오지 못하게 막아요.</p><button class="btn" id="go">시작</button></div></div>
+</div>
+<script>
+'use strict';
+const A = '/games/lane-war/a/'; const IMG = {}; for (const n of ['archer', 'lancer', 'monk', 'warrior', 'torch', 'tnt', 'barrel', 'boom', 'arrow', 'tiles', 'bush1', 'castle', 'dust', 'heal', 'fire']) { IMG[n] = new Image(); IMG[n].src = A + n + '.png'; }
+const SH = { archer: { f: 96, rows: [6, 4, 8] }, lancer: { f: 160, rows: [12, 6, 3] }, monk: { f: 96, rows: [6, 4, 11] }, warrior: { f: 96, rows: [8, 6, 4] }, torch: { f: 96, rows: [7, 6, 6, 6, 6] }, tnt: { f: 96, rows: [6, 6, 7] }, barrel: { f: 64, rows: [1, 6, 3] } };
+const TW = { archer: { n: '궁수', dmg: 9, cd: 0.7, proj: 'arrow' }, lancer: { n: '창병', dmg: 16, cd: 1.2, proj: 'spear', pierce: 1 }, monk: { n: '수도사', dmg: 6, cd: 1.0, proj: 'holy', slow: 1 }, warrior: { n: '대포병', dmg: 22, cd: 1.6, proj: 'bomb', splash: 30 } };
+const R = Math.random, MW = 360, MH = 640, N = 5;
+// 길: 위쪽 지그재그
+const PATH = [[-20, 60], [330, 60], [330, 130], [30, 130], [30, 200], [380, 200]];
+const SEG = []; let PLEN = 0; for (let i = 1; i < PATH.length; i++) { const [x0, y0] = PATH[i - 1], [x1, y1] = PATH[i], l = Math.hypot(x1 - x0, y1 - y0); SEG.push({ x0, y0, x1, y1, l, s: PLEN }); PLEN += l; }
+function posAt(d) { for (const s of SEG) if (d <= s.s + s.l) { const k = (d - s.s) / s.l; return [s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, s.x1 >= s.x0 ? 1 : -1]; } const s = SEG.at(-1); return [s.x1, s.y1, 1]; }
+let board, calls, callT, cur, enemies, shots, fx, wave, hp, state = 'title', spawnQ, spawnT, lineDone, luckPick = 0, freeCenter = 0, gold = 0, banner = null;
+function newGame() { const nums = [...Array(25)].map((_, i) => i + 1).sort(() => R() - 0.5); const types = ['archer', 'archer', 'archer', 'archer', 'archer', 'archer', 'archer', 'archer', 'lancer', 'lancer', 'lancer', 'lancer', 'lancer', 'lancer', 'monk', 'monk', 'monk', 'monk', 'monk', 'warrior', 'warrior', 'warrior', 'warrior', 'warrior', 'warrior'].sort(() => R() - 0.5);
+  board = nums.map((num, i) => ({ i, x: i % N, y: Math.floor(i / N), num, t: types[i], on: 0, cd: R(), lv: 1, flash: 0 })); wave = 0; hp = 10; fx = []; shots = []; enemies = []; startWave(); }
+function startWave() { wave++; calls = [...Array(25)].map((_, i) => i + 1).sort(() => R() - 0.5); callT = 1.2; cur = null; lineDone = new Set(); for (const c of board) c.on = freeCenter && c.i === 12 ? 1 : 0; spawnQ = []; const n = 10 + wave * 6; for (let k = 0; k < n; k++) spawnQ.push(k % 7 === 6 ? 'barrel' : k % 4 === 3 ? 'tnt' : 'torch'); if (wave === 3) spawnQ.push('boss'); spawnT = 1.5; state = 'play'; banner = { t: `${wave}번째 웨이브`, life: 1.8 }; }
+function spawn(type) { const hpBase = { torch: 40, tnt: 32, barrel: 70, boss: 900 }[type] * (1 + (wave - 1) * 0.55); enemies.push({ type, d: 0, hp: hpBase, max: hpBase, spd: { torch: 34, tnt: 30, barrel: 26, boss: 16 }[type], slow: 0, t: R() * 2 }); }
+function callNext() { if (!calls.length) return; let num; if (luckPick > 0 && pickNum) { num = pickNum; pickNum = 0; luckPick--; calls = calls.filter((n) => n !== num); } else num = calls.shift(); cur = { num, t: 0 }; const c = board.find((b) => b.num === num); if (c) { c.on = 1; c.flash = 1; c.cd = 0; } checkLines(); }
+let pickNum = 0;
+const LINES = []; for (let i = 0; i < N; i++) { LINES.push([...Array(N)].map((_, k) => i * N + k)); LINES.push([...Array(N)].map((_, k) => k * N + i)); } LINES.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+function checkLines() { LINES.forEach((L, li) => { if (lineDone.has(li)) return; if (L.every((i) => board[i].on)) { lineDone.add(li); volley(L); } }); }
+function volley(L) { banner = { t: 'BINGO! 필살 일제 사격', life: 1.6, big: 1 }; for (const i of L) { const c = board[i]; c.flash = 1.5; } for (let k = 0; k < 14; k++) setTimeout(() => { const [x, y] = posAt(R() * PLEN); fx.push({ k: 'met', x, y, t: 0 }); setTimeout(() => { for (const e of enemies) { const [ex, ey] = posAt(e.d); if (Math.hypot(ex - x, ey - y) < 48) hurt(e, 60 * (1 + wave * 0.3)); } fx.push({ k: 'boom', x, y, t: 0, s: 1.3 }); }, 380); }, k * 90); }
+function hurt(e, d) { e.hp -= d; e.hit = 0.12; if (e.hp <= 0 && !e.dead) { e.dead = 1; gold += e.type === 'boss' ? 30 : 2; const [x, y] = posAt(e.d); fx.push({ k: 'dust', x, y, t: 0 }); } }
+// ---------- 화면 ----------
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let S = 1, OX = 0, OY = 0, DPR = 1, mapC = null;
+function resize() { const r = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); cv.width = r.width * DPR; cv.height = r.height * DPR; S = Math.min(r.width / MW, r.height / MH); OX = (r.width - MW * S) / 2; OY = (r.height - MH * S) / 2; }
+new ResizeObserver(resize).observe(cv);
+const BX = 22, BY = 290, CS = 63.2;
+function buildMap() { mapC = document.createElement('canvas'); mapC.width = MW * 2; mapC.height = MH * 2; const c = mapC.getContext('2d'); c.scale(2, 2); c.fillStyle = '#47aba9'; c.fillRect(0, 0, MW, MH); const T = IMG.tiles, t = 32;
+  const isl = (x0, y0, cols, rows) => { for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const sx = q === 0 ? 0 : q === cols - 1 ? 2 : 1, sy = r === 0 ? 0 : r === rows - 1 ? 2 : 1; c.drawImage(T, sx * t, sy * t, t, t, x0 + q * t, y0 + r * t, t + 0.5, t + 0.5); } };
+  isl(4, 20, 11, 8); isl(4, 268, 11, 12);
+  c.strokeStyle = 'rgba(225,200,120,.75)'; c.lineWidth = 30; c.lineJoin = 'round'; c.beginPath(); PATH.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); c.strokeStyle = 'rgba(180,150,80,.35)'; c.lineWidth = 2; c.setLineDash([6, 8]); c.stroke(); c.setLineDash([]);
+  for (const [x, y] of [[180, 95], [100, 165], [260, 165], [330, 245], [40, 245]]) c.drawImage(IMG.bush1, 0, 0, 64, 64, x - 18, y - 24, 36, 36);
+  // 다리
+  c.fillStyle = '#7a4a26'; c.fillRect(160, 270 - 28, 40, 30); c.fillStyle = '#b07a44'; for (let y = 244; y < 272; y += 6) c.fillRect(162, y, 36, 4.5);
+  // 빙고판 바닥
+  c.fillStyle = 'rgba(90,60,30,.35)'; c.beginPath(); c.roundRect(BX - 8, BY - 8, CS * N + 16, CS * N + 16, 16); c.fill(); }
+function draw(tm) {
+  const r = cv.getBoundingClientRect(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#47aba9'; ctx.fillRect(0, 0, r.width, r.height); if (!mapC) return;
+  ctx.setTransform(DPR * S, 0, 0, DPR * S, DPR * OX, DPR * OY); ctx.drawImage(mapC, 0, 0, MW, MH);
+  // 성 (도착점)
+  ctx.drawImage(IMG.castle, 300, 168, 80, 64);
+  // 빙고판
+  for (const c of board) { const x = BX + c.x * CS, y = BY + c.y * CS; const lit = c.on;
+    ctx.fillStyle = lit ? '#fff3c4' : '#efe2c0'; ctx.beginPath(); ctx.roundRect(x + 2, y + 2, CS - 4, CS - 4, 10); ctx.fill(); ctx.strokeStyle = lit ? '#e8a13a' : 'rgba(120,90,50,.4)'; ctx.lineWidth = lit ? 3 : 1.5; ctx.stroke();
+    if (c.flash > 0) { ctx.fillStyle = `rgba(255,220,90,${Math.min(0.6, c.flash * 0.6)})`; ctx.beginPath(); ctx.roundRect(x + 2, y + 2, CS - 4, CS - 4, 10); ctx.fill(); }
+    const M = SH[c.t], f = M.f, k = c.t === 'lancer' ? 0.55 : 0.9, w = f * k, row = lit && c.atk > 0 ? 2 : 0, fi = Math.floor((lit ? tm * 10 : tm * 4 + c.i) % M.rows[row]);
+    ctx.save(); ctx.globalAlpha = lit ? 1 : 0.55; if (!lit) ctx.filter = 'grayscale(0.7)'; ctx.drawImage(IMG[c.t], fi * f, row * f, f, f, x + CS / 2 - w / 2, y + CS * 0.58 - w * 0.62, w, w); ctx.restore();
+    ctx.fillStyle = lit ? '#c8361a' : '#7a5a3a'; ctx.beginPath(); ctx.arc(x + 13, y + 13, 10, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c.num, x + 13, y + 13.5);
+    if (c.lv > 1) { ctx.fillStyle = '#ffc400'; ctx.font = '900 10px system-ui'; ctx.fillText('★'.repeat(c.lv - 1), x + CS - 14, y + 12); }
+    if (lit) { ctx.strokeStyle = 'rgba(200,54,26,.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + CS - 13, y + CS - 13, 8, 0, 7); ctx.stroke(); } }
+  for (const li of lineDone) { const L = LINES[li], a = board[L[0]], b = board[L[4]]; ctx.strokeStyle = 'rgba(232,80,40,.7)'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(BX + a.x * CS + CS / 2, BY + a.y * CS + CS / 2); ctx.lineTo(BX + b.x * CS + CS / 2, BY + b.y * CS + CS / 2); ctx.stroke(); }
+  // 적
+  for (const e of [...enemies].sort((a, b) => posAt(a.d)[1] - posAt(b.d)[1])) { const [x, y, dir] = posAt(e.d); const t = e.type === 'boss' ? 'torch' : e.type; const M = SH[t], f = M.f, k = e.type === 'boss' ? 1.4 : e.type === 'barrel' ? 0.75 : 0.62, w = f * k; const row = t === 'barrel' ? 1 : 1, fi = Math.floor(e.t * 10) % M.rows[row];
+    ctx.save(); ctx.translate(x, y); if (dir < 0) ctx.scale(-1, 1); if (e.dead) ctx.globalAlpha = 0; ctx.drawImage(IMG[t], fi * f, row * f, f, f, -w / 2, -w * 0.62, w, w); if (e.hit > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = e.hit * 4; ctx.drawImage(IMG[t], fi * f, row * f, f, f, -w / 2, -w * 0.62, w, w); } ctx.restore();
+    if (e.slow > 0) { ctx.fillStyle = 'rgba(150,220,255,.45)'; ctx.beginPath(); ctx.ellipse(x, y, 12, 4, 0, 0, 7); ctx.fill(); }
+    const bw = e.type === 'boss' ? 46 : 22; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - bw / 2, y - w * 0.45, bw, 3); ctx.fillStyle = '#ff5a4a'; ctx.fillRect(x - bw / 2, y - w * 0.45, bw * Math.max(0, e.hp) / e.max, 3); }
+  for (const s of shots) { if (s.kind === 'arrow' || s.kind === 'spear') { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx)); ctx.drawImage(IMG.arrow, -12, -12, s.kind === 'spear' ? 32 : 24, 24); ctx.restore(); } else if (s.kind === 'holy') { ctx.fillStyle = 'rgba(255,250,200,.9)'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(180,230,255,.4)'; ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, 7); ctx.fill(); } else { ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 7); ctx.fill(); } }
+  for (const f of fx) { if (f.k === 'boom') { const fi = Math.min(8, Math.floor(f.t * 11)), w = 56 * (f.s || 1); ctx.drawImage(IMG.boom, fi * 96, 0, 96, 96, f.x - w / 2, f.y - w / 2, w, w); } else if (f.k === 'dust') { const fi = Math.min(7, Math.floor(f.t * 10)); ctx.drawImage(IMG.dust, fi * 32, 0, 32, 32, f.x - 14, f.y - 20, 28, 28); } else if (f.k === 'met' && f.t < 0.38) { const k = f.t / 0.38, x = f.x + (1 - k) * 60, y = f.y - (1 - k) * 200; const fi = Math.floor(f.t * 20) % 7; ctx.drawImage(IMG.fire, fi * 64, 0, 64, 64, x - 16, y - 20, 32, 32); } }
+  // 번호 부르는 공
+  const bx = 300, by = 264; ctx.fillStyle = 'rgba(40,25,10,.7)'; ctx.beginPath(); ctx.roundRect(196, 250, 156, 30, 15); ctx.fill(); ctx.fillStyle = '#fff6d8'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'left'; ctx.fillText(luckPick ? '행운 공: 칸을 눌러 번호 고르기' : '다음 번호', 206, 265);
+  if (cur) { const p = Math.min(1, cur.t * 4); const g = ctx.createRadialGradient(bx + 22 - 4, by - 4, 2, bx + 22, by, 18); g.addColorStop(0, '#fff'); g.addColorStop(1, '#e8453c'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx + 22, by, 16 * p, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(cur.num, bx + 22, by + 1); }
+  // 위 표시
+  ctx.fillStyle = 'rgba(40,25,10,.7)'; ctx.beginPath(); ctx.roundRect(8, 8, 344, 26, 13); ctx.fill(); ctx.fillStyle = '#fff6d8'; ctx.font = '900 13px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`웨이브 ${wave}/3`, 18, 21); ctx.textAlign = 'center'; ctx.fillText(`남은 적 ${spawnQ.length + enemies.filter((e) => !e.dead).length}`, 180, 21); ctx.textAlign = 'right'; ctx.fillText(`성문 ❤ ${hp}   빙고 ${lineDone.size}`, 344, 21);
+  if (banner) { ctx.globalAlpha = Math.min(1, banner.life * 2); ctx.font = `900 ${banner.big ? 24 : 20}px system-ui`; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(40,20,5,.85)'; ctx.strokeText(banner.t, 180, 250); ctx.fillStyle = banner.big ? '#ffd23f' : '#fff6d8'; ctx.fillText(banner.t, 180, 250); ctx.globalAlpha = 1; }
+  ctx.textBaseline = 'alphabetic';
+}
+// ---------- 진행 ----------
+function update(dt) {
+  for (const f of fx) f.t += dt; fx = fx.filter((f) => f.t < 0.9); if (banner && (banner.life -= dt) <= 0) banner = null; for (const c of board || []) c.flash = Math.max(0, c.flash - dt);
+  if (state !== 'play') return;
+  if (cur) cur.t += dt; if (!(luckPick && !pickNum && calls.length && wantPick)) { if ((callT -= dt) <= 0) { callT = 1.4; callNext(); } }
+  if (spawnQ.length && (spawnT -= dt) <= 0) { spawnT = 0.9 + R() * 0.6; spawn(spawnQ.shift()); }
+  for (const e of enemies) { if (e.dead) continue; e.t += dt; e.hit = Math.max(0, (e.hit || 0) - dt); e.slow = Math.max(0, e.slow - dt); e.d += e.spd * (e.slow > 0 ? 0.5 : 1) * dt; if (e.d >= PLEN) { e.dead = 1; hp -= e.type === 'boss' ? 5 : e.type === 'barrel' ? 2 : 1; fx.push({ k: 'boom', x: 330, y: 200, t: 0 }); if (hp <= 0) return end(false); } }
+  enemies = enemies.filter((e) => !e.dead || false);
+  // 깨어난 병사들이 쏨
+  for (const c of board) { if (!c.on) continue; c.cd -= dt; c.atk = Math.max(0, (c.atk || 0) - dt); if (c.cd > 0) continue; const T = TW[c.t]; const live = enemies.filter((e) => !e.dead); if (!live.length) continue; c.cd = T.cd; c.atk = 0.5;
+    const tg = live.sort((a, b) => b.d - a.d)[0]; const [tx, ty] = posAt(tg.d + tg.spd * 0.3); const sx = BX + c.x * CS + CS / 2, sy = BY + c.y * CS + 18; const l = Math.hypot(tx - sx, ty - sy), sp = T.proj === 'bomb' ? 260 : 420;
+    shots.push({ kind: T.proj, x: sx, y: sy, vx: (tx - sx) / l * sp, vy: (ty - sy) / l * sp, life: l / sp, dmg: T.dmg * c.lv * (1 + wave * 0.15), tgt: tg, T }); }
+  for (const s of shots) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; if (s.T.pierce) { for (const e of enemies) { if (e.dead || (s.hitSet && s.hitSet.has(e))) continue; const [ex, ey] = posAt(e.d); if (Math.hypot(ex - s.x, ey - s.y) < 14) { (s.hitSet ||= new Set()).add(e); hurt(e, s.dmg); } } if (s.life < -0.4) s.done = 1; continue; }
+    if (s.life <= 0) { s.done = 1; if (s.T.splash) { for (const e of enemies) { const [ex, ey] = posAt(e.d); if (Math.hypot(ex - s.x, ey - s.y) < s.T.splash) hurt(e, s.dmg); } fx.push({ k: 'boom', x: s.x, y: s.y, t: 0, s: 0.7 }); } else if (!s.tgt.dead) { hurt(s.tgt, s.dmg); if (s.T.slow) s.tgt.slow = 1.5; } } }
+  shots = shots.filter((s) => !s.done);
+  if (!spawnQ.length && !enemies.some((e) => !e.dead)) { state = 'between'; setTimeout(() => wave >= 3 ? end(true) : between(), 700); }
+}
+let wantPick = 0;
+function between() { const opts = [{ n: '행운 공 2개', d: '다음 웨이브에서 원하는 번호를 2번 직접 골라요', f: () => (luckPick = 2) }, { n: '병사 강화', d: '무작위 병사 4명의 공격력 ×2 (★)', f: () => { for (const c of [...board].sort(() => R() - 0.5).slice(0, 4)) c.lv++; } }, { n: '자유 칸', d: '가운데 칸이 처음부터 깨어 있어요', f: () => (freeCenter = 1) }, { n: '성문 수리', d: '성문 체력 +5', f: () => (hp += 5) }].sort(() => R() - 0.5).slice(0, 3);
+  panel(`<h1>${wave}번째 웨이브 방어!</h1><p>보상을 하나 고르세요</p><div class="pick">${opts.map((o, i) => `<button data-i="${i}"><b>${o.n}</b><small>${o.d}</small></button>`).join('')}</div>`, null);
+  document.querySelectorAll('.pick button').forEach((b) => b.onclick = () => { opts[b.dataset.i].f(); document.getElementById('ov').hidden = true; startWave(); wantPick = luckPick > 0 ? 1 : 0; }); }
+function end(win) { state = 'over'; panel(`<h1>${win ? '요새 방어 성공!' : '성문이 무너졌어요'}</h1><p>${win ? `고블린 대장까지 막아냈어요.` : `${wave}번째 웨이브에서 졌어요.`}<br>완성한 빙고 줄이 많을수록 강해져요.</p><button class="btn" id="go">다시 하기</button>`, () => { freeCenter = 0; luckPick = 0; newGame(); }); }
+function panel(html, onGo) { document.getElementById('pan').innerHTML = html; document.getElementById('ov').hidden = false; const g = document.getElementById('go'); if (g) g.onclick = () => { document.getElementById('ov').hidden = true; onGo(); }; }
+document.getElementById('go').onclick = () => { document.getElementById('ov').hidden = true; newGame(); };
+cv.addEventListener('pointerdown', (e) => { if (state !== 'play' || !luckPick) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - OX) / S, y = (e.clientY - r.top - OY) / S; const cx = Math.floor((x - BX) / CS), cy = Math.floor((y - BY) / CS); if (cx < 0 || cy < 0 || cx >= N || cy >= N) return; const c = board[cy * N + cx]; if (c.on) return; pickNum = c.num; callT = 0; banner = { t: `${c.num}번을 골랐어요`, life: 1 }; });
+let last = performance.now(); function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000) * (window.__speed || 1); last = t; if (!mapC && IMG.tiles.complete && IMG.bush1.complete) buildMap(); if (board) update(dt); if (board) draw(t / 1000); }
+requestAnimationFrame(loop);
+window.__bf = { get S() { return { board, enemies, wave, hp, state, lineDone }; }, newGame, call(n) { pickNum = n; luckPick = Math.max(luckPick, 1); callT = 0; } };
+</script>
+</body>
+</html>
