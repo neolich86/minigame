@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>심연의 길 2D — 스킬 트리 (샘플)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0c0a12;font-family:system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color:#efe6d6}
+#app{position:relative;height:100%;width:min(100%,calc(100dvh*.5625));margin:0 auto;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#hud{position:absolute;left:0;right:0;top:0;padding:10px 12px;pointer-events:none}
+.bar{height:14px;border-radius:7px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.15);overflow:hidden;position:relative}
+.bar div{height:100%}.bar span{position:absolute;inset:0;font-size:10px;font-weight:800;text-align:center;line-height:13px;text-shadow:0 1px 2px #000}
+#hpb div{background:linear-gradient(#ff6a5a,#b8201a)}#xpb{height:8px;margin-top:5px}#xpb div{background:linear-gradient(#7ef0ff,#2a8ad0)}
+#row{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;font-weight:800;text-shadow:0 1px 2px #000}
+#tb{position:absolute;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%;border:3px solid #c9a14a;background:radial-gradient(#3a2a50,#1a1426);color:#ffd77a;font:inherit;font-weight:900;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 4px 12px rgba(0,0,0,.6)}
+#tb i{width:30px;height:30px;background:url(/games/arpg-tree/icons.webp) 73.33% 0/1600% 100% no-repeat}
+#tb .bd{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;border-radius:12px;background:#e8453c;color:#fff;font-size:13px;line-height:24px;padding:0 6px;border:2px solid #fff}
+#tb.glow{animation:gl 1s infinite}@keyframes gl{50%{box-shadow:0 0 22px #ffd77a}}
+#lvup{position:absolute;left:0;right:0;top:36%;text-align:center;font-size:30px;font-weight:900;color:#ffd77a;text-shadow:0 3px 0 #6a3a00,0 0 20px #ffb040;pointer-events:none;opacity:0;transition:opacity .3s}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,6,14,.75);z-index:10;padding:20px}
+.panel{width:100%;max-width:330px;background:#1c1628;border:2px solid #c9a14a;border-radius:18px;padding:20px;text-align:center;display:flex;flex-direction:column;gap:12px}
+.panel h1{font-size:26px;color:#ffd77a}.panel p{font-size:13.5px;line-height:1.65;color:#d8ccb8}
+.panel button{border:0;border-radius:14px;background:linear-gradient(#ffd77a,#d89a2a);color:#3a2000;font:inherit;font-weight:900;font-size:16px;padding:13px;box-shadow:0 4px 0 #8a5a10}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"><canvas id="cv"></canvas>
+<div id="hud"><div class="bar" id="hpb"><div></div><span></span></div><div class="bar" id="xpb"><div></div></div><div id="row"><span id="lv">Lv 1</span><span id="tm">0:00</span><span id="kc">처치 0</span></div></div>
+<div id="lvup">LEVEL UP!</div>
+<button id="tb"><i></i>트리<span class="bd" id="bd">1</span></button>
+<div class="ov" id="ov"><div class="panel"><h1>심연의 길 · 2D</h1><p><b>화면을 끌어서</b> 움직이면 공격은 <b>저절로</b> 나가요.<br>레벨이 오르면 <b>패시브 트리</b>에서 길을 골라 배워요.<br>불·번개·냉기 세 갈래 끝에는 판을 바꾸는 <b>핵심 노드</b>가 있어요.</p><button id="go">시작 (포인트 1개로 시작)</button></div></div>
+</div>
+<script type="module">
+import { newGame, update, xpNeed, TREE } from '/games/arpg-tree/core.js';
+import { openTree } from '/games/arpg-tree/tree.js';
+const LW = '/games/lane-war/a/'; const IMG = {}; for (const n of ['monk', 'torch', 'tnt', 'barrel', 'giant', 'boom', 'fire', 'dust', 'tiles', 'bush1', 'bush2', 'rock1', 'rock2', 'heal']) { IMG[n] = new Image(); IMG[n].src = LW + n + '.png'; }
+const ICON = new Image(); ICON.src = '/games/arpg-tree/icons.webp';
+const SH = { monk: { f: 96, rows: [6, 4, 11] }, torch: { f: 96, rows: [7, 6, 6] }, tnt: { f: 96, rows: [6, 6, 7] }, barrel: { f: 64, rows: [1, 6, 3] }, giant: { f: 96, rows: [8, 6, 4] } };
+const MS = { slime: ['torch', 0.85], runner: ['barrel', 0.8], brute: ['giant', 1.25], boss: ['giant', 2.1] };
+let G = null, paused = true, nums = [], shake = 0, castT = 0;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let W, H, DPR, PX = 36;
+function resize() { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1); cv.width = W * DPR; cv.height = H * DPR; PX = W / 10; } new ResizeObserver(resize).observe(cv);
+// 입력: 화면 아무 곳 끌기 = 가상 조이스틱
+let joy = null; const input = { x: 0, y: 0 };
+cv.addEventListener('pointerdown', (e) => { joy = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', (e) => { if (!joy) return; joy.x = e.clientX; joy.y = e.clientY; const dx = joy.x - joy.x0, dy = joy.y - joy.y0, l = Math.hypot(dx, dy); input.x = l > 6 ? dx / Math.max(l, 50) : 0; input.y = l > 6 ? dy / Math.max(l, 50) : 0; });
+const end = () => { joy = null; input.x = input.y = 0; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+const keys = {}; addEventListener('keydown', (e) => (keys[e.key] = 1)); addEventListener('keyup', (e) => (keys[e.key] = 0));
+document.getElementById('go').onclick = () => { G = newGame(); document.getElementById('ov').hidden = true; paused = false; openT(); };
+function openT() { paused = true; openTree(G, () => { paused = false; }); }
+document.getElementById('tb').onclick = () => { if (G && !G.over) openT(); };
+// ---------- 그리기 ----------
+const hash = (n) => { n = Math.sin(n * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
+function spr(n, row, i, x, y, s, flip, alpha, red) { const M = SH[n], f = M.f, w = f * s * PX / 34; ctx.save(); ctx.globalAlpha = alpha ?? 1; ctx.translate(x, y); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG[n], (i % M.rows[row]) * f, row * f, f, f, -w / 2, -w * 0.64, w, w); if (red) { ctx.globalCompositeOperation = 'source-atop'; } ctx.restore(); }
+function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const H0 = G ? G.hero : { x: 0, y: 0 }; const cx = W / 2 - H0.x * PX + (shake ? (Math.random() - 0.5) * 8 * shake : 0), cy = H / 2 - H0.y * PX; const X = (x) => cx + x * PX, Y = (y) => cy + y * PX;
+  ctx.fillStyle = '#47aba9'; ctx.fillRect(0, 0, W, H);
+  // 땅 (타일)
+  const t = PX * 1.0, A = 16.5; if (IMG.tiles.complete) { for (let gx = Math.floor((H0.x * PX - W / 2) / t) - 1; gx < (H0.x * PX + W / 2) / t + 1; gx++) for (let gy = Math.floor((H0.y * PX - H / 2) / t) - 1; gy < (H0.y * PX + H / 2) / t + 1; gy++) { const wx = gx * t / PX, wy = gy * t / PX; const inside = Math.abs(wx) < A && Math.abs(wy) < A; if (!inside) continue; ctx.drawImage(IMG.tiles, 32, 32, 32, 32, cx + gx * t, cy + gy * t, t + 0.6, t + 0.6); const h = hash(gx * 31 + gy * 7); if (h < 0.04) ctx.drawImage(IMG[h < 0.02 ? 'bush1' : 'bush2'], 0, 0, 64, 64, cx + gx * t, cy + gy * t - t * 0.3, t, t); else if (h < 0.06) ctx.drawImage(IMG[h < 0.05 ? 'rock1' : 'rock2'], cx + gx * t + t * 0.2, cy + gy * t + t * 0.2, t * 0.6, t * 0.6); } }
+  // 어둠 가장자리 (던전 분위기)
+  ctx.fillStyle = 'rgba(10,6,20,.25)'; ctx.fillRect(0, 0, W, H);
+  if (!G) return; const fxs = G.fx;
+  for (const f of fxs) if (f.k === 'burn') { for (let k = 0; k < 5; k++) { const a = k * 1.26 + tm, fi = Math.floor(tm * 10 + k) % 7; ctx.drawImage(IMG.fire, fi * 64, 0, 64, 64, X(f.x + Math.cos(a) * f.r * 0.5) - PX * 0.35, Y(f.y + Math.sin(a) * f.r * 0.5) - PX * 0.55, PX * 0.7, PX * 0.7); } }
+  for (const o of G.orbs) { ctx.save(); ctx.globalAlpha = 0.9; ctx.drawImage(ICON, 13 * 96, 0, 96, 96, X(o.x) - PX * 0.18, Y(o.y) - PX * 0.18 + Math.sin(tm * 5 + o.x) * 2, PX * 0.36, PX * 0.36); ctx.restore(); }
+  for (const f of fxs) if (f.k === 'nova') { const k = f.t / 0.6; ctx.strokeStyle = `rgba(160,230,255,${1 - k})`; ctx.lineWidth = 6 * (1 - k) + 2; ctx.beginPath(); ctx.ellipse(X(f.x), Y(f.y), f.r * PX * (0.3 + k * 0.7), f.r * PX * (0.3 + k * 0.7) * 0.75, 0, 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(180,240,255,${0.25 * (1 - k)})`; ctx.fill(); }
+  // 몬스터·영웅 (y 순)
+  const objs = G.mons.map((m) => ({ y: m.y, d: () => { const [sh, s] = MS[m.type], sc = s; spr(sh, sh === 'barrel' ? 1 : 1, Math.floor(m.ph * 1.6), X(m.x), Y(m.y), sc, m.x > G.hero.x, 1); if (m.hitT > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = m.hitT * 5; spr(sh, 1, Math.floor(m.ph * 1.6), X(m.x), Y(m.y), sc, m.x > G.hero.x); ctx.restore(); }
+      if (m.slow > 0) { ctx.fillStyle = 'rgba(150,220,255,.4)'; ctx.beginPath(); ctx.ellipse(X(m.x), Y(m.y), m.r * PX, m.r * PX * 0.4, 0, 0, 7); ctx.fill(); }
+      if (m.type === 'boss' || m.type === 'brute' || m.hp < m.max) { const w = m.type === 'boss' ? PX * 2.4 : PX * 0.8; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(X(m.x) - w / 2, Y(m.y) - m.r * PX * 2.2, w, 4); ctx.fillStyle = m.type === 'boss' ? '#c84aff' : '#ff5a4a'; ctx.fillRect(X(m.x) - w / 2, Y(m.y) - m.r * PX * 2.2, w * Math.max(0, m.hp) / m.max, 4); } } }));
+  objs.push({ y: G.hero.y, d: () => { const h = G.hero; ctx.fillStyle = 'rgba(120,200,255,.25)'; ctx.beginPath(); ctx.ellipse(X(h.x), Y(h.y), PX * 0.45, PX * 0.18, 0, 0, 7); ctx.fill(); const row = castT > 0 ? 2 : h.moving ? 1 : 0, i = Math.floor(castT > 0 ? (0.5 - castT) * 22 : tm * 9); spr('monk', row, i, X(h.x), Y(h.y), 1.0, h.face < 0, h.hitT > 0 ? 0.6 : 1); } });
+  objs.sort((a, b) => a.y - b.y).forEach((o) => o.d());
+  if (G.m.sk_orbit) for (let k = 0; k < 2; k++) { const a = G.orbitA + k * Math.PI, ox = X(G.hero.x + Math.cos(a) * 2.2), oy = Y(G.hero.y + Math.sin(a) * 2.2); for (let j = 0; j < 3; j++) { ctx.strokeStyle = `rgba(200,240,255,${0.8 - j * 0.25})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ox, oy - j * 5, PX * (0.32 - j * 0.07), tm * 12 + j, tm * 12 + j + 4.5); ctx.stroke(); } }
+  for (const s of G.shots) { if (s.k === 'bolt') { const g = ctx.createRadialGradient(X(s.x), Y(s.y) - PX * 0.5, 1, X(s.x), Y(s.y) - PX * 0.5, PX * 0.3); g.addColorStop(0, '#fff'); g.addColorStop(0.4, '#9ad8ff'); g.addColorStop(1, 'rgba(80,160,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X(s.x), Y(s.y) - PX * 0.5, PX * 0.3, 0, 7); ctx.fill(); }
+    else if (s.k === 'fireball') { const k = s.t / s.dur, x = s.x + (s.tx - s.x) * k, y = s.y + (s.ty - s.y) * k, hgt = Math.sin(k * Math.PI) * 2.2 + 0.5; const fi = Math.floor(tm * 14) % 7; ctx.drawImage(IMG.fire, fi * 64, 0, 64, 64, X(x) - PX * 0.4, Y(y) - hgt * PX - PX * 0.5, PX * 0.8, PX * 0.8); }
+    else if (s.k === 'meteor') { const k = s.t / s.dur; ctx.strokeStyle = `rgba(255,90,40,${0.5 + 0.4 * Math.sin(tm * 20)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(X(s.x), Y(s.y), PX * 2.4, PX * 1.2, 0, 0, 7); ctx.stroke(); const fi = Math.floor(tm * 14) % 7; ctx.drawImage(IMG.fire, fi * 64, 0, 64, 64, X(s.x + (1 - k) * 4) - PX * 0.8, Y(s.y) - (1 - k) * PX * 9 - PX, PX * 1.6, PX * 1.6); } }
+  for (const f of fxs) { if (f.k === 'boom') { const fi = Math.min(8, Math.floor(f.t * 15)), w = f.r * PX * (f.small ? 1.4 : 2); ctx.drawImage(IMG.boom, fi * 96, 0, 96, 96, X(f.x) - w / 2, Y(f.y) - w * 0.6, w, w); }
+    else if (f.k === 'chain') { ctx.strokeStyle = `rgba(200,230,255,${1 - f.t / 0.25})`; ctx.lineWidth = 3; ctx.shadowColor = '#7ab8ff'; ctx.shadowBlur = 12; ctx.beginPath(); f.pts.forEach(([x, y], i) => { if (!i) return ctx.moveTo(X(x), Y(y) - PX * 0.5); const [px, py] = f.pts[i - 1]; for (let s = 1; s <= 5; s++) { const k = s / 5; ctx.lineTo(X(px + (x - px) * k) + (s < 5 ? (Math.random() - 0.5) * 12 : 0), Y(py + (y - py) * k) - PX * 0.5 + (s < 5 ? (Math.random() - 0.5) * 12 : 0)); } }); ctx.stroke(); ctx.shadowBlur = 0; } }
+  for (const n of nums) { ctx.globalAlpha = Math.max(0, 1 - n.t); ctx.font = `900 ${n.crit ? 17 : 12}px system-ui`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; const c = { fire: '#ffae5a', cold: '#9ce8ff', light: '#fff38a', burn: '#ff8a4a', phys: '#fff' }[n.kind] || '#fff'; ctx.strokeText(n.v, X(n.x), Y(n.y) - PX - n.t * 26); ctx.fillStyle = n.crit ? '#ffd23f' : c; ctx.fillText(n.v, X(n.x), Y(n.y) - PX - n.t * 26); ctx.globalAlpha = 1; }
+  // 가상 조이스틱
+  if (joy) { const r = cv.getBoundingClientRect(), x0 = joy.x0 - r.left, y0 = joy.y0 - r.top; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x0, y0, 50, 0, 7); ctx.stroke(); const dx = joy.x - joy.x0, dy = joy.y - joy.y0, l = Math.min(50, Math.hypot(dx, dy)), a = Math.atan2(dy, dx); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(x0 + Math.cos(a) * l, y0 + Math.sin(a) * l, 22, 0, 7); ctx.fill(); }
+  // 가장자리 어둡게
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,2,12,.7)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); }
+function hud() { if (!G) return; const h = G.hero; document.querySelector('#hpb div').style.width = Math.max(0, h.hp / h.max * 100) + '%'; document.querySelector('#hpb span').textContent = `${Math.max(0, Math.ceil(h.hp))} / ${h.max}`; document.querySelector('#xpb div').style.width = (G.xp / xpNeed(G.level) * 100) + '%';
+  document.getElementById('lv').textContent = `Lv ${G.level}`; document.getElementById('tm').textContent = `${Math.floor(G.t / 60)}:${String(Math.floor(G.t % 60)).padStart(2, '0')}`; document.getElementById('kc').textContent = `처치 ${G.kills}`; const bd = document.getElementById('bd'); bd.textContent = G.points; bd.hidden = !G.points; document.getElementById('tb').classList.toggle('glow', G.points > 0); }
+let last = performance.now(); function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000) * (window.__speed || 1); last = t;
+  if (G && !paused) { const kx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), ky = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0); update(G, dt, { x: input.x || kx, y: input.y || ky }); castT = Math.max(0, castT - dt);
+    for (const e of G.events) { if (e.k === 'dmg') nums.push({ ...e, t: 0 }); if (e.k === 'atk') castT = 0.5; if (e.k === 'hurt') shake = 0.25; if (e.k === 'level') { const l = document.getElementById('lvup'); l.style.opacity = 1; setTimeout(() => (l.style.opacity = 0), 900); } if (e.k === 'over') setTimeout(() => { const o = document.getElementById('ov'); o.querySelector('.panel').innerHTML = `<h1>쓰러졌어요</h1><p>${Math.floor(G.t / 60)}분 ${Math.floor(G.t % 60)}초 버텼어요 · Lv ${G.level} · 처치 ${G.kills}<br>배운 노드 ${G.learned.size - 1}개</p><button id="go2">다시 하기</button>`; o.hidden = false; document.getElementById('go2').onclick = () => { G = newGame(); o.hidden = true; openT(); }; }, 600); }
+    G.events.length = 0; }
+  for (const n of nums) n.t += dt; nums = nums.filter((n) => n.t < 0.9).slice(-60); shake = Math.max(0, shake - dt * 2); draw(t); hud(); }
+requestAnimationFrame(loop);
+window.__a2 = { get G() { return G; }, start() { G = newGame(); document.getElementById('ov').hidden = true; paused = false; }, learnAll(ids) { for (const id of ids) { G.points++; } ids.forEach((id) => { import('/games/arpg-tree/core.js').then((c) => c.learn(G, id)); }); }, openT, pause(p) { paused = p; } };
+</script>
+</body>
+</html>
