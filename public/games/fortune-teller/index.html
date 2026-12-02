@@ -96,7 +96,7 @@ let B = null, fx = [];
 function startBattle() { state = 'battle'; ui(); const m = { hp: H.hp, max: H.max, atk: H.atk, atkM: 1, spd: 1, def: 0, goldM: 1 }, e = { hpM: 1, atkM: 1, spdM: 1, extra: 0 };
   const apply = (s) => FX[s.c.number][s.rev ? 1 : 0][1](m, e); spread.forEach(apply); if (m.world) spread.filter((s) => !s.rev && s.c.number !== 21).forEach(apply);
   const cnt = Math.max(1, (floor === 5 ? 1 : 2 + Math.floor(floor / 2)) + e.extra), foes = [];
-  for (let k = 0; k < cnt; k++) { const boss = floor === 5 && k === 0, kind = boss ? 'giant' : k % 3 === 2 ? 'tnt' : 'torch'; const hp = (boss ? 150 : kind === 'tnt' ? 13 : 18) * (1 + floor * 0.3) * e.hpM; foes.push({ kind, hp, max: hp, atk: (boss ? 7 : 3) * (1 + floor * 0.12) * e.atkM, cd: 1 + k * 0.4 + (e.sleep && k === 0 ? 3 : 0), x: 250 + k * 34, y: 150 + (k % 2) * 22, t: R(), ranged: kind === 'tnt', revive: e.revive && k === 0 }); }
+  for (let k = 0; k < cnt; k++) { const boss = floor === 5 && k === 0, kind = boss ? 'giant' : k % 3 === 2 ? 'tnt' : 'torch'; const hp = (boss ? 150 : kind === 'tnt' ? 13 : 18) * (1 + floor * 0.3) * e.hpM; foes.push({ kind, hp, max: hp, atk: (boss ? 7 : 2.4) * (1 + floor * 0.14) * e.atkM, cd: 1 + k * 0.4 + (e.sleep && k === 0 ? 3 : 0), x: 250 + k * 34, y: 150 + (k % 2) * 22, t: R(), ranged: kind === 'tnt', revive: e.revive && k === 0 }); }
   B = { m: { ...m, x: 80, y: 160, cd: (m.stun || 0) + 0.3, t: 0, at: -1 }, e, foes, t: 0, ally: m.ally ? { x: 40, y: 140, cd: 0.6, t: 0, at: -1 } : null, end: 0 }; }
 function battleStep(dt) { if (!B || B.end) return; const m = B.m, e = B.e; B.t += dt; m.t += dt; if (m.regen) m.hp = Math.min(m.max, m.hp + m.regen * dt);
   const live = B.foes.filter((f) => f.hp > 0); if (!live.length) return finish(true);
