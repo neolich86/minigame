@@ -76,7 +76,7 @@ const won = (v) => v.toLocaleString('ko-KR') + '원';
 const menu = () => KEYS.filter((k) => P[k].day <= S.day), fishMenu = () => menu().filter((k) => P[k].fish);
 const T1 = () => 6 / (1 + S.heat * 0.2), T2 = T1, POT = () => 6.5 / (1 + S.heat * 0.2);
 const goalOf = (d) => 9000 + d * 6000;
-function newDay() { D = { t: 0, len: 80, earned: 0, served: 0, sold: 0, angry: 0, hearts: 3, sel: 'pat', molds: Array.from({ length: 6 }, () => ({ st: 'empty', t: 0, f: null, shake: 0 })), pots: Array.from({ length: 3 }, () => ({ st: 'empty', t: 0, shake: 0 })), tray: Object.fromEntries(KEYS.map((k) => [k, 0])), q: [], spawnT: 1.2, fx: [], over: false, combo: 0, paused: false, stories: [], wx: weatherOf(S.day) }; snowSet(D.wx.snow); }
+function newDay() { D = { t: 0, len: 80, earned: 0, served: 0, sold: 0, angry: 0, hearts: 3, sel: 'pat', molds: Array.from({ length: 9 }, () => ({ st: 'empty', t: 0, f: null, shake: 0 })), pots: Array.from({ length: 3 }, () => ({ st: 'empty', t: 0, shake: 0 })), tray: Object.fromEntries(KEYS.map((k) => [k, 0])), q: [], spawnT: 1.2, fx: [], over: false, combo: 0, paused: false, stories: [], wx: weatherOf(S.day) }; snowSet(D.wx.snow); }
 function makeOrder() { const m = menu(); const kinds = Math.min(m.length, 1 + Math.floor(R() * Math.min(3, 1 + Math.floor(S.day / 3)))); const ks = [...m].sort(() => R() - 0.5).slice(0, kinds); const total = Math.min(7, kinds + Math.floor(R() * (2 + S.day * 0.35)));
   const o = ks.map((k) => ({ k, n: 1, got: 0 })); for (let i = kinds; i < total; i++) { const x = pick(o); if (x.k !== 'potato' || x.n < 2) x.n++; } return o; }
 function spawn() { const pat = (34 + S.smile * 4) * (1 - Math.min(0.3, S.day * 0.03)); const who = pick(CUST), rg = regOf(who), usual = rg.lv >= 1 && R() < 0.7; const order = usual ? favOrder(who) : makeOrder(); const n = order.reduce((a, b) => a + b.n, 0);
@@ -153,7 +153,7 @@ function endDay() { if (D.over) return; D.over = true; S.best = Math.max(S.best 
     ${D.stories.map((st) => `<div class="new" style="background:#ffe8f2;border-color:#f4b8d4"><img src="${A}${st.w}.webp" style="width:52px"><div><b style="color:#c0306a">${REG[st.w].name} · 단골 ${st.lv}단계</b><span>“${REG[st.w].story[st.lv - 1]}”</span></div></div>`).join('')}<div class="sub">가게 꾸미기 · 가진 돈 ${won(S.money)}</div><div id="ups">${upsHTML()}</div><button class="btn" id="nx">${st ? '다음 날로' : '이 날 다시 하기'}</button></div></div>`;
   bindShop(); $('nx').onclick = () => { if (st) S.day++; startDay(); }; }
 const UP = [
-  { id: 'molds', ic: 'f_plain', n: '붕어빵 틀 늘리기', d: () => `틀 ${S.molds}개 → ${S.molds + 1}개`, cost: () => 3000 + (S.molds - 4) * 3000, max: () => S.molds >= 6, buy: () => S.molds++ },
+  { id: 'molds', ic: 'f_plain', n: '붕어빵 틀 늘리기', d: () => `틀 ${S.molds}개 → ${S.molds + 1}개`, cost: () => 3000 + (S.molds - 4) * 3000, max: () => S.molds >= 9, buy: () => S.molds++ },
   { id: 'heat', ic: 'u_crown', n: '센 불', d: () => `굽는 속도 +20% (지금 ${S.heat}단계)`, cost: () => 2500 * (S.heat + 1), max: () => S.heat >= 4, buy: () => S.heat++ },
   { id: 'smile', ic: 'x_heart', n: '친절한 인사', d: () => `손님이 4초 더 기다려 줘요 (지금 ${S.smile}단계)`, cost: () => 2000 * (S.smile + 1), max: () => S.smile >= 4, buy: () => S.smile++ },
 ];
@@ -167,7 +167,7 @@ function steam(x, y) { for (let i = 0; i < 5; i++) D.fx.push({ steam: 1, x: x + 
 function pause(on) { if (!D || D.over) return; D.paused = on; const ov = $('ov'); if (on) { ov.innerHTML = `<div class="card"><div class="hd">잠깐 쉬어요</div><div class="bd"><p>손님들이 기다리고 있어요.</p><button class="btn" id="rs">계속하기</button></div></div>`; ov.hidden = false; $('rs').onclick = () => pause(false); } else ov.hidden = true; }
 // ---------- 그리기 ----------
 function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits = []; if (!STG && ok('f_plain')) buildStages();
-  const HUDH = 58 * sc, chipY = H - 70 * sc, grillY = chipY - 236 * sc, trayY = grillY - 112 * sc;
+  const HUDH = 58 * sc, chipY = H - 70 * sc, rows = S.molds > 6 ? 3 : 2, grillY = chipY - (rows === 3 ? 300 : 236) * sc, trayY = grillY - 112 * sc;
   street(0, trayY + 14 * sc, tm);
   if (D) { // 손님 (뒤에서부터)
     [...D.q].reverse().forEach((cu) => { const front = Math.abs(cu.x) < 0.5, ch = (front ? 300 : 210) * sc, x = W / 2 + cu.x * W * 0.34, bob = Math.sin(cu.t * 3) * 2 * sc + (cu.st === 'out' ? -Math.abs(Math.sin(cu.t * 10)) * 8 * sc : 0), y = trayY + 14 * sc + ch * (front ? 0.42 : 0.18) + bob;
@@ -211,7 +211,7 @@ function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits
   rr(8 * sc, grillY + 8 * sc, W - 16 * sc, plateB - grillY - 14 * sc, 14 * sc); g = ctx.createLinearGradient(0, grillY, 0, plateB); g.addColorStop(0, '#3a383e'); g.addColorStop(1, '#222026'); ctx.fillStyle = g; ctx.fill();
   if (ok('grill')) { const gi = IMG.grill, sy = 72, sh = gi.naturalHeight - sy; ctx.drawImage(gi, 0, sy, gi.naturalWidth, sh, 0, plateB, W, panelH); }
   ctx.fillStyle = `rgba(255,90,20,${0.06 + 0.04 * Math.sin(tm * 5)})`; ctx.fillRect(8 * sc, plateB - 40 * sc, W - 16 * sc, 32 * sc);
-  if (D) D.molds.forEach((m, i) => { const col = i % 3, row = Math.floor(i / 3), cw = (W - 16 * sc) / 3, ch = (plateB - grillY - 18 * sc) / 2, x = 8 * sc + cw * (col + 0.5), y = grillY + 12 * sc + ch * (row + 0.5) + (m.shake ? Math.sin(tm * 70) * 3 : 0); m.lock = i >= S.molds; const fw = Math.min(cw * 0.86, 118 * sc);
+  if (D) D.molds.forEach((m, i) => { if (i >= rows * 3) return; const col = i % 3, row = Math.floor(i / 3), cw = (W - 16 * sc) / 3, ch = (plateB - grillY - 18 * sc) / rows, x = 8 * sc + cw * (col + 0.5), y = grillY + 12 * sc + ch * (row + 0.5) + (m.shake ? Math.sin(tm * 70) * 3 : 0); m.lock = i >= S.molds; const fw = Math.min(cw * 0.86, 118 * sc, ch * 1.5);
     if (STG) { const hw = fw * 1.06, hh = hw * STG.ar; ctx.save(); ctx.globalAlpha = m.lock ? 0.35 : 0.95; ctx.drawImage(STG.hole, x - hw / 2, y - hh / 2 + 2, hw, hh); ctx.restore(); }
     if (m.lock) { txt('틀 잠김', x, y, 12, 'rgba(255,255,255,.4)'); return; }
     if (m.st === 's1') { const k = m.t / T1(); cooked(x, y, fw, Math.min(0.5, k * 0.5)); img(P[m.f].ing, x - fw * 0.05, y + 2 * sc, fw * 0.36, { a: Math.max(0.25, 1 - k * 0.6) }); }
