@@ -39,7 +39,7 @@ html,body{height:100%;overflow:hidden;background:#15131c;font-family:system-ui,-
 <script>
 'use strict';
 const A = '/games/bungeo-tycoon/a/';
-const IMG = {}; const NAMES = 'c_grandma c_girl c_boy c_suit f_plain f_choco f_custard f_pat f_berry f_drizzle f_sprinkle f_cream i_choco i_berry i_pat i_cream i_custard i_sprinkle i_cheese grill case stall board plant lamp bench planter trash fence u_pause u_play u_coin u_gift u_trophy u_crown x_bang x_heart x_wow x_spark logo u_star'.split(' ');
+const IMG = {}; const NAMES = 'c_worker c_grandma c_girl c_boy c_suit f_plain f_choco f_custard f_pat f_berry f_drizzle f_sprinkle f_cream i_choco i_berry i_pat i_cream i_custard i_sprinkle i_cheese grill case stall board plant lamp bench planter trash fence u_pause u_play u_coin u_gift u_trophy u_crown x_bang x_heart x_wow x_spark logo u_star'.split(' ');
 for (const n of NAMES) { IMG[n] = new Image(); IMG[n].src = A + n + '.webp'; }
 const CUST = ['c_grandma', 'c_girl', 'c_boy', 'c_suit'];
 const P = {
@@ -50,8 +50,12 @@ const P = {
   choco: { n: '초코붕어빵', s: '초코', price: 1200, img: 'f_choco', ing: 'i_choco', day: 9, fish: true, d: '아이들이 제일 좋아하는 맛' },
 };
 const KEYS = Object.keys(P);
-const S = { day: 1, money: 0, total: 0, molds: 4, heat: 0, smile: 0, reg: {} };
+const S = { day: 1, money: 0, total: 0, molds: 4, heat: 0, smile: 0, reg: {}, helper: 0, soup: 0, deco: {} };
 try { const sv = JSON.parse(localStorage.getItem('bt_save') || 'null'); if (sv && sv.v === 1) Object.assign(S, sv.s); } catch (e) {}
+S.deco = S.deco || {}; S.helper = S.helper || 0; S.soup = S.soup || 0;
+const SOUP_CUPS = [0, 3, 5, 8], HELP_COVER = [0, 3, 6, 9];
+const DECO = [{ id: 'plant', n: '화분', img: 'plant', cost: 3000 }, { id: 'board', n: '칠판 간판', img: 'board', cost: 5000 }, { id: 'case', n: '유리 진열장', img: 'case', cost: 8000 }];
+const decoN = () => DECO.filter((d) => S.deco[d.id]).length;
 const MG = window.MGH || null; let owner = null, cloudAt = null;
 const save = () => { try { localStorage.setItem('bt_save', JSON.stringify({ v: 1, s: S })); } catch (e) {} if (owner && MG && MG.save) MG.save.store({ v: 1, s: S, owner }, cloudAt || undefined).then((r) => { if (r && r.conflict) { cloudAt = r.updatedAt; return MG.save.store({ v: 1, s: S, owner }, cloudAt); } return r; }).then((r) => { if (r && r.updatedAt) cloudAt = r.updatedAt; }).catch(() => {}); };
 if (MG && MG.save && MG.embedded) MG.save.onAuth(async (u) => { owner = u ? u.id : null; const lb = document.getElementById('loginB'); if (lb) lb.hidden = !!u; if (!u) return;
@@ -76,7 +80,7 @@ const won = (v) => v.toLocaleString('ko-KR') + '원';
 const menu = () => KEYS.filter((k) => P[k].day <= S.day), fishMenu = () => menu().filter((k) => P[k].fish);
 const T1 = () => 6 / (1 + S.heat * 0.2), T2 = T1, POT = () => 6.5 / (1 + S.heat * 0.2);
 const goalOf = (d) => 9000 + d * 6000;
-function newDay() { D = { t: 0, len: 80, earned: 0, served: 0, sold: 0, angry: 0, hearts: 3, sel: 'pat', molds: Array.from({ length: 9 }, () => ({ st: 'empty', t: 0, f: null, shake: 0 })), pots: Array.from({ length: 3 }, () => ({ st: 'empty', t: 0, shake: 0 })), tray: Object.fromEntries(KEYS.map((k) => [k, 0])), q: [], spawnT: 1.2, fx: [], over: false, combo: 0, paused: false, stories: [], wx: weatherOf(S.day) }; snowSet(D.wx.snow); }
+function newDay() { D = { t: 0, len: 80, earned: 0, served: 0, sold: 0, angry: 0, hearts: 3, sel: 'pat', molds: Array.from({ length: 9 }, () => ({ st: 'empty', t: 0, f: null, shake: 0 })), pots: Array.from({ length: 3 }, () => ({ st: 'empty', t: 0, shake: 0 })), tray: Object.fromEntries(KEYS.map((k) => [k, 0])), q: [], spawnT: 1.2, fx: [], over: false, combo: 0, paused: false, soup: SOUP_CUPS[S.soup], stories: [], wx: weatherOf(S.day) }; snowSet(D.wx.snow); }
 function makeOrder() { const m = menu(); const kinds = Math.min(m.length, 1 + Math.floor(R() * Math.min(3, 1 + Math.floor(S.day / 3)))); const ks = [...m].sort(() => R() - 0.5).slice(0, kinds); const total = Math.min(7, kinds + Math.floor(R() * (2 + S.day * 0.35)));
   const o = ks.map((k) => ({ k, n: 1, got: 0 })); for (let i = kinds; i < total; i++) { const x = pick(o); if (x.k !== 'potato' || x.n < 2) x.n++; } return o; }
 function spawn() { const pat = (34 + S.smile * 4) * (1 - Math.min(0.3, S.day * 0.03)); const who = pick(CUST), rg = regOf(who), usual = rg.lv >= 1 && R() < 0.7; const order = usual ? favOrder(who) : makeOrder(); const n = order.reduce((a, b) => a + b.n, 0);
@@ -117,7 +121,7 @@ function street(y0, y1, tm) { const hh = y1 - y0; let g = ctx.createLinearGradie
   for (const b of bokeh) { const gg = ctx.createRadialGradient(b.x * W, y0 + b.y * hh, 0, b.x * W, y0 + b.y * hh, b.r * sc); gg.addColorStop(0, `rgba(${b.c},.5)`); gg.addColorStop(1, `rgba(${b.c},0)`); ctx.fillStyle = gg; ctx.fillRect(b.x * W - b.r * sc, y0 + b.y * hh - b.r * sc, b.r * 2 * sc, b.r * 2 * sc); }
   ctx.fillStyle = '#5a5a78'; ctx.fillRect(0, gy, W, y1 - gy); ctx.fillStyle = '#e8eef8'; ctx.fillRect(0, gy, W, 6 * sc); for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.ellipse(i * W / 8, gy + 3 * sc, W * 0.08, 6 * sc, 0, 0, 7); ctx.fill(); }
   img('lamp', W * 0.07, gy + 8 * sc, 58 * sc, { bottom: 1 }); const lg = ctx.createRadialGradient(W * 0.08, gy - 118 * sc, 2, W * 0.08, gy - 118 * sc, 70 * sc); lg.addColorStop(0, 'rgba(255,220,140,.5)'); lg.addColorStop(1, 'rgba(255,220,140,0)'); ctx.fillStyle = lg; ctx.fillRect(0, gy - 190 * sc, W * 0.4, 150 * sc);
-  img('bench', W * 0.27, gy + 6 * sc, 108 * sc, { bottom: 1 }); img('planter', W * 0.72, gy + 6 * sc, 96 * sc, { bottom: 1 }); img('trash', W * 0.93, gy + 6 * sc, 36 * sc, { bottom: 1 }); img('board', W * 0.52, gy + 8 * sc, 48 * sc, { bottom: 1, a: 0.9 });
+  img('bench', W * 0.27, gy + 6 * sc, 108 * sc, { bottom: 1 }); img('planter', W * 0.72, gy + 6 * sc, 96 * sc, { bottom: 1 }); img('trash', W * 0.93, gy + 6 * sc, 36 * sc, { bottom: 1 }); if (S.deco.board) img('board', W * 0.56, gy + 10 * sc, 62 * sc, { bottom: 1 });
   for (const f of snow) { f.y += f.v * 0.016; f.x += Math.sin(tm + f.y * 9) * 0.0006; if (f.y > 1) { f.y = 0; f.x = R(); } ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(f.x * W, y0 + f.y * hh, f.s * sc, 0, 7); ctx.fill(); } }
 function awning(y0, tm) { const ah = 30 * sc; for (let i = 0; i < 9; i++) { const x = i * W / 9; ctx.fillStyle = i % 2 ? '#fff6ec' : '#e8352a'; ctx.fillRect(x, y0, W / 9 + 1, ah); ctx.beginPath(); ctx.arc(x + W / 18, y0 + ah, W / 18, 0, Math.PI); ctx.fill(); }
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(0, y0, W, 5 * sc);
@@ -127,6 +131,7 @@ function pill(x, y, w, h) { rr(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(28,24,3
 function txt(s, x, y, size, col, align = 'center', stroke) { ctx.font = `900 ${size * sc}px system-ui`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = Math.max(3, size * sc * 0.22); ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = col; ctx.fillText(s, x, y); }
 // ---------- 하루 진행 ----------
 function update(dt) { if (!D || D.over) return; D.t += dt;
+  D.molds.forEach((m, i) => { if (i < HELP_COVER[S.helper] && i < S.molds && m.st === 's2' && m.t >= T2() + 0.4) { D.tray[m.f]++; m.st = 'empty'; if (m.sx) { sprite('x_spark', m.sx, m.sy, 60 * sc, 0.5); D.fx.push({ k: m.f, fly: 1, x: m.sx, y: m.sy, tx: m.sx, ty: m.sy - 110 * sc, t: 0, life: 0.3 }); } } });
   for (const m of D.molds) { m.shake = Math.max(0, m.shake - dt); m.flipT = Math.max(0, (m.flipT || 0) - dt); if (m.st === 's1' || m.st === 's2') { m.t += dt; const T = m.st === 's1' ? T1() : T2(); if (m.t > T + (m.st === 's1' ? 4.5 : 5)) { m.st = 'burnt'; D.combo = 0; } } }
   for (const p of D.pots) { p.shake = Math.max(0, p.shake - dt); if (p.st === 'cook') { p.t += dt; if (p.t > POT() + 6) p.st = 'burnt'; } }
   D.spawnT -= dt; if (D.spawnT <= 0 && D.t < D.len && D.q.filter((c) => c.st !== 'out').length < 3) { spawn(); D.spawnT = rnd(7, 10) * Math.max(0.6, 1 - S.day * 0.05); }
@@ -144,21 +149,24 @@ function tapMold(m, x, y) { if (m.lock) return; if (m.st === 'empty') { m.st = '
 function tapPot(p, x, y) { if (p.st === 'empty') { p.st = 'cook'; p.t = 0; } else if (p.st === 'cook') { if (p.t >= POT()) { D.tray.potato++; p.st = 'empty'; sprite('x_spark', x, y, 60 * sc); } else { p.shake = 0.3; pop(x, y - 26 * sc, '아직이에요', '#fff'); } } else if (p.st === 'burnt') { p.st = 'empty'; pop(x, y - 26 * sc, '버렸어요', '#ccc'); } }
 function give(k, x, y) { const c = D.q[0]; if (!c || c.st === 'out' || Math.abs(c.x) > 0.15) return; const it = c.order.find((o) => o.k === k && o.got < o.n); if (!it || D.tray[k] <= 0) { if (D.tray[k] > 0) pop(x, y - 20 * sc, '안 시켰어요', '#fff'); return; }
   D.tray[k]--; it.got++; D.sold++; D.fx.push({ k, fly: 1, x, y, tx: W / 2, ty: H * 0.36, t: 0, life: 0.35 });
-  if (c.order.every((o) => o.got >= o.n)) { const base = c.order.reduce((a, o) => a + P[o.k].price * o.n, 0), r = c.pat / c.max, tip = r > 0.6 ? Math.round(base * 0.2 / 100) * 100 : r > 0.3 ? Math.round(base * 0.1 / 100) * 100 : 0, bonus = c.usual && !c.peeked ? Math.round(base * 0.5 / 100) * 100 : 0, sum = base + tip + bonus + D.combo * 100; if (bonus) pop(W / 2, H * 0.19, `단골 보너스 +${won(bonus)}`, '#ff9ad0', true); regUp(c.who);
+  if (c.order.every((o) => o.got >= o.n)) { const base = c.order.reduce((a, o) => a + P[o.k].price * o.n, 0), r = c.pat / c.max, tip = r > 0.6 ? Math.round(base * 0.2 / 100) * 100 : r > 0.3 ? Math.round(base * 0.1 / 100) * 100 : 0, bonus = c.usual && !c.peeked ? Math.round(base * 0.5 / 100) * 100 : 0, sum = Math.round((base + tip + bonus + D.combo * 100) * (1 + 0.05 * decoN()) / 100) * 100; if (bonus) pop(W / 2, H * 0.19, `단골 보너스 +${won(bonus)}`, '#ff9ad0', true); regUp(c.who);
     D.earned += sum; S.money += sum; S.total += sum; D.served++; leave(c, true); for (let i = 0; i < 3; i++) D.fx.push({ spr: 'x_heart', x: W / 2 + rnd(-50, 50) * sc, y: H * 0.34 - i * 22 * sc, w: rnd(26, 40) * sc, t: 0, life: 0.9 }); pop(W / 2, H * 0.24, '+' + won(sum) + (tip ? ` (팁 ${won(tip)})` : ''), '#ffe14a', true); } }
 function regUp(w) { const r = regOf(w); r.v++; const lv = REG_AT.filter((a) => r.v >= a).length; if (lv > r.lv) { r.lv = lv; D.stories.push({ w, lv }); pop(W / 2, H * 0.14, `${REG[w].name} 단골 ${lv}단계!`, '#ff9ad0', true); } }
 function endDay() { if (D.over) return; D.over = true; S.best = Math.max(S.best || 0, D.earned); save(); if (MG && MG.submitScore && D.earned > 0) MG.submitScore('bungeo-day', D.earned, { day: S.day, served: D.served }); const goal = goalOf(S.day), st = D.earned >= goal * 1.5 ? 3 : D.earned >= goal ? 2 : D.earned >= goal * 0.5 ? 1 : 0;
   const ov = $('ov'); ov.hidden = false; ov.innerHTML = `<div class="card"><div class="hd">${st ? `${S.day}일째 영업 성공!` : '아쉬운 하루'}</div><div class="bd"><div class="stars">${[0, 1, 2].map((i) => `<img src="${A}u_star.webp" class="${i < st ? '' : 'off'}">`).join('')}</div>
     <div><div class="row"><span>판매 수량</span><b>${D.sold}개</b></div><div class="row"><span>번 돈</span><b>${won(D.earned)}</b></div><div class="row"><span>목표</span><b>${won(goal)}</b></div><div class="row"><span>손님 / 화난 손님</span><b>${D.served}명 / ${D.angry}명</b></div></div>
-    ${D.stories.map((st) => `<div class="new" style="background:#ffe8f2;border-color:#f4b8d4"><img src="${A}${st.w}.webp" style="width:52px"><div><b style="color:#c0306a">${REG[st.w].name} · 단골 ${st.lv}단계</b><span>“${REG[st.w].story[st.lv - 1]}”</span></div></div>`).join('')}<div class="sub">가게 꾸미기 · 가진 돈 ${won(S.money)}</div><div id="ups">${upsHTML()}</div><button class="btn" id="nx">${st ? '다음 날로' : '이 날 다시 하기'}</button></div></div>`;
+    ${D.stories.map((st) => `<div class="new" style="background:#ffe8f2;border-color:#f4b8d4"><img src="${A}${st.w}.webp" style="width:52px"><div><b style="color:#c0306a">${REG[st.w].name} · 단골 ${st.lv}단계</b><span>“${REG[st.w].story[st.lv - 1]}”</span></div></div>`).join('')}<div class="sub">가게 키우기 · 가진 돈 ${won(S.money)}</div><div id="ups">${upsHTML()}</div><button class="btn" id="nx">${st ? '다음 날로' : '이 날 다시 하기'}</button></div></div>`;
   bindShop(); $('nx').onclick = () => { if (st) S.day++; startDay(); }; }
 const UP = [
   { id: 'molds', ic: 'f_plain', n: '붕어빵 틀 늘리기', d: () => `틀 ${S.molds}개 → ${S.molds + 1}개`, cost: () => 3000 + (S.molds - 4) * 3000, max: () => S.molds >= 9, buy: () => S.molds++ },
   { id: 'heat', ic: 'u_crown', n: '센 불', d: () => `굽는 속도 +20% (지금 ${S.heat}단계)`, cost: () => 2500 * (S.heat + 1), max: () => S.heat >= 4, buy: () => S.heat++ },
   { id: 'smile', ic: 'x_heart', n: '친절한 인사', d: () => `손님이 4초 더 기다려 줘요 (지금 ${S.smile}단계)`, cost: () => 2000 * (S.smile + 1), max: () => S.smile >= 4, buy: () => S.smile++ },
+  { id: 'helper', ic: 'c_worker', n: '아르바이트생', d: () => `다 익은 붕어빵을 대신 꺼내요 · 틀 ${HELP_COVER[S.helper]}개 → ${HELP_COVER[S.helper + 1]}개`, cost: () => [8000, 15000, 25000][S.helper], max: () => S.helper >= 3, buy: () => S.helper++ },
+  { id: 'soup', ic: ':🍢', n: '어묵 국물 통', d: () => `기다리는 손님에게 한 컵 → 기다림이 다시 가득 · 하루 ${SOUP_CUPS[S.soup]}컵 → ${SOUP_CUPS[S.soup + 1]}컵`, cost: () => [4000, 8000, 12000][S.soup], max: () => S.soup >= 3, buy: () => S.soup++ },
+  ...DECO.map((d) => ({ id: 'deco_' + d.id, ic: d.img, deco: 1, n: `장식 · ${d.n}`, d: () => '포장마차에 놓아요 · 매출 +5%', cost: () => d.cost, max: () => !!S.deco[d.id], buy: () => (S.deco[d.id] = 1) })),
 ];
-function upsHTML() { return UP.map((u) => `<div class="up" style="margin-top:7px"><img src="${A}${u.ic}.webp"><div><b>${u.n}</b><span>${u.max() ? '최대예요' : u.d()}</span></div><button data-u="${u.id}" ${u.max() || S.money < u.cost() ? 'disabled' : ''}>${u.max() ? '완료' : won(u.cost())}</button></div>`).join(''); }
-function bindShop() { document.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { const u = UP.find((x) => x.id === b.dataset.u); if (S.money < u.cost() || u.max()) return; S.money -= u.cost(); u.buy(); $('ups').innerHTML = upsHTML(); document.querySelector('.sub').textContent = `가게 꾸미기 · 가진 돈 ${won(S.money)}`; bindShop(); })); }
+function upsHTML() { return UP.map((u) => `<div class="up" style="margin-top:7px">${u.ic[0] === ':' ? `<span style="font-size:32px;width:40px;text-align:center">${u.ic.slice(1)}</span>` : `<img src="${A}${u.ic}.webp">`}<div><b>${u.n}</b><span>${u.max() ? (u.deco ? '놓았어요 · 매출 +5%' : '최대예요') : u.d()}</span></div><button data-u="${u.id}" ${u.max() || S.money < u.cost() ? 'disabled' : ''}>${u.max() ? '완료' : won(u.cost())}</button></div>`).join(''); }
+function bindShop() { document.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { const u = UP.find((x) => x.id === b.dataset.u); if (S.money < u.cost() || u.max()) return; S.money -= u.cost(); u.buy(); $('ups').innerHTML = upsHTML(); document.querySelector('.sub').textContent = `가게 키우기 · 가진 돈 ${won(S.money)}`; bindShop(); })); }
 function startDay() { newDay(); D.sel = fishMenu()[0]; const nw = KEYS.find((k) => P[k].day === S.day); const ov = $('ov');
   if (nw && S.day > 1) { const src = P[nw].fish ? A + P[nw].img + '.webp' : ''; ov.innerHTML = `<div class="card"><div class="hd">${S.day}일째 · 새 메뉴!</div><div class="bd"><div class="new">${src ? `<img src="${src}">` : '<canvas id="nwc" width="168" height="120" style="width:84px;height:60px"></canvas>'}<div><b>${P[nw].n}</b><span>${P[nw].d}</span><span>한 개 ${won(P[nw].price)}</span></div></div><p>오늘 목표 <b>${won(goalOf(S.day))}</b></p><button class="btn" id="go">장사 시작</button></div></div>`;
     if (!src) { const c2 = $('nwc').getContext('2d'); const o = ctx; ctx = c2; c2.scale(2, 2); product(nw, 42, 30, 70); ctx = o; } ov.hidden = false; D.paused = true; $('go').onclick = () => { ov.hidden = true; D.paused = false; }; if (P[nw].fish) D.sel = nw; }
@@ -174,6 +182,16 @@ function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits
       if (!ok(cu.who)) return; const im = IMG[cu.who], cw = ch * im.naturalWidth / im.naturalHeight; ctx.save(); if (!front) ctx.filter = 'brightness(.72)'; ctx.translate(x, y); if (cu.flip) ctx.scale(-1, 1); ctx.drawImage(im, -cw / 2, -ch, cw, ch); ctx.restore();
       if (cu.mood === 'angry') img('x_bang', x + cw * 0.38, y - ch * 0.9, 34 * sc);
       if (cu.st !== 'out' && !front) { const r = cu.pat / cu.max; pill(x - 28 * sc, y - ch - 12 * sc, 56 * sc, 9 * sc); ctx.fillStyle = r > 0.5 ? '#6ad04a' : r > 0.25 ? '#ffc23a' : '#ff5a4a'; rr(x - 26 * sc, y - ch - 10 * sc, 52 * sc * r, 5 * sc, 3); ctx.fill(); } }); }
+  if (D) { const ty0 = trayY + 14 * sc;
+    if (S.helper) { const hh = 110 * sc; img('c_worker', W * 0.9, ty0 + 8 * sc + Math.sin(tm * 2.5) * 1.5, hh * 103 / 233, { bottom: 1 }); pill(W * 0.9 - 30 * sc, ty0 - hh - 8 * sc, 60 * sc, 18 * sc); txt(`알바 Lv${S.helper}`, W * 0.9, ty0 - hh + 1 * sc, 10.5, '#ffe07a'); }
+    if (S.deco.case) img('case', W * 0.13, ty0 + 6 * sc, 92 * sc, { bottom: 1 });
+    if (S.deco.plant) img('plant', S.deco.case ? W * 0.3 : W * 0.08, ty0 + 6 * sc, 40 * sc, { bottom: 1 });
+    if (S.soup) { const sx = W * 0.1, sy = ty0 - (S.deco.case ? 100 : 42) * sc, c = D.q[0], can = D.soup > 0 && c && c.st !== 'out' && Math.abs(c.x) < 0.15;
+      ctx.fillStyle = '#6a6e78'; rr(sx - 26 * sc, sy - 14 * sc, 52 * sc, 34 * sc, 10 * sc); ctx.fill(); ctx.fillStyle = '#8a8e98'; ctx.fillRect(sx - 26 * sc, sy - 14 * sc, 52 * sc, 6 * sc); ctx.fillStyle = '#c8843a'; ctx.beginPath(); ctx.ellipse(sx, sy - 14 * sc, 24 * sc, 7 * sc, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#e0c090'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx + 6 * sc, sy - 16 * sc); ctx.lineTo(sx + 18 * sc, sy - 40 * sc); ctx.stroke(); ctx.fillStyle = '#f0d8a8'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(sx + 9 * sc + k * 3 * sc, sy - 22 * sc - k * 7 * sc, 3.5 * sc, 0, 7); ctx.fill(); }
+      if (R() < 0.05) D.fx.push({ steam: 1, x: sx + rnd(-12, 12) * sc, y: sy - 18 * sc, t: 0, vy: rnd(20, 35), life: 1, r: rnd(4, 7) });
+      pill(sx - 34 * sc, sy + 22 * sc, 68 * sc, 20 * sc); txt(`국물 ${D.soup}컵`, sx, sy + 32 * sc, 11, D.soup ? (can && c.pat / c.max < 0.6 ? '#ffe07a' : '#fff') : 'rgba(255,255,255,.4)');
+      hits.unshift({ x: sx - 38 * sc, y: sy - 48 * sc, w: 76 * sc, h: 92 * sc, fn: () => { if (!can) return; D.soup--; c.pat = c.max; pop(W / 2, H * 0.3, '따뜻한 국물 한 컵~', '#ffe07a'); for (let i = 0; i < 2; i++) D.fx.push({ spr: 'x_heart', x: W / 2 + rnd(-40, 40) * sc, y: H * 0.36 - i * 20 * sc, w: 30 * sc, t: 0, life: 0.8 }); } }); } }
   awning(0, tm);
   if (D) { pill(10 * sc, 8 * sc, 140 * sc, 34 * sc); img('u_coin', 27 * sc, 25 * sc, 30 * sc); txt(won(D.earned), 46 * sc, 25.5 * sc, 16, '#fff', 'left');
     pill(156 * sc, 8 * sc, 98 * sc, 34 * sc); for (let i = 0; i < 3; i++) img('x_heart', 177 * sc + i * 28 * sc, 25 * sc, 26 * sc, { a: i < D.hearts ? 1 : 0.22 });
@@ -221,6 +239,7 @@ function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits
     if (m.st === 's1' || m.st === 's2') { const T = m.st === 's1' ? T1() : T2(), k = Math.min(1, m.t / T), rx = x + cw / 2 - 18 * sc, ry = y - ch / 2 + 16 * sc; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(rx, ry, 9 * sc, 0, 7); ctx.stroke(); ctx.strokeStyle = k >= 1 ? (m.t > T + 3 ? '#ff5a3a' : '#8aff6a') : '#fff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(rx, ry, 9 * sc, -Math.PI / 2, -Math.PI / 2 + k * 6.283); ctx.stroke(); img(P[m.f].ing, x - cw / 2 + 18 * sc, y - ch / 2 + 16 * sc, 22 * sc);
       if (lab && lab.endsWith('!')) img('x_bang', x + fw * 0.36, y - 6 * sc + Math.sin(tm * 12) * 2, 22 * sc); if (R() < 0.04) D.fx.push({ steam: 1, x: x + rnd(-30, 30) * sc, y: y - 10 * sc, t: 0, vy: rnd(20, 40), life: 1, r: rnd(5, 9) }); }
     if (lab) txt(lab, x, y + ch / 2 - 10 * sc, lab.length > 4 ? 12 : 15, lc, 'center', 'rgba(0,0,0,.75)');
+    m.sx = x; m.sy = y; if (i < HELP_COVER[S.helper]) { rr(x - 20 * sc, y - ch / 2 + 6 * sc, 40 * sc, 15 * sc, 7 * sc); ctx.fillStyle = 'rgba(200,40,30,.85)'; ctx.fill(); txt('알바', x, y - ch / 2 + 13.5 * sc, 9.5, '#fff'); }
     hits.push({ x: x - cw / 2, y: y - ch / 2, w: cw, h: ch, fn: () => tapMold(m, x, y) }); });
   g = ctx.createLinearGradient(0, chipY, 0, H); g.addColorStop(0, '#5a3214'); g.addColorStop(1, '#3a1e0a'); ctx.fillStyle = g; ctx.fillRect(0, chipY, W, H - chipY);
   if (D) { const fk = fishMenu(), cw = Math.min(118 * sc, (W - 12 * sc) / fk.length); fk.forEach((k, i) => { const x = W / 2 + (i - (fk.length - 1) / 2) * cw, y = chipY + 33 * sc, on = D.sel === k, bw = cw - 8 * sc, bh = 46 * sc;
