@@ -47,21 +47,36 @@ const P = {
   potato: { n: '군고구마', s: '군고구마', price: 2000, day: 5, d: '드럼통에서 구워요. 껍질이 갈라지면 꺼내요' },
   pizza: { n: '피자붕어빵', s: '피자', price: 1500, img: 'f_plain', ing: 'i_cheese', badge: 'i_cheese', day: 7, fish: true, d: '치즈가 쭉 늘어나는 짭짤한 맛' },
   choco: { n: '초코붕어빵', s: '초코', price: 1200, img: 'f_choco', ing: 'i_choco', day: 9, fish: true, d: '아이들이 제일 좋아하는 맛' },
-  berry: { n: '딸기생크림붕어빵', s: '딸기', price: 2500, img: 'f_berry', ing: 'i_berry', day: 11, fish: true, d: '생크림과 딸기를 올린 요즘 붕어빵' },
 };
 const KEYS = Object.keys(P);
-const S = { day: 1, money: 0, total: 0, molds: 4, heat: 0, smile: 0 };
+const S = { day: 1, money: 0, total: 0, molds: 4, heat: 0, smile: 0, reg: {} };
+try { const sv = JSON.parse(localStorage.getItem('bt_save') || 'null'); if (sv && sv.v === 1) Object.assign(S, sv.s); } catch (e) {}
+const save = () => { try { localStorage.setItem('bt_save', JSON.stringify({ v: 1, s: S })); } catch (e) {} };
+// ---------- 단골 손님 ----------
+const REG = {
+  c_grandma: { name: '순자 할머니', fav: () => [['pat', 2], ['potato', 1]], story: ['손주가 붕어빵을 좋아해서 매일 들러요. 늘 팥으로 두 개!', '손주가 군대에 갔어… 그래도 습관처럼 왔지 뭐야.', '손주 휴가 나왔어! 오늘은 둘이 나눠 먹을 거야.'] },
+  c_girl: { name: '하린이', fav: () => [['cream', 1], ['choco', 1], ['pat', 1]], story: ['엄마가 학원 끝나면 하나 사 먹으래요!', '받아쓰기 100점 받았어요! 붕어빵은 제 상이에요.', '커서 저도 사장님처럼 붕어빵 가게 할래요!'] },
+  c_boy: { name: '민준 학생', fav: () => [['pat', 1], ['cream', 1], ['pizza', 1]], story: ['시험 기간이라 당 충전하러 왔어요.', '수능 끝났어요… 이 맛에 버텼어요.', '대학 붙었어요! 사장님 붕어빵 덕분이에요.'] },
+  c_suit: { name: '김 과장님', fav: () => [['pat', 3], ['potato', 1]], story: ['야근할 때 팀원들이랑 나눠 먹어요. 팥 세 개요!', '오늘 승진했어요. 이제 김 부장이라 불러 주세요!', '부장 되니 더 바빠요… 그래도 여긴 꼭 들러요.'] },
+};
+const REG_AT = [3, 8, 15];
+const regOf = (w) => (S.reg[w] = S.reg[w] || { v: 0, lv: 0 });
+function favOrder(w) { const m = menu(); let o = REG[w].fav().filter(([k]) => m.includes(k)).map(([k, n]) => ({ k, n, got: 0 })); if (!o.length) o = [{ k: 'pat', n: 2, got: 0 }]; return o; }
+// ---------- 날씨·계절 (표시만) ----------
+const WX = [{ n: '맑음', e: '☀️', snow: 0, t: [-2, 4] }, { n: '흐림', e: '☁️', snow: 0, t: [-3, 3] }, { n: '눈', e: '🌨️', snow: 1, t: [-4, 1] }, { n: '함박눈', e: '❄️', snow: 2, t: [-6, -1] }, { n: '한파', e: '🥶', snow: 0.3, t: [-14, -8] }];
+function weatherOf(d) { const h = (x) => { x = Math.sin(x * 91.7 + 13.1) * 43758.5; return x - Math.floor(x); }; const w = WX[d === 1 ? 2 : Math.floor(h(d) * WX.length)]; const date = new Date(2026, 11, d); const temp = Math.round(w.t[0] + h(d + 50) * (w.t[1] - w.t[0]));
+  const mo = date.getMonth() + 1, season = mo === 12 || mo <= 2 ? '겨울' : mo <= 5 ? '봄' : mo <= 8 ? '여름' : '가을'; return { ...w, temp, date: `${mo}월 ${date.getDate()}일 (${'일월화수목금토'[date.getDay()]})`, season }; }
 let D = null;
 const $ = (id) => document.getElementById(id), R = Math.random, rnd = (a, b) => a + R() * (b - a), pick = (a) => a[Math.floor(R() * a.length)];
 const won = (v) => v.toLocaleString('ko-KR') + '원';
 const menu = () => KEYS.filter((k) => P[k].day <= S.day), fishMenu = () => menu().filter((k) => P[k].fish);
 const T1 = () => 2.6 / (1 + S.heat * 0.2), T2 = T1, POT = () => 6.5 / (1 + S.heat * 0.2);
 const goalOf = (d) => 9000 + d * 6000;
-function newDay() { D = { t: 0, len: 80, earned: 0, served: 0, sold: 0, angry: 0, hearts: 3, sel: 'pat', molds: Array.from({ length: 6 }, () => ({ st: 'empty', t: 0, f: null, shake: 0 })), pots: Array.from({ length: 3 }, () => ({ st: 'empty', t: 0, shake: 0 })), tray: Object.fromEntries(KEYS.map((k) => [k, 0])), q: [], spawnT: 1.2, fx: [], over: false, combo: 0, paused: false }; }
+function newDay() { D = { t: 0, len: 80, earned: 0, served: 0, sold: 0, angry: 0, hearts: 3, sel: 'pat', molds: Array.from({ length: 6 }, () => ({ st: 'empty', t: 0, f: null, shake: 0 })), pots: Array.from({ length: 3 }, () => ({ st: 'empty', t: 0, shake: 0 })), tray: Object.fromEntries(KEYS.map((k) => [k, 0])), q: [], spawnT: 1.2, fx: [], over: false, combo: 0, paused: false, stories: [], wx: weatherOf(S.day) }; snowSet(D.wx.snow); }
 function makeOrder() { const m = menu(); const kinds = Math.min(m.length, 1 + Math.floor(R() * Math.min(3, 1 + Math.floor(S.day / 3)))); const ks = [...m].sort(() => R() - 0.5).slice(0, kinds); const total = Math.min(7, kinds + Math.floor(R() * (2 + S.day * 0.35)));
   const o = ks.map((k) => ({ k, n: 1, got: 0 })); for (let i = kinds; i < total; i++) { const x = pick(o); if (x.k !== 'potato' || x.n < 2) x.n++; } return o; }
-function spawn() { const pat = (24 + S.smile * 4) * (1 - Math.min(0.3, S.day * 0.03)); const order = makeOrder(); const n = order.reduce((a, b) => a + b.n, 0);
-  D.q.push({ who: pick(CUST), flip: R() < 0.5, order, pat: pat + n * 3, max: pat + n * 3, x: 1.6, st: 'in', t: 0, mood: null }); }
+function spawn() { const pat = (24 + S.smile * 4) * (1 - Math.min(0.3, S.day * 0.03)); const who = pick(CUST), rg = regOf(who), usual = rg.lv >= 1 && R() < 0.7; const order = usual ? favOrder(who) : makeOrder(); const n = order.reduce((a, b) => a + b.n, 0);
+  D.q.push({ who, flip: R() < 0.5, order, usual, peek: 0, peeked: false, pat: pat + n * 3 + (usual ? 4 : 0), max: pat + n * 3 + (usual ? 4 : 0), x: 1.6, st: 'in', t: 0, mood: null }); }
 // ---------- 화면 준비 ----------
 const cv = $('cv'); let ctx = cv.getContext('2d'); let W, H, DPR, sc = 1, hits = [];
 function resize() { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1); cv.width = W * DPR; cv.height = H * DPR; sc = W / 390; } new ResizeObserver(resize).observe(cv);
@@ -88,11 +103,11 @@ function potato(x, y, w, c, open) { const h = w * 0.44; ctx.save(); ctx.translat
   ctx.restore(); ctx.restore(); }
 // ---------- 배경 ----------
 const stars = Array.from({ length: 50 }, () => ({ x: R(), y: R() * 0.6, s: rnd(0.6, 1.8), p: R() * 6 }));
-const snow = Array.from({ length: 55 }, () => ({ x: R(), y: R(), s: rnd(1, 2.6), v: rnd(0.02, 0.05) }));
+let snow = []; function snowSet(k) { snow = Array.from({ length: Math.round(55 * k) }, () => ({ x: R(), y: R(), s: rnd(1, 2.6) * (k > 1.5 ? 1.5 : 1), v: rnd(0.02, 0.05) })); } snowSet(1);
 const bokeh = Array.from({ length: 14 }, () => ({ x: R(), y: rnd(0.25, 0.7), r: rnd(6, 18), c: pick(['255,210,120', '255,170,90', '200,220,255']) }));
 const blds = Array.from({ length: 8 }, (_, i) => ({ x: i * 0.14 - 0.04, w: rnd(0.11, 0.17), h: rnd(0.3, 0.62), win: Array.from({ length: 24 }, () => R() < 0.4) }));
 function street(y0, y1, tm) { const hh = y1 - y0; let g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#141a3a'); g.addColorStop(0.6, '#2a2c58'); g.addColorStop(1, '#3a3458'); ctx.fillStyle = g; ctx.fillRect(0, y0, W, hh);
-  for (const s of stars) { ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.4 * Math.sin(tm * 2 + s.p)})`; ctx.fillRect(s.x * W, y0 + s.y * hh, s.s * sc, s.s * sc); }
+  if (!D || D.wx.snow < 0.5) for (const s of stars) { ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.4 * Math.sin(tm * 2 + s.p)})`; ctx.fillRect(s.x * W, y0 + s.y * hh, s.s * sc, s.s * sc); }
   const gy = y1 - hh * 0.2;
   for (const b of blds) { const bx = b.x * W, bw = b.w * W, bh = b.h * hh, by = gy - bh; ctx.fillStyle = '#1e2046'; ctx.fillRect(bx, by, bw, bh); b.win.forEach((on, i) => { const cx = i % 3, cy = Math.floor(i / 3); if (!on || by + 10 + cy * 16 > gy - 10) return; ctx.fillStyle = 'rgba(255,214,130,.6)'; ctx.fillRect(bx + 6 + cx * (bw - 12) / 3, by + 10 + cy * 16, (bw - 12) / 3 - 5, 8); }); }
   for (const b of bokeh) { const gg = ctx.createRadialGradient(b.x * W, y0 + b.y * hh, 0, b.x * W, y0 + b.y * hh, b.r * sc); gg.addColorStop(0, `rgba(${b.c},.5)`); gg.addColorStop(1, `rgba(${b.c},0)`); ctx.fillStyle = gg; ctx.fillRect(b.x * W - b.r * sc, y0 + b.y * hh - b.r * sc, b.r * 2 * sc, b.r * 2 * sc); }
@@ -111,7 +126,7 @@ function update(dt) { if (!D || D.over) return; D.t += dt;
   for (const m of D.molds) { m.shake = Math.max(0, m.shake - dt); m.flipT = Math.max(0, (m.flipT || 0) - dt); if (m.st === 's1' || m.st === 's2') { m.t += dt; const T = m.st === 's1' ? T1() : T2(); if (m.t > T + (m.st === 's1' ? 3.2 : 3.6)) { m.st = 'burnt'; D.combo = 0; } } }
   for (const p of D.pots) { p.shake = Math.max(0, p.shake - dt); if (p.st === 'cook') { p.t += dt; if (p.t > POT() + 6) p.st = 'burnt'; } }
   D.spawnT -= dt; if (D.spawnT <= 0 && D.t < D.len && D.q.filter((c) => c.st !== 'out').length < 3) { spawn(); D.spawnT = rnd(5, 8) * Math.max(0.6, 1 - S.day * 0.05); }
-  D.q.forEach((c, i) => { c.t += dt; if (c.st === 'in') { c.x += (i - c.x) * Math.min(1, dt * 4); c.pat -= dt * (i === 0 ? 1 : 0.5); if (c.pat <= 0) leave(c, false); } else if (c.st === 'out') c.x += dt * (c.mood === 'angry' ? -3 : 3); });
+  D.q.forEach((c, i) => { c.t += dt; c.peek = Math.max(0, (c.peek || 0) - dt); if (c.st === 'in') { c.x += (i - c.x) * Math.min(1, dt * 4); c.pat -= dt * (i === 0 ? 1 : 0.5); if (c.pat <= 0) leave(c, false); } else if (c.st === 'out') c.x += dt * (c.mood === 'angry' ? -3 : 3); });
   D.q = D.q.filter((c) => !(c.st === 'out' && Math.abs(c.x) > 3));
   for (const f of D.fx) { f.t += dt; if (!f.fly && !f.burst && !f.spr) f.y -= dt * (f.vy || 30); } D.fx = D.fx.filter((f) => f.t < (f.life || 1));
   if (D.t >= D.len && !D.q.some((c) => c.st !== 'out')) endDay(); if (D.hearts <= 0) endDay(); }
@@ -125,12 +140,13 @@ function tapMold(m, x, y) { if (m.lock) return; if (m.st === 'empty') { m.st = '
 function tapPot(p, x, y) { if (p.st === 'empty') { p.st = 'cook'; p.t = 0; } else if (p.st === 'cook') { if (p.t >= POT()) { D.tray.potato++; p.st = 'empty'; sprite('x_spark', x, y, 60 * sc); } else { p.shake = 0.3; pop(x, y - 26 * sc, '아직이에요', '#fff'); } } else if (p.st === 'burnt') { p.st = 'empty'; pop(x, y - 26 * sc, '버렸어요', '#ccc'); } }
 function give(k, x, y) { const c = D.q[0]; if (!c || c.st === 'out' || Math.abs(c.x) > 0.15) return; const it = c.order.find((o) => o.k === k && o.got < o.n); if (!it || D.tray[k] <= 0) { if (D.tray[k] > 0) pop(x, y - 20 * sc, '안 시켰어요', '#fff'); return; }
   D.tray[k]--; it.got++; D.sold++; D.fx.push({ k, fly: 1, x, y, tx: W / 2, ty: H * 0.36, t: 0, life: 0.35 });
-  if (c.order.every((o) => o.got >= o.n)) { const base = c.order.reduce((a, o) => a + P[o.k].price * o.n, 0), r = c.pat / c.max, tip = r > 0.6 ? Math.round(base * 0.2 / 100) * 100 : r > 0.3 ? Math.round(base * 0.1 / 100) * 100 : 0, sum = base + tip + D.combo * 100;
+  if (c.order.every((o) => o.got >= o.n)) { const base = c.order.reduce((a, o) => a + P[o.k].price * o.n, 0), r = c.pat / c.max, tip = r > 0.6 ? Math.round(base * 0.2 / 100) * 100 : r > 0.3 ? Math.round(base * 0.1 / 100) * 100 : 0, bonus = c.usual && !c.peeked ? Math.round(base * 0.5 / 100) * 100 : 0, sum = base + tip + bonus + D.combo * 100; if (bonus) pop(W / 2, H * 0.19, `단골 보너스 +${won(bonus)}`, '#ff9ad0', true); regUp(c.who);
     D.earned += sum; S.money += sum; S.total += sum; D.served++; leave(c, true); for (let i = 0; i < 3; i++) D.fx.push({ spr: 'x_heart', x: W / 2 + rnd(-50, 50) * sc, y: H * 0.34 - i * 22 * sc, w: rnd(26, 40) * sc, t: 0, life: 0.9 }); pop(W / 2, H * 0.24, '+' + won(sum) + (tip ? ` (팁 ${won(tip)})` : ''), '#ffe14a', true); } }
-function endDay() { if (D.over) return; D.over = true; const goal = goalOf(S.day), st = D.earned >= goal * 1.5 ? 3 : D.earned >= goal ? 2 : D.earned >= goal * 0.5 ? 1 : 0;
+function regUp(w) { const r = regOf(w); r.v++; const lv = REG_AT.filter((a) => r.v >= a).length; if (lv > r.lv) { r.lv = lv; D.stories.push({ w, lv }); pop(W / 2, H * 0.14, `${REG[w].name} 단골 ${lv}단계!`, '#ff9ad0', true); } }
+function endDay() { if (D.over) return; D.over = true; save(); const goal = goalOf(S.day), st = D.earned >= goal * 1.5 ? 3 : D.earned >= goal ? 2 : D.earned >= goal * 0.5 ? 1 : 0;
   const ov = $('ov'); ov.hidden = false; ov.innerHTML = `<div class="card"><div class="hd">${st ? `${S.day}일째 영업 성공!` : '아쉬운 하루'}</div><div class="bd"><div class="stars">${[0, 1, 2].map((i) => `<img src="${A}u_star.webp" class="${i < st ? '' : 'off'}">`).join('')}</div>
     <div><div class="row"><span>판매 수량</span><b>${D.sold}개</b></div><div class="row"><span>번 돈</span><b>${won(D.earned)}</b></div><div class="row"><span>목표</span><b>${won(goal)}</b></div><div class="row"><span>손님 / 화난 손님</span><b>${D.served}명 / ${D.angry}명</b></div></div>
-    <div class="sub">가게 꾸미기 · 가진 돈 ${won(S.money)}</div><div id="ups">${upsHTML()}</div><button class="btn" id="nx">${st ? '다음 날로' : '이 날 다시 하기'}</button></div></div>`;
+    ${D.stories.map((st) => `<div class="new" style="background:#ffe8f2;border-color:#f4b8d4"><img src="${A}${st.w}.webp" style="width:52px"><div><b style="color:#c0306a">${REG[st.w].name} · 단골 ${st.lv}단계</b><span>“${REG[st.w].story[st.lv - 1]}”</span></div></div>`).join('')}<div class="sub">가게 꾸미기 · 가진 돈 ${won(S.money)}</div><div id="ups">${upsHTML()}</div><button class="btn" id="nx">${st ? '다음 날로' : '이 날 다시 하기'}</button></div></div>`;
   bindShop(); $('nx').onclick = () => { if (st) S.day++; startDay(); }; }
 const UP = [
   { id: 'molds', ic: 'f_plain', n: '붕어빵 틀 늘리기', d: () => `틀 ${S.molds}개 → ${S.molds + 1}개`, cost: () => 3000 + (S.molds - 4) * 3000, max: () => S.molds >= 6, buy: () => S.molds++ },
@@ -159,10 +175,13 @@ function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits
     pill(156 * sc, 8 * sc, 98 * sc, 34 * sc); for (let i = 0; i < 3; i++) img('x_heart', 177 * sc + i * 28 * sc, 25 * sc, 26 * sc, { a: i < D.hearts ? 1 : 0.22 });
     img('u_pause', W - 30 * sc, 25 * sc, 38 * sc); hits.push({ x: W - 52 * sc, y: 4 * sc, w: 46 * sc, h: 44 * sc, fn: () => pause(true) });
     pill(10 * sc, 46 * sc, W - 20 * sc, 24 * sc); txt(`${S.day}일째`, 24 * sc, 58 * sc, 13, '#ffe07a', 'left'); const k = Math.min(1, D.earned / goalOf(S.day)), bx = 80 * sc, bw = W - 200 * sc; rr(bx, 52 * sc, bw, 12 * sc, 6); ctx.fillStyle = '#4a3a2a'; ctx.fill(); const gg = ctx.createLinearGradient(0, 52 * sc, 0, 64 * sc); gg.addColorStop(0, '#ffe07a'); gg.addColorStop(1, '#f0a020'); ctx.fillStyle = gg; rr(bx, 52 * sc, Math.max(12 * sc, bw * k), 12 * sc, 6); ctx.fill(); txt(`목표 ${won(goalOf(S.day))}`, bx + bw / 2, 58.5 * sc, 10, '#fff', 'center', 'rgba(60,30,0,.7)');
+    { const w = D.wx, s1 = `${w.date} · ${w.season}`, s2 = `${w.e} ${w.n} ${w.temp}°C`; ctx.font = `800 ${11.5 * sc}px system-ui`; const pw = ctx.measureText(s1 + s2).width + 34 * sc; pill(10 * sc, 74 * sc, pw, 22 * sc); txt(s1, 20 * sc, 85.5 * sc, 11.5, '#e8ddff', 'left'); txt(s2, 20 * sc + ctx.measureText(s1).width + 12 * sc, 85.5 * sc, 11.5, '#fff', 'left'); }
     const tl = Math.max(0, D.len - D.t); img('u_play', W - 98 * sc, 58 * sc, 18 * sc); txt(D.t < D.len ? `${Math.ceil(tl)}초` : '마감', W - 84 * sc, 58.5 * sc, 13, tl < 10 ? '#ff8a6a' : '#fff', 'left'); }
-  if (D) { const cu = D.q[0]; if (cu && cu.st !== 'out' && Math.abs(cu.x) < 0.15) { const items = cu.order, iw = 70 * sc, bw = Math.min(W - 20 * sc, 24 * sc + items.length * iw), bh = 100 * sc, bx = W / 2 - bw / 2, by = HUDH + 64 * sc;
+  if (D) { const cu = D.q[0]; if (cu && cu.st !== 'out' && Math.abs(cu.x) < 0.15) { const items = cu.order, iw = 70 * sc, bw = Math.max(cu.usual ? 250 * sc : 0, Math.min(W - 20 * sc, 24 * sc + items.length * iw)), bh = 100 * sc, bx = W / 2 - bw / 2, by = HUDH + 64 * sc;
       ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4; rr(bx, by, bw, bh, 22 * sc); ctx.fillStyle = '#fffdf8'; ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.strokeStyle = '#e6d8c0'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fffdf8'; ctx.beginPath(); ctx.moveTo(W / 2 - 14 * sc, by + bh - 1); ctx.lineTo(W / 2 - 2 * sc, by + bh + 16 * sc); ctx.lineTo(W / 2 + 12 * sc, by + bh - 1); ctx.fill();
-      items.forEach((o, i) => { const ix = bx + 12 * sc + iw * (i + 0.5), done = o.got >= o.n; product(o.k, ix, by + 36 * sc, 62 * sc, done ? 0.35 : 1); if (done) img('u_star', ix + 20 * sc, by + 22 * sc, 22 * sc); txt(done ? '완료' : `${o.got}/${o.n}개`, ix, by + 74 * sc, 14, done ? '#3a9a2a' : '#4a2a12'); });
+      const rg = regOf(cu.who), hide = cu.usual && !(cu.peek > 0) && !items.some((o) => o.got > 0); if (rg.lv) { const nm = `${REG[cu.who].name} ${'♥'.repeat(rg.lv)}`; ctx.font = `900 ${12 * sc}px system-ui`; const nw = ctx.measureText(nm).width + 20 * sc; rr(bx + 10 * sc, by - 12 * sc, nw, 22 * sc, 11 * sc); ctx.fillStyle = '#ff7ab0'; ctx.fill(); txt(nm, bx + 10 * sc + nw / 2, by - 1 * sc, 12, '#fff'); }
+      if (hide) { txt('“늘 먹던 걸로 주세요~”', W / 2, by + 28 * sc, 15, '#c0306a'); items.forEach((o, i) => { const ix = bx + 12 * sc + iw * (i + 0.5); txt('?', ix, by + 52 * sc, 20, '#d8b8c8'); }); txt('누르면 살짝 보기 (단골 보너스 없음)', W / 2, by + 74 * sc, 11, '#a08070'); hits.unshift({ x: bx, y: by, w: bw, h: bh, fn: () => { cu.peek = 2.5; cu.peeked = true; } }); }
+      else items.forEach((o, i) => { const ix = bx + 12 * sc + iw * (i + 0.5), done = o.got >= o.n; product(o.k, ix, by + 36 * sc, 62 * sc, done ? 0.35 : 1); if (done) img('u_star', ix + 20 * sc, by + 22 * sc, 22 * sc); txt(done ? '완료' : `${o.got}/${o.n}개`, ix, by + 74 * sc, 14, done ? '#3a9a2a' : '#4a2a12'); });
       const r = cu.pat / cu.max; rr(bx + 16 * sc, by + bh - 14 * sc, bw - 32 * sc, 7 * sc, 4); ctx.fillStyle = '#efe2cc'; ctx.fill(); ctx.fillStyle = r > 0.6 ? '#5ac83a' : r > 0.3 ? '#ffb82a' : '#ff5a4a'; rr(bx + 16 * sc, by + bh - 14 * sc, (bw - 32 * sc) * r, 7 * sc, 4); ctx.fill(); if (r > 0.6) img('u_coin', bx + bw - 6 * sc, by + 6 * sc, 26 * sc); } }
   let g = ctx.createLinearGradient(0, trayY, 0, grillY); g.addColorStop(0, '#d9954a'); g.addColorStop(0.08, '#b06a2a'); g.addColorStop(1, '#7a4214'); ctx.fillStyle = g; ctx.fillRect(0, trayY, W, grillY - trayY); ctx.fillStyle = '#eab06a'; ctx.fillRect(0, trayY, W, 5 * sc); ctx.strokeStyle = 'rgba(80,40,10,.35)'; ctx.lineWidth = 1; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, trayY + i * 28 * sc); ctx.lineTo(W, trayY + i * 28 * sc); ctx.stroke(); }
   if (D) { const ks = menu(), fk = ks, hasPot = ks.includes('potato'), tw = hasPot ? W * 0.56 : W - 16 * sc, cw = tw / Math.max(3, fk.length), ty = trayY + 10 * sc, th = 92 * sc;
@@ -209,7 +228,7 @@ function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits
     else { ctx.globalAlpha = Math.min(1, a * 2); txt(f.txt, f.x, f.y, f.big ? 21 : 15, f.col, 'center', 'rgba(50,24,0,.9)'); ctx.globalAlpha = 1; } } }
 cv.addEventListener('pointerdown', (e) => { if (!D || D.paused || D.over) return; const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; for (const h of hits) if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { h.fn(); break; } });
 let last = performance.now(); function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000) * (window.__speed || 1); last = t; if (D && !D.paused) update(dt); draw(t / 1000); }
-(function title() { const ov = $('ov'); ov.innerHTML = `<div class="title"><img class="pic" src="${A}title.webp"><p>추운 겨울밤, 내 포장마차에 손님이 줄을 서요.<br><b>틀을 눌러</b> 반죽 붓기 → <b>뒤집기</b> → <b>꺼내기</b><br>진열대에서 주문한 걸 눌러 건네요!</p><button class="btn" id="go">시작하기</button></div>`; $('go').onclick = () => startDay(); })();
+(function title() { const ov = $('ov'); ov.innerHTML = `<div class="title"><img class="pic" src="${A}title.webp"><p>추운 겨울밤, 내 포장마차에 손님이 줄을 서요.<br><b>틀을 눌러</b> 반죽 붓기 → <b>뒤집기</b> → <b>꺼내기</b><br>진열대에서 주문한 걸 눌러 건네요!</p><button class="btn" id="go">시작하기</button></div>`; $('go').onclick = () => startDay(); if (S.day > 1) { $('go').textContent = `이어하기 (${S.day}일째)`; const r = document.createElement('button'); r.textContent = '처음부터'; r.style.cssText = 'margin-top:10px;background:none;border:0;color:#d8c8b0;font:inherit;font-size:13px;text-decoration:underline;min-height:44px'; r.onclick = () => { localStorage.removeItem('bt_save'); location.reload(); }; $('go').after(r); } })();
 requestAnimationFrame(loop);
 window.__bt = { get D() { return D; }, S, P, setDay(d) { S.day = d; startDay(); if (D.paused) { D.paused = false; $('ov').hidden = true; } }, tapMold, tapPot, give, update, endDay };
 </script>
