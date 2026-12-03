@@ -40,15 +40,14 @@ html,body{height:100%;overflow:hidden;background:#15131c;font-family:system-ui,-
 const A = '/games/bungeo-tycoon/a/';
 const IMG = {}; const NAMES = 'c_grandma c_girl c_boy c_suit f_plain f_choco f_custard f_pat f_berry f_drizzle f_sprinkle f_cream i_choco i_berry i_pat i_cream i_custard i_sprinkle i_cheese grill case stall board plant lamp bench planter trash fence u_pause u_play u_coin u_gift u_trophy u_crown x_bang x_heart x_wow x_spark logo u_star'.split(' ');
 for (const n of NAMES) { IMG[n] = new Image(); IMG[n].src = A + n + '.webp'; }
-const FL = new Image(); FL.src = A + 'icons.webp'; // 군고구마만 Fluent
 const CUST = ['c_grandma', 'c_girl', 'c_boy', 'c_suit'];
 const P = {
   pat: { n: '팥붕어빵', s: '팥', price: 800, img: 'f_pat', ing: 'i_pat', day: 1, fish: true, d: '달콤한 통팥이 꽉 찬 기본 붕어빵' },
-  cream: { n: '슈크림붕어빵', s: '슈크림', price: 1000, img: 'f_custard', ing: 'i_custard', day: 2, fish: true, d: '부드러운 커스터드 크림' },
-  potato: { n: '군고구마', s: '군고구마', price: 2000, day: 3, d: '드럼통에서 구워요. 오래 걸리지만 비싸요' },
-  pizza: { n: '피자붕어빵', s: '피자', price: 1500, img: 'f_plain', ing: 'i_cheese', badge: 'i_cheese', day: 4, fish: true, d: '치즈가 쭉 늘어나는 짭짤한 맛' },
-  choco: { n: '초코붕어빵', s: '초코', price: 1200, img: 'f_choco', ing: 'i_choco', day: 5, fish: true, d: '아이들이 제일 좋아하는 맛' },
-  berry: { n: '딸기생크림붕어빵', s: '딸기', price: 2500, img: 'f_berry', ing: 'i_berry', day: 6, fish: true, d: '생크림과 딸기를 올린 요즘 붕어빵' },
+  cream: { n: '슈크림붕어빵', s: '슈크림', price: 1000, img: 'f_custard', ing: 'i_custard', day: 3, fish: true, d: '부드러운 커스터드 크림' },
+  potato: { n: '군고구마', s: '군고구마', price: 2000, day: 5, d: '드럼통에서 구워요. 껍질이 갈라지면 꺼내요' },
+  pizza: { n: '피자붕어빵', s: '피자', price: 1500, img: 'f_plain', ing: 'i_cheese', badge: 'i_cheese', day: 7, fish: true, d: '치즈가 쭉 늘어나는 짭짤한 맛' },
+  choco: { n: '초코붕어빵', s: '초코', price: 1200, img: 'f_choco', ing: 'i_choco', day: 9, fish: true, d: '아이들이 제일 좋아하는 맛' },
+  berry: { n: '딸기생크림붕어빵', s: '딸기', price: 2500, img: 'f_berry', ing: 'i_berry', day: 11, fish: true, d: '생크림과 딸기를 올린 요즘 붕어빵' },
 };
 const KEYS = Object.keys(P);
 const S = { day: 1, money: 0, total: 0, molds: 4, heat: 0, smile: 0 };
@@ -59,7 +58,7 @@ const menu = () => KEYS.filter((k) => P[k].day <= S.day), fishMenu = () => menu(
 const T1 = () => 2.6 / (1 + S.heat * 0.2), T2 = T1, POT = () => 6.5 / (1 + S.heat * 0.2);
 const goalOf = (d) => 9000 + d * 6000;
 function newDay() { D = { t: 0, len: 80, earned: 0, served: 0, sold: 0, angry: 0, hearts: 3, sel: 'pat', molds: Array.from({ length: 6 }, () => ({ st: 'empty', t: 0, f: null, shake: 0 })), pots: Array.from({ length: 3 }, () => ({ st: 'empty', t: 0, shake: 0 })), tray: Object.fromEntries(KEYS.map((k) => [k, 0])), q: [], spawnT: 1.2, fx: [], over: false, combo: 0, paused: false }; }
-function makeOrder() { const m = menu(); const kinds = Math.min(m.length, 1 + Math.floor(R() * Math.min(3, 1 + S.day * 0.6))); const ks = [...m].sort(() => R() - 0.5).slice(0, kinds); const total = Math.min(7, kinds + Math.floor(R() * (2 + S.day * 0.5)));
+function makeOrder() { const m = menu(); const kinds = Math.min(m.length, 1 + Math.floor(R() * Math.min(3, 1 + Math.floor(S.day / 3)))); const ks = [...m].sort(() => R() - 0.5).slice(0, kinds); const total = Math.min(7, kinds + Math.floor(R() * (2 + S.day * 0.35)));
   const o = ks.map((k) => ({ k, n: 1, got: 0 })); for (let i = kinds; i < total; i++) { const x = pick(o); if (x.k !== 'potato' || x.n < 2) x.n++; } return o; }
 function spawn() { const pat = (24 + S.smile * 4) * (1 - Math.min(0.3, S.day * 0.03)); const order = makeOrder(); const n = order.reduce((a, b) => a + b.n, 0);
   D.q.push({ who: pick(CUST), flip: R() < 0.5, order, pat: pat + n * 3, max: pat + n * 3, x: 1.6, st: 'in', t: 0, mood: null }); }
@@ -75,7 +74,18 @@ function buildStages() { const im = IMG.f_plain, w = im.naturalWidth, h = im.nat
   const hole = document.createElement('canvas'); hole.width = w; hole.height = h; const hg = hole.getContext('2d'); hg.drawImage(im, 0, 0); hg.globalCompositeOperation = 'source-in'; hg.fillStyle = '#0f0d12'; hg.fillRect(0, 0, w, h);
   STG = { list: [mk('#fbedc0', 0.86), mk('#f6dc98', 0.45), mk(null, 0), mk('#6a2e08', 0.5), mk('#1a0e06', 0.82)], hole, ar: h / w }; }
 function cooked(x, y, w, c, sy = 1) { if (!STG) return; const i = Math.max(0, Math.min(4, c * 2)), a = Math.floor(i), b = Math.min(4, a + 1), k = i - a, h = w * STG.ar; ctx.save(); ctx.translate(x, y); ctx.scale(1, sy); ctx.drawImage(STG.list[a], -w / 2, -h / 2, w, h); if (k > 0) { ctx.globalAlpha = k; ctx.drawImage(STG.list[b], -w / 2, -h / 2, w, h); } ctx.restore(); }
-function product(k, x, y, w, a) { const p = P[k]; ctx.save(); if (a != null) ctx.globalAlpha = a; if (p.fish) { img(p.img, x, y, w); if (p.badge) img(p.badge, x + w * 0.05, y + w * 0.06, w * 0.38); } else if (FL.complete) { const s = w * 0.8; ctx.drawImage(FL, 12 * 128, 0, 128, 128, x - s / 2, y - s / 2, s, s); } ctx.restore(); }
+function product(k, x, y, w, a) { const p = P[k]; ctx.save(); if (a != null) ctx.globalAlpha = a; if (p.fish) { img(p.img, x, y, w); if (p.badge) img(p.badge, x + w * 0.05, y + w * 0.06, w * 0.38); } else potato(x, y, w * 0.85, 1, true); ctx.restore(); }
+// 군고구마: 생(붉은 보라) → 구움(진한 갈색, 그을음) → 껍질 갈라지며 노란 속 → 탐(검정)
+const lerpC = (a, b, k) => { const q = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); const A = q(a), B = q(b); k = Math.max(0, Math.min(1, k)); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',')})`; };
+const SPOTS = Array.from({ length: 9 }, (_, i) => [Math.sin(i * 7.3) * 0.32, Math.cos(i * 3.1) * 0.12, 0.04 + (i % 3) * 0.02, i / 9]);
+function potato(x, y, w, c, open) { const h = w * 0.44; ctx.save(); ctx.translate(x, y); ctx.rotate(-0.28);
+  const body = () => { ctx.beginPath(); ctx.moveTo(-w / 2, h * 0.05); ctx.bezierCurveTo(-w * 0.42, -h * 0.62, w * 0.3, -h * 0.66, w / 2, -h * 0.02); ctx.bezierCurveTo(w * 0.32, h * 0.6, -w * 0.4, h * 0.6, -w / 2, h * 0.05); ctx.closePath(); };
+  const skin = c <= 1 ? lerpC('#c8467e', '#7a3424', c) : lerpC('#7a3424', '#201410', (c - 1)); const dark = c <= 1 ? lerpC('#8a2a58', '#3e1a12', c) : '#0e0806';
+  body(); const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, skin); g.addColorStop(1, dark); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = Math.max(1.5, w * 0.03); ctx.strokeStyle = 'rgba(30,10,6,.85)'; ctx.stroke();
+  ctx.save(); body(); ctx.clip(); for (const [sx, sy, r, th] of SPOTS) if (c > th * 0.9) { ctx.fillStyle = `rgba(20,8,4,${Math.min(0.75, (c - th * 0.9) * 1.6)})`; ctx.beginPath(); ctx.ellipse(sx * w, sy * h * 2, r * w, r * w * 0.6, 0.3, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(-w * 0.08, -h * 0.25, w * 0.26, h * 0.08, -0.05, 0, 7); ctx.fill();
+  if (open && c < 1.5) { ctx.beginPath(); ctx.moveTo(-w * 0.18, -h * 0.6); for (let i = 0; i <= 6; i++) ctx.lineTo(-w * 0.12 + (i % 2 ? 0.06 : -0.02) * w, -h * 0.6 + i * h * 0.2); for (let i = 6; i >= 0; i--) ctx.lineTo(w * 0.16 + (i % 2 ? -0.05 : 0.03) * w, -h * 0.6 + i * h * 0.2); ctx.closePath(); const fg = ctx.createRadialGradient(0, 0, 1, 0, 0, w * 0.25); fg.addColorStop(0, '#ffe07a'); fg.addColorStop(1, c > 1.2 ? '#c87a20' : '#ffa82a'); ctx.fillStyle = fg; ctx.fill(); ctx.strokeStyle = 'rgba(80,30,10,.6)'; ctx.lineWidth = 1; ctx.stroke(); }
+  ctx.restore(); ctx.restore(); }
 // ---------- 배경 ----------
 const stars = Array.from({ length: 50 }, () => ({ x: R(), y: R() * 0.6, s: rnd(0.6, 1.8), p: R() * 6 }));
 const snow = Array.from({ length: 55 }, () => ({ x: R(), y: R(), s: rnd(1, 2.6), v: rnd(0.02, 0.05) }));
@@ -155,7 +165,7 @@ function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits
       items.forEach((o, i) => { const ix = bx + 12 * sc + iw * (i + 0.5), done = o.got >= o.n; product(o.k, ix, by + 36 * sc, 62 * sc, done ? 0.35 : 1); if (done) img('u_star', ix + 20 * sc, by + 22 * sc, 22 * sc); txt(done ? '완료' : `${o.got}/${o.n}개`, ix, by + 74 * sc, 14, done ? '#3a9a2a' : '#4a2a12'); });
       const r = cu.pat / cu.max; rr(bx + 16 * sc, by + bh - 14 * sc, bw - 32 * sc, 7 * sc, 4); ctx.fillStyle = '#efe2cc'; ctx.fill(); ctx.fillStyle = r > 0.6 ? '#5ac83a' : r > 0.3 ? '#ffb82a' : '#ff5a4a'; rr(bx + 16 * sc, by + bh - 14 * sc, (bw - 32 * sc) * r, 7 * sc, 4); ctx.fill(); if (r > 0.6) img('u_coin', bx + bw - 6 * sc, by + 6 * sc, 26 * sc); } }
   let g = ctx.createLinearGradient(0, trayY, 0, grillY); g.addColorStop(0, '#d9954a'); g.addColorStop(0.08, '#b06a2a'); g.addColorStop(1, '#7a4214'); ctx.fillStyle = g; ctx.fillRect(0, trayY, W, grillY - trayY); ctx.fillStyle = '#eab06a'; ctx.fillRect(0, trayY, W, 5 * sc); ctx.strokeStyle = 'rgba(80,40,10,.35)'; ctx.lineWidth = 1; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, trayY + i * 28 * sc); ctx.lineTo(W, trayY + i * 28 * sc); ctx.stroke(); }
-  if (D) { const ks = menu(), fk = ks.filter((k) => k !== 'potato'), hasPot = ks.includes('potato'), tw = hasPot ? W * 0.66 : W - 16 * sc, cw = tw / Math.max(3, fk.length), ty = trayY + 10 * sc, th = 92 * sc;
+  if (D) { const ks = menu(), fk = ks, hasPot = ks.includes('potato'), tw = hasPot ? W * 0.56 : W - 16 * sc, cw = tw / Math.max(3, fk.length), ty = trayY + 10 * sc, th = 92 * sc;
     rr(8 * sc, ty, tw, th, 12 * sc); ctx.fillStyle = 'rgba(255,240,210,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(14 * sc, ty + 6); ctx.lineTo(40 * sc, ty + 6); ctx.lineTo(20 * sc, ty + th - 8); ctx.lineTo(14 * sc, ty + th - 8); ctx.fill(); ctx.fillStyle = '#c88a4a'; ctx.fillRect(8 * sc, ty + th - 10 * sc, tw, 10 * sc);
     const lit = ctx.createLinearGradient(0, ty, 0, ty + th); lit.addColorStop(0, 'rgba(255,200,110,.25)'); lit.addColorStop(1, 'rgba(255,200,110,0)'); ctx.fillStyle = lit; ctx.fillRect(10 * sc, ty + 2, tw - 4 * sc, th - 12 * sc);
     const want = D.q[0] && D.q[0].st !== 'out' && Math.abs(D.q[0].x) < 0.15 ? D.q[0].order.filter((o) => o.got < o.n).map((o) => o.k) : [];
@@ -164,14 +174,16 @@ function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits
       if (want.includes(k) && n) { ctx.strokeStyle = `rgba(255,225,74,${0.55 + 0.45 * Math.sin(tm * 8)})`; ctx.lineWidth = 3.5; rr(x - cw / 2 + 4, ty + 4, cw - 8, th - 8, 10); ctx.stroke(); img('x_bang', x + cw * 0.32, ty + 14 * sc, 20 * sc); }
       hits.push({ x: x - cw / 2, y: ty, w: cw, h: th, fn: () => give(k, x, y) }); });
     if (hasPot) { const dx = 16 * sc + tw, dw = W - dx - 8 * sc; rr(dx, ty, dw, th, 16 * sc); const dg = ctx.createLinearGradient(dx, 0, dx + dw, 0); dg.addColorStop(0, '#3a3a42'); dg.addColorStop(0.5, '#7a7a86'); dg.addColorStop(1, '#2a2a32'); ctx.fillStyle = dg; ctx.fill(); ctx.strokeStyle = '#1e1e24'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = `rgba(255,110,30,${0.4 + 0.2 * Math.sin(tm * 6)})`; rr(dx + 8 * sc, ty + th - 14 * sc, dw - 16 * sc, 8 * sc, 4); ctx.fill();
-      D.pots.forEach((p, i) => { const px = dx + dw * (0.2 + i * 0.3), py = ty + 50 * sc + (p.shake ? Math.sin(tm * 60) * 2 : 0); ctx.fillStyle = '#16161a'; ctx.beginPath(); ctx.ellipse(px, py + 10 * sc, 15 * sc, 7 * sc, 0, 0, 7); ctx.fill();
-        if (p.st !== 'empty') { if (FL.complete) ctx.drawImage(FL, 12 * 128, 0, 128, 128, px - 20 * sc, py - 20 * sc, 40 * sc, 40 * sc); if (p.st === 'burnt') { ctx.fillStyle = 'rgba(20,10,4,.7)'; ctx.beginPath(); ctx.arc(px, py, 16 * sc, 0, 7); ctx.fill(); }
-          if (p.st === 'cook') { const k = Math.min(1, p.t / POT()); ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(px, py - 24 * sc, 7 * sc, 0, 7); ctx.stroke(); ctx.strokeStyle = k >= 1 ? '#7aff6a' : '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py - 24 * sc, 7 * sc, -Math.PI / 2, -Math.PI / 2 + k * 6.283); ctx.stroke(); } }
-        else txt('넣기', px, py + 1 * sc, 11, 'rgba(255,255,255,.6)');
-        hits.push({ x: px - dw * 0.15, y: ty + 26 * sc, w: dw * 0.3, h: th - 26 * sc, fn: () => tapPot(p, px, py) }); });
-      rr(dx + dw / 2 - 40 * sc, ty + 4 * sc, 80 * sc, 18 * sc, 9 * sc); ctx.fillStyle = 'rgba(20,10,4,.7)'; ctx.fill(); txt(`군고구마 ${D.tray.potato}`, dx + dw / 2, ty + 13 * sc, 11.5, '#fff');
-      if (want.includes('potato') && D.tray.potato) { ctx.strokeStyle = `rgba(255,225,74,${0.55 + 0.45 * Math.sin(tm * 8)})`; ctx.lineWidth = 3; rr(dx + dw / 2 - 42 * sc, ty + 2 * sc, 84 * sc, 22 * sc, 11 * sc); ctx.stroke(); }
-      hits.unshift({ x: dx, y: ty, w: dw, h: 26 * sc, fn: () => give('potato', dx + dw / 2, ty + 30 * sc) }); } }
+      D.pots.forEach((p, i) => { const pw = dw / 3, px = dx + pw * (i + 0.5), py = ty + 44 * sc + (p.shake ? Math.sin(tm * 60) * 2 : 0); ctx.fillStyle = '#16161a'; ctx.beginPath(); ctx.ellipse(px, py + 12 * sc, pw * 0.38, 7 * sc, 0, 0, 7); ctx.fill();
+        let lab = '넣기', lc = 'rgba(255,255,255,.6)';
+        if (p.st !== 'empty') { const T = POT(), c = p.st === 'burnt' ? 2 : p.t < T ? p.t / T : p.t < T + 3 ? 1 : 1 + (p.t - T - 3) / 3, done = p.st === 'cook' && p.t >= T; potato(px, py, pw * 0.92, c, done || p.st === 'burnt');
+          if (p.st === 'cook') { const k = Math.min(1, p.t / T), rx = px + pw * 0.32, ry = ty + 16 * sc; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(rx, ry, 7 * sc, 0, 7); ctx.stroke(); ctx.strokeStyle = !done ? '#fff' : p.t > T + 3 ? '#ff5a3a' : '#8aff6a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(rx, ry, 7 * sc, -Math.PI / 2, -Math.PI / 2 + k * 6.283); ctx.stroke();
+            if (done) { if (R() < 0.08) D.fx.push({ steam: 1, x: px + rnd(-8, 8) * sc, y: py - 8 * sc, t: 0, vy: rnd(25, 45), life: 0.9, r: rnd(4, 7) }); img('x_bang', px - pw * 0.05, py - 24 * sc + Math.sin(tm * 12) * 2, 18 * sc); }
+            lab = !done ? '익는 중' : p.t > T + 3 ? '타요!' : '꺼내기!'; lc = !done ? '#fff' : p.t > T + 3 ? '#ff6a4a' : '#8aff6a'; }
+          else { lab = '탔어요'; lc = '#ff9a7a'; } }
+        txt(lab, px, ty + th - 22 * sc, lab.length > 3 ? 11 : 12, lc, 'center', 'rgba(0,0,0,.8)');
+        hits.push({ x: px - pw / 2, y: ty, w: pw, h: th, fn: () => tapPot(p, px, py) }); });
+      txt('군고구마 드럼', dx + dw / 2, ty + th - 6 * sc, 9.5, 'rgba(255,255,255,.5)'); } }
   const panelH = 40 * sc, plateB = chipY - panelH; g = ctx.createLinearGradient(0, grillY, 0, plateB); g.addColorStop(0, '#d8dce4'); g.addColorStop(1, '#9aa0ac'); ctx.fillStyle = g; ctx.fillRect(0, grillY, W, plateB - grillY);
   rr(8 * sc, grillY + 8 * sc, W - 16 * sc, plateB - grillY - 14 * sc, 14 * sc); g = ctx.createLinearGradient(0, grillY, 0, plateB); g.addColorStop(0, '#3a383e'); g.addColorStop(1, '#222026'); ctx.fillStyle = g; ctx.fill();
   if (ok('grill')) { const gi = IMG.grill, sy = 72, sh = gi.naturalHeight - sy; ctx.drawImage(gi, 0, sy, gi.naturalWidth, sh, 0, plateB, W, panelH); }
