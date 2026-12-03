@@ -1,0 +1,21 @@
+{
+  "appId": "kr.minigame.bungeo",
+  "appName": "붕어빵 타이쿤",
+  "webDir": "www",
+  "backgroundColor": "#1e1a33",
+  "server": {
+    "url": "https://playwithme.kr/bungeo-app",
+    "errorPath": "error.html",
+    "cleartext": false,
+    "allowNavigation": [
+      "playwithme.kr",
+      "*.playwithme.kr",
+      "*.kakao.com",
+      "*.kakaocdn.net",
+      "*.supabase.co"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#1e1a33"
+  }
+}

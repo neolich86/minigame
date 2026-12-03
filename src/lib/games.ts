@@ -167,6 +167,22 @@ const CATALOG: Game[] = [
     saves: true, // 방 꾸미기·캐릭터를 계정에 저장
   },
   {
+    id: "bungeo-tycoon",
+    title: { ko: "붕어빵 타이쿤", en: "Fish Bread Tycoon" },
+    desc: {
+      ko: "추운 겨울밤 포장마차에서 붕어빵을 굽고 뒤집어 손님 주문을 채우는 타이쿤. 팥·슈크림·피자·초코 붕어빵과 군고구마, 그리고 '늘 먹던 걸로'를 외치는 단골 손님",
+      en: "Run a winter street stall — pour, flip and serve fish-shaped bungeoppang and roasted sweet potatoes to a line of hungry customers and your regulars",
+    },
+    genre: "casual",
+    thumb: "/thumbs/bungeo-tycoon.jpg",
+    src: "/games/bungeo-tycoon/index.html",
+    saves: true, // 날짜·돈·업그레이드·단골 단계를 계정에 저장
+    // playStore: "kr.minigame.bungeo", // 구글 플레이 출시 승인 뒤 주석 해제
+    boards: [
+      { id: "bungeo-day", label: { ko: "하루 최고 매출", en: "Best day sales" }, unit: { ko: "", en: "" }, format: "won", vs: { label: { ko: "하루 매출", en: "day sales" }, question: { ko: "누구 포장마차가 더 잘 팔까?", en: "Whose stall sells more?" } } },
+    ],
+  },
+  {
     id: "potion-atelier",
     title: { ko: "포션 공방", en: "Potion Atelier" },
     desc: {

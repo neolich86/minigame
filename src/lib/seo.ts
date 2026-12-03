@@ -76,6 +76,31 @@ export const GAME_SEO: SeoMap = {
       tags: ["Pokémon cards", "One Piece cards", "Collection", "PSA", "Free"],
     },
   },
+  "bungeo-tycoon": {
+    ko: {
+      title: "붕어빵 타이쿤 - 포장마차 붕어빵 굽기 게임 · 무료 타이쿤",
+      h1: "붕어빵 타이쿤 — 겨울밤 포장마차 붕어빵 가게",
+      description:
+        "반죽을 붓고 뒤집어 노릇하게 구운 붕어빵을 손님에게 파는 무료 타이쿤 게임. 팥·슈크림·피자·초코 붕어빵과 군고구마, '늘 먹던 걸로'를 외치는 단골 손님의 사연까지. 하루 최고 매출 랭킹.",
+      keywords: ["붕어빵 게임", "붕어빵 타이쿤", "타이쿤 게임", "가게 게임", "요리 게임", "포장마차 게임", "군고구마", "무료 게임", "웹게임"],
+      about: [
+        "붕어빵 타이쿤은 겨울밤 포장마차 주인이 되어 붕어빵을 굽는 1인칭 가게 게임입니다. 손님이 차례로 와서 여러 종류를 섞어 주문하고, 틀에 반죽을 부어 뒤집고 꺼내 진열대에서 건네면 돼요.",
+        "날이 지날수록 슈크림·군고구마·피자·초코 메뉴가 새로 열리고, 번 돈으로 틀을 늘리거나 불을 세게 할 수 있어요.",
+        "자주 오는 손님은 단골이 되어 '늘 먹던 걸로'라고만 주문해요. 기억해서 맞게 주면 단골 보너스, 단계가 오르면 손님의 사연이 열립니다.",
+      ],
+      howTo: ["아래에서 속재료를 고르고 빈 틀을 눌러 반죽을 부어요.", "'뒤집기!'가 뜨면 눌러 뒤집고, '꺼내기!'일 때 누르면 진열대로 옮겨져요.", "손님 말풍선을 보고 진열대의 상품을 눌러 건네요.", "군고구마는 드럼통에 넣고, 껍질이 갈라지면 꺼내요."],
+      tags: ["타이쿤", "요리", "붕어빵", "단골", "랭킹", "무료"],
+    },
+    en: {
+      title: "Fish Bread Tycoon - Korean Street Stall Bungeoppang Game",
+      h1: "Fish Bread Tycoon — A Winter Street Stall",
+      description: "Pour, flip and serve fish-shaped bungeoppang and roasted sweet potatoes in this free first-person shop tycoon. Mixed orders, new fillings each few days, regulars with stories, and a best-day sales leaderboard.",
+      keywords: ["bungeoppang", "fish bread", "taiyaki game", "tycoon game", "cooking game", "street food game", "free game", "browser game"],
+      about: ["Fish Bread Tycoon puts you behind a Korean winter street stall. Customers queue up and order a mix of fillings — pour batter, flip, and serve them from the warming case.", "New menu items unlock as the days go by, and your earnings buy more molds and a hotter flame.", "Frequent customers become regulars who just say 'the usual' — remember their order for a bonus and unlock their stories."],
+      howTo: ["Pick a filling below and tap an empty mold to pour batter.", "Tap when it says Flip!, then again at Take out! to move it to the case.", "Tap items in the case to hand them to the customer.", "Roast sweet potatoes in the drum and take them out when the skin cracks."],
+      tags: ["Tycoon", "Cooking", "Street food", "Regulars", "Leaderboard", "Free"],
+    },
+  },
   "potion-atelier": {
     ko: {
       title: "포션 공방 - 물약 섞기 퍼즐 · 워터 소트 가게 게임",
@@ -920,7 +945,7 @@ export const HOME_SECTIONS: Record<Lang, { heading: string; items: { title: stri
       { title: "뱀서 · 서바이벌", text: "몰려오는 몬스터 속에서 스킬을 골라 성장하는 뱀서류 서바이벌 로그라이크. 생존 시간 랭킹에 도전하세요.", games: ["archer", "wizard"] },
       { title: "슈팅 · 타워디펜스", text: "아케이드 종스크롤 비행기 슈팅과 원소 조합·직업 배치 전략 타워디펜스, 뽑고 합치는 랜덤 소환 디펜스.", games: ["raiden", "element-td", "class-td", "summon-td"] },
       { title: "카드 뽑기 · 타자 연습", text: "포켓몬·원피스 카드 오리파 시뮬레이터와 세계 지도 타자 연습 게임.", games: ["oripa", "world-typing"] },
-      { title: "퍼즐 · 가게", text: "물약을 붓고 섞어 손님의 주문을 채우는 워터 소트 퍼즐 가게. 매일 바뀌는 오늘의 포션으로 최소 이동 랭킹을 겨뤄 보세요.", games: ["potion-atelier"] },
+      { title: "퍼즐 · 가게", text: "물약을 붓고 섞어 손님의 주문을 채우는 워터 소트 퍼즐 가게. 매일 바뀌는 오늘의 포션으로 최소 이동 랭킹을 겨뤄 보세요.", games: ["potion-atelier", "bungeo-tycoon"] },
       { title: "카지노", text: "0이 하나뿐인 유럽식 룰렛, 출목표가 있는 8덱 바카라, 기본 전략 힌트가 있는 6덱 블랙잭. 100만 원으로 시작해 최고 잔액 랭킹에 도전하세요. 실제 돈은 쓰지 않아요.", games: ["roulette", "baccarat", "blackjack"] },
     ],
   },
@@ -932,7 +957,7 @@ export const HOME_SECTIONS: Record<Lang, { heading: string; items: { title: stri
       { title: "Survivor-like · Survival", text: "A survivor-like roguelite — grow your skills amid endless hordes and chase the survival-time leaderboard.", games: ["archer", "wizard"] },
       { title: "Shooter · Tower defense", text: "An arcade vertical shooter, elemental and job-class strategy tower defenses, and a summon-and-merge random defense.", games: ["raiden", "element-td", "class-td", "summon-td"] },
       { title: "Card pulls · Typing", text: "A Pokémon / One Piece oripa card-pull simulator and a world-map typing practice game.", games: ["oripa", "world-typing"] },
-      { title: "Puzzle · Shop", text: "A water-sort puzzle shop where you pour and mix potions for customers, with a daily fewest-moves leaderboard.", games: ["potion-atelier"] },
+      { title: "Puzzle · Shop", text: "A water-sort puzzle shop where you pour and mix potions for customers, with a daily fewest-moves leaderboard.", games: ["potion-atelier", "bungeo-tycoon"] },
       { title: "Casino", text: "Single-zero European roulette, 8-deck baccarat with full scoreboards and 6-deck blackjack with basic-strategy hints — start with ₩1,000,000 and chase the peak-balance leaderboard. No real money.", games: ["roulette", "baccarat", "blackjack"] },
     ],
   },

@@ -2,9 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>붕어빵 타이쿤 (샘플)</title>
+<title>붕어빵 타이쿤</title>
+<link rel="canonical" href="/play/bungeo-tycoon">
+<script src="/mgh/bridge.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#15131c;font-family:system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color:#4a2a12}
@@ -44,14 +45,17 @@ const CUST = ['c_grandma', 'c_girl', 'c_boy', 'c_suit'];
 const P = {
   pat: { n: '팥붕어빵', s: '팥', price: 800, img: 'f_pat', ing: 'i_pat', day: 1, fish: true, d: '달콤한 통팥이 꽉 찬 기본 붕어빵' },
   cream: { n: '슈크림붕어빵', s: '슈크림', price: 1000, img: 'f_custard', ing: 'i_custard', day: 3, fish: true, d: '부드러운 커스터드 크림' },
-  potato: { n: '군고구마', s: '군고구마', price: 2000, day: 5, d: '드럼통에서 구워요. 껍질이 갈라지면 꺼내요' },
+  potato: { n: '군고구마', s: '고구마', price: 2000, day: 5, d: '드럼통에서 구워요. 껍질이 갈라지면 꺼내요' },
   pizza: { n: '피자붕어빵', s: '피자', price: 1500, img: 'f_plain', ing: 'i_cheese', badge: 'i_cheese', day: 7, fish: true, d: '치즈가 쭉 늘어나는 짭짤한 맛' },
   choco: { n: '초코붕어빵', s: '초코', price: 1200, img: 'f_choco', ing: 'i_choco', day: 9, fish: true, d: '아이들이 제일 좋아하는 맛' },
 };
 const KEYS = Object.keys(P);
 const S = { day: 1, money: 0, total: 0, molds: 4, heat: 0, smile: 0, reg: {} };
 try { const sv = JSON.parse(localStorage.getItem('bt_save') || 'null'); if (sv && sv.v === 1) Object.assign(S, sv.s); } catch (e) {}
-const save = () => { try { localStorage.setItem('bt_save', JSON.stringify({ v: 1, s: S })); } catch (e) {} };
+const MG = window.MGH || null; let owner = null, cloudAt = null;
+const save = () => { try { localStorage.setItem('bt_save', JSON.stringify({ v: 1, s: S })); } catch (e) {} if (owner && MG && MG.save) MG.save.store({ v: 1, s: S, owner }, cloudAt || undefined).then((r) => { if (r && r.conflict) { cloudAt = r.updatedAt; return MG.save.store({ v: 1, s: S, owner }, cloudAt); } return r; }).then((r) => { if (r && r.updatedAt) cloudAt = r.updatedAt; }).catch(() => {}); };
+if (MG && MG.save && MG.embedded) MG.save.onAuth(async (u) => { owner = u ? u.id : null; const lb = document.getElementById('loginB'); if (lb) lb.hidden = !!u; if (!u) return;
+  try { const r = await MG.save.load(); if (r && r.data && r.data.s && (r.data.s.total || 0) >= (S.total || 0)) { Object.assign(S, r.data.s); cloudAt = r.updatedAt || null; try { localStorage.setItem('bt_save', JSON.stringify({ v: 1, s: S })); } catch (e) {} const g = document.getElementById('go'); if (g && !D && S.day > 1) g.textContent = `이어하기 (${S.day}일째)`; } else { cloudAt = r && r.updatedAt || null; save(); } } catch (e) {} });
 // ---------- 단골 손님 ----------
 const REG = {
   c_grandma: { name: '순자 할머니', fav: () => [['pat', 2], ['potato', 1]], story: ['손주가 붕어빵을 좋아해서 매일 들러요. 늘 팥으로 두 개!', '손주가 군대에 갔어… 그래도 습관처럼 왔지 뭐야.', '손주 휴가 나왔어! 오늘은 둘이 나눠 먹을 거야.'] },
@@ -143,7 +147,7 @@ function give(k, x, y) { const c = D.q[0]; if (!c || c.st === 'out' || Math.abs(
   if (c.order.every((o) => o.got >= o.n)) { const base = c.order.reduce((a, o) => a + P[o.k].price * o.n, 0), r = c.pat / c.max, tip = r > 0.6 ? Math.round(base * 0.2 / 100) * 100 : r > 0.3 ? Math.round(base * 0.1 / 100) * 100 : 0, bonus = c.usual && !c.peeked ? Math.round(base * 0.5 / 100) * 100 : 0, sum = base + tip + bonus + D.combo * 100; if (bonus) pop(W / 2, H * 0.19, `단골 보너스 +${won(bonus)}`, '#ff9ad0', true); regUp(c.who);
     D.earned += sum; S.money += sum; S.total += sum; D.served++; leave(c, true); for (let i = 0; i < 3; i++) D.fx.push({ spr: 'x_heart', x: W / 2 + rnd(-50, 50) * sc, y: H * 0.34 - i * 22 * sc, w: rnd(26, 40) * sc, t: 0, life: 0.9 }); pop(W / 2, H * 0.24, '+' + won(sum) + (tip ? ` (팁 ${won(tip)})` : ''), '#ffe14a', true); } }
 function regUp(w) { const r = regOf(w); r.v++; const lv = REG_AT.filter((a) => r.v >= a).length; if (lv > r.lv) { r.lv = lv; D.stories.push({ w, lv }); pop(W / 2, H * 0.14, `${REG[w].name} 단골 ${lv}단계!`, '#ff9ad0', true); } }
-function endDay() { if (D.over) return; D.over = true; save(); const goal = goalOf(S.day), st = D.earned >= goal * 1.5 ? 3 : D.earned >= goal ? 2 : D.earned >= goal * 0.5 ? 1 : 0;
+function endDay() { if (D.over) return; D.over = true; S.best = Math.max(S.best || 0, D.earned); save(); if (MG && MG.submitScore && D.earned > 0) MG.submitScore('bungeo-day', D.earned, { day: S.day, served: D.served }); const goal = goalOf(S.day), st = D.earned >= goal * 1.5 ? 3 : D.earned >= goal ? 2 : D.earned >= goal * 0.5 ? 1 : 0;
   const ov = $('ov'); ov.hidden = false; ov.innerHTML = `<div class="card"><div class="hd">${st ? `${S.day}일째 영업 성공!` : '아쉬운 하루'}</div><div class="bd"><div class="stars">${[0, 1, 2].map((i) => `<img src="${A}u_star.webp" class="${i < st ? '' : 'off'}">`).join('')}</div>
     <div><div class="row"><span>판매 수량</span><b>${D.sold}개</b></div><div class="row"><span>번 돈</span><b>${won(D.earned)}</b></div><div class="row"><span>목표</span><b>${won(goal)}</b></div><div class="row"><span>손님 / 화난 손님</span><b>${D.served}명 / ${D.angry}명</b></div></div>
     ${D.stories.map((st) => `<div class="new" style="background:#ffe8f2;border-color:#f4b8d4"><img src="${A}${st.w}.webp" style="width:52px"><div><b style="color:#c0306a">${REG[st.w].name} · 단골 ${st.lv}단계</b><span>“${REG[st.w].story[st.lv - 1]}”</span></div></div>`).join('')}<div class="sub">가게 꾸미기 · 가진 돈 ${won(S.money)}</div><div id="ups">${upsHTML()}</div><button class="btn" id="nx">${st ? '다음 날로' : '이 날 다시 하기'}</button></div></div>`;
@@ -228,7 +232,7 @@ function draw(tm) { if (!W) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); hits
     else { ctx.globalAlpha = Math.min(1, a * 2); txt(f.txt, f.x, f.y, f.big ? 21 : 15, f.col, 'center', 'rgba(50,24,0,.9)'); ctx.globalAlpha = 1; } } }
 cv.addEventListener('pointerdown', (e) => { if (!D || D.paused || D.over) return; const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; for (const h of hits) if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { h.fn(); break; } });
 let last = performance.now(); function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000) * (window.__speed || 1); last = t; if (D && !D.paused) update(dt); draw(t / 1000); }
-(function title() { const ov = $('ov'); ov.innerHTML = `<div class="title"><img class="pic" src="${A}title.webp"><p>추운 겨울밤, 내 포장마차에 손님이 줄을 서요.<br><b>틀을 눌러</b> 반죽 붓기 → <b>뒤집기</b> → <b>꺼내기</b><br>진열대에서 주문한 걸 눌러 건네요!</p><button class="btn" id="go">시작하기</button></div>`; $('go').onclick = () => startDay(); if (S.day > 1) { $('go').textContent = `이어하기 (${S.day}일째)`; const r = document.createElement('button'); r.textContent = '처음부터'; r.style.cssText = 'margin-top:10px;background:none;border:0;color:#d8c8b0;font:inherit;font-size:13px;text-decoration:underline;min-height:44px'; r.onclick = () => { localStorage.removeItem('bt_save'); location.reload(); }; $('go').after(r); } })();
+(function title() { const ov = $('ov'); ov.innerHTML = `<div class="title"><img class="pic" src="${A}title.webp"><p>추운 겨울밤, 내 포장마차에 손님이 줄을 서요.<br><b>틀을 눌러</b> 반죽 붓기 → <b>뒤집기</b> → <b>꺼내기</b><br>진열대에서 주문한 걸 눌러 건네요!</p><button class="btn" id="go">시작하기</button></div>`; $('go').onclick = () => startDay(); if (MG && MG.save && MG.embedded) { const lb = document.createElement('button'); lb.id = 'loginB'; lb.textContent = '로그인하고 저장·랭킹 올리기'; lb.style.cssText = 'margin-top:12px;border:2px solid #f0c890;border-radius:14px;background:rgba(0,0,0,.35);color:#ffe7c0;font:inherit;font-weight:800;font-size:14px;padding:10px 16px;min-height:44px'; lb.hidden = !!owner; lb.onclick = () => MG.save.login(); $('go').after(lb); } if (S.day > 1) { $('go').textContent = `이어하기 (${S.day}일째)`; const r = document.createElement('button'); r.textContent = '처음부터'; r.style.cssText = 'margin-top:10px;background:none;border:0;color:#d8c8b0;font:inherit;font-size:13px;text-decoration:underline;min-height:44px'; r.onclick = () => { localStorage.removeItem('bt_save'); location.reload(); }; $('go').after(r); } })();
 requestAnimationFrame(loop);
 window.__bt = { get D() { return D; }, S, P, setDay(d) { S.day = d; startDay(); if (D.paused) { D.paused = false; $('ov').hidden = true; } }, tapMold, tapPot, give, update, endDay };
 </script>
