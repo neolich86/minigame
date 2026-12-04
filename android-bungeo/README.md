@@ -1,4 +1,4 @@
-# 붕어빵 타이쿤 – Android 앱 (kr.minigame.bungeo)
+# 길거리 붕어빵 – Android 앱 (kr.minigame.bungeo)
 
 `https://playwithme.kr/bungeo-app` 을 여는 Capacitor 앱 (광고 없음). 웹을 고치면 앱도 바로 바뀐다 (새 버전 업로드 불필요).
 

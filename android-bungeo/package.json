@@ -1,7 +1,7 @@
 {
   "name": "bungeo-tycoon-android",
   "version": "1.0.0",
-  "description": "붕어빵 타이쿤 - Android(Capacitor) 앱 (playwithme.kr/bungeo-app 을 여는 방식)",
+  "description": "길거리 붕어빵 - Android(Capacitor) 앱 (playwithme.kr/bungeo-app 을 여는 방식)",
   "scripts": {
     "sync": "npx cap sync android"
   },

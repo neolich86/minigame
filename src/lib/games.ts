@@ -168,7 +168,7 @@ const CATALOG: Game[] = [
   },
   {
     id: "bungeo-tycoon",
-    title: { ko: "붕어빵 타이쿤", en: "Fish Bread Tycoon" },
+    title: { ko: "길거리 붕어빵", en: "Street Fish Bread" },
     desc: {
       ko: "추운 겨울밤 포장마차에서 붕어빵을 굽고 뒤집어 손님 주문을 채우는 타이쿤. 팥·슈크림·피자·초코 붕어빵과 군고구마, 그리고 '늘 먹던 걸로'를 외치는 단골 손님",
       en: "Run a winter street stall — pour, flip and serve fish-shaped bungeoppang and roasted sweet potatoes to a line of hungry customers and your regulars",

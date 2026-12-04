@@ -78,13 +78,13 @@ export const GAME_SEO: SeoMap = {
   },
   "bungeo-tycoon": {
     ko: {
-      title: "붕어빵 타이쿤 - 포장마차 붕어빵 굽기 게임 · 무료 타이쿤",
-      h1: "붕어빵 타이쿤 — 겨울밤 포장마차 붕어빵 가게",
+      title: "길거리 붕어빵 - 포장마차 붕어빵 굽기 게임 · 무료 타이쿤",
+      h1: "길거리 붕어빵 — 겨울밤 포장마차 붕어빵 가게",
       description:
         "반죽을 붓고 뒤집어 노릇하게 구운 붕어빵을 손님에게 파는 무료 타이쿤 게임. 팥·슈크림·피자·초코 붕어빵과 군고구마, '늘 먹던 걸로'를 외치는 단골 손님의 사연까지. 하루 최고 매출 랭킹.",
-      keywords: ["붕어빵 게임", "붕어빵 타이쿤", "타이쿤 게임", "가게 게임", "요리 게임", "포장마차 게임", "군고구마", "무료 게임", "웹게임"],
+      keywords: ["붕어빵 게임", "길거리 붕어빵", "타이쿤 게임", "가게 게임", "요리 게임", "포장마차 게임", "군고구마", "무료 게임", "웹게임"],
       about: [
-        "붕어빵 타이쿤은 겨울밤 포장마차 주인이 되어 붕어빵을 굽는 1인칭 가게 게임입니다. 손님이 차례로 와서 여러 종류를 섞어 주문하고, 틀에 반죽을 부어 뒤집고 꺼내 진열대에서 건네면 돼요.",
+        "길거리 붕어빵은 겨울밤 포장마차 주인이 되어 붕어빵을 굽는 1인칭 가게 게임입니다. 손님이 차례로 와서 여러 종류를 섞어 주문하고, 틀에 반죽을 부어 뒤집고 꺼내 진열대에서 건네면 돼요.",
         "날이 지날수록 슈크림·군고구마·피자·초코 메뉴가 새로 열리고, 번 돈으로 틀을 늘리거나 불을 세게 할 수 있어요.",
         "자주 오는 손님은 단골이 되어 '늘 먹던 걸로'라고만 주문해요. 기억해서 맞게 주면 단골 보너스, 단계가 오르면 손님의 사연이 열립니다.",
       ],
@@ -92,11 +92,11 @@ export const GAME_SEO: SeoMap = {
       tags: ["타이쿤", "요리", "붕어빵", "단골", "랭킹", "무료"],
     },
     en: {
-      title: "Fish Bread Tycoon - Korean Street Stall Bungeoppang Game",
-      h1: "Fish Bread Tycoon — A Winter Street Stall",
+      title: "Street Fish Bread - Korean Street Stall Bungeoppang Game",
+      h1: "Street Fish Bread — A Winter Street Stall",
       description: "Pour, flip and serve fish-shaped bungeoppang and roasted sweet potatoes in this free first-person shop tycoon. Mixed orders, new fillings each few days, regulars with stories, and a best-day sales leaderboard.",
       keywords: ["bungeoppang", "fish bread", "taiyaki game", "tycoon game", "cooking game", "street food game", "free game", "browser game"],
-      about: ["Fish Bread Tycoon puts you behind a Korean winter street stall. Customers queue up and order a mix of fillings — pour batter, flip, and serve them from the warming case.", "New menu items unlock as the days go by, and your earnings buy more molds and a hotter flame.", "Frequent customers become regulars who just say 'the usual' — remember their order for a bonus and unlock their stories."],
+      about: ["Street Fish Bread puts you behind a Korean winter street stall. Customers queue up and order a mix of fillings — pour batter, flip, and serve them from the warming case.", "New menu items unlock as the days go by, and your earnings buy more molds and a hotter flame.", "Frequent customers become regulars who just say 'the usual' — remember their order for a bonus and unlock their stories."],
       howTo: ["Pick a filling below and tap an empty mold to pour batter.", "Tap when it says Flip!, then again at Take out! to move it to the case.", "Tap items in the case to hand them to the customer.", "Roast sweet potatoes in the drum and take them out when the skin cracks."],
       tags: ["Tycoon", "Cooking", "Street food", "Regulars", "Leaderboard", "Free"],
     },
