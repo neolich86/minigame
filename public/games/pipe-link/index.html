@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>파이프 잇기 (샘플)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#f3f0ea;font-family:system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color:#1e1e1e}
+#app{position:relative;height:100%;width:min(100%,calc(100dvh*.5625));margin:0 auto;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 16px 4px}
+header h1{font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:700;letter-spacing:-.3px}
+header button{border:0;background:none;font-size:22px;width:44px;height:44px;border-radius:12px;color:#222}
+#sub{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:10px;font-family:ui-monospace,Menlo,monospace;font-size:22px;letter-spacing:1px}
+#sub .f{color:#e0505a;font-size:20px}#sub small{font-family:system-ui;font-size:12px;color:#888;letter-spacing:0}
+#info{display:flex;justify-content:center;gap:18px;font-size:13px;color:#777;margin-top:6px}
+#cv{flex:1;width:100%;display:block}
+#bar{display:flex;justify-content:center;gap:8px;padding:8px 12px calc(14px + env(safe-area-inset-bottom))}
+#bar button{border:1.5px solid #d8d2c8;background:#fff;border-radius:14px;font:inherit;font-size:14px;font-weight:700;color:#333;padding:10px 14px;min-height:44px}
+#bar button.on{background:#7b97c9;border-color:#7b97c9;color:#fff}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(243,240,234,.75);backdrop-filter:blur(3px);z-index:5;padding:20px}
+.card{background:#fff;border-radius:22px;padding:24px 20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.15);width:100%;max-width:320px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-family:Georgia,serif;font-size:26px}.card p{font-size:14px;line-height:1.6;color:#555}
+.card .btn{border:0;border-radius:14px;background:#7b97c9;color:#fff;font:inherit;font-weight:800;font-size:16px;padding:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+<header><button id="back" aria-label="새 퍼즐">↻</button><h1 id="date"></h1><button id="help" aria-label="도움말">?</button></header>
+<div id="sub"><span>Pipes</span><span class="f">🔥</span><small id="streak"></small></div>
+<div id="info"><span id="tm">0:00</span><span id="mv">0번 돌림</span><span id="pc"></span></div>
+<canvas id="cv"></canvas>
+<div id="bar"><button data-s="s">쉬움</button><button data-s="m">보통</button><button data-s="l">어려움</button><button id="daily">오늘의 퍼즐</button></div>
+<div class="ov" id="ov" hidden></div>
+</div>
+<script>
+'use strict';
+// ---------- 규칙 ----------
+// 방향 비트: 위 1, 오른쪽 2, 아래 4, 왼쪽 8
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0], BIT = [1, 2, 4, 8];
+const rotMask = (m, r) => { r = ((r % 4) + 4) % 4; for (let i = 0; i < r; i++) m = ((m << 1) | (m >> 3)) & 15; return m; };
+const SIZES = { s: [6, 8], m: [8, 11], l: [10, 14] };
+let P = null;
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function build(cols, rows, seed, daily) { const R = rng(seed), n = cols * rows, sol = new Array(n).fill(0), seen = new Array(n).fill(false);
+  const src = Math.floor(rows / 2) * cols + Math.floor(cols / 2);
+  // 랜덤 프림: 갈래가 고루 퍼지게
+  const front = []; const add = (i) => { seen[i] = true; const x = i % cols, y = (i / cols) | 0; for (let d = 0; d < 4; d++) { const nx = x + DX[d], ny = y + DY[d]; if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && !seen[ny * cols + nx]) front.push([i, d]); } };
+  add(src); while (front.length) { const k = Math.floor(R() * front.length); const [i, d] = front.splice(k, 1)[0]; const x = i % cols + DX[d], y = ((i / cols) | 0) + DY[d], j = y * cols + x; if (seen[j]) continue;
+    // 가지가 너무 많이 갈라지지 않게 (+자 줄이기)
+    const deg = [1, 2, 4, 8].filter((b) => sol[i] & b).length; if (deg >= 3 && R() < 0.75 && front.some(([a]) => a !== i)) { front.push([i, d]); continue; }
+    sol[i] |= BIT[d]; sol[j] |= BIT[(d + 2) % 4]; add(j); }
+  const rot = sol.map(() => Math.floor(R() * 4)); for (let i = 0; i < n; i++) if ([5, 10, 15].includes(sol[i]) && R() < 0.5) rot[i] = (rot[i] + 1) % 4; // 곧은 관도 섞이게
+  P = { cols, rows, sol, rot, ang: rot.map((r) => r * 90), src, moves: 0, t0: performance.now(), done: false, daily, seed, conn: new Set(), pulse: 0 };
+  if (solved()) P.rot[src] = (P.rot[src] + 1) % 4, P.ang[src] = P.rot[src] * 90; flood(); hud(); }
+const cur = (i) => rotMask(P.sol[i], P.rot[i]);
+function flood() { const { cols, rows } = P, seen = new Set([P.src]), q = [P.src]; while (q.length) { const i = q.pop(), m = cur(i), x = i % cols, y = (i / cols) | 0; for (let d = 0; d < 4; d++) { if (!(m & BIT[d])) continue; const nx = x + DX[d], ny = y + DY[d]; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue; const j = ny * cols + nx; if (seen.has(j) || !(cur(j) & BIT[(d + 2) % 4])) continue; seen.add(j); q.push(j); } } P.conn = seen; }
+function solved() { const { cols, rows } = P; for (let i = 0; i < cols * rows; i++) { const m = cur(i), x = i % cols, y = (i / cols) | 0; for (let d = 0; d < 4; d++) { if (!(m & BIT[d])) continue; const nx = x + DX[d], ny = y + DY[d]; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) return false; if (!(cur(ny * cols + nx) & BIT[(d + 2) % 4])) return false; } } flood(); return P.conn.size === cols * rows; }
+function tap(i, back) { if (P.done) return; P.rot[i] = (P.rot[i] + (back ? 3 : 1)) % 4; P.ang[i] += back ? -90 : 90; P.moves++; flood(); if (solved()) { P.done = true; P.pulse = 1; setTimeout(win, 900); } hud(); }
+// ---------- 화면 ----------
+const $ = (id) => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d'); let W, H, DPR, L;
+function resize() { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1); cv.width = W * DPR; cv.height = H * DPR; layout(); } new ResizeObserver(resize).observe(cv);
+function layout() { if (!P || !W) return; const pad = 18, cs = Math.floor(Math.min((W - pad * 2) / P.cols, (H - pad * 2) / P.rows)); L = { cs, x0: (W - cs * P.cols) / 2, y0: (H - cs * P.rows) / 2 }; }
+const COL = { line: '#1d1d1f', paper: '#f3f0ea', blue: '#7b97c9' };
+const vis = new Float32Array(400); // 회전 애니메이션 각도
+function cellShape(i, pass) { const { cs } = L, x = L.x0 + (i % P.cols) * cs + cs / 2, y = L.y0 + ((i / P.cols) | 0) * cs + cs / 2, w = cs * 0.24, lw = Math.max(1.2, cs * 0.04), m = P.sol[i], deg = [1, 2, 4, 8].filter((b) => m & b).length, on = P.conn.has(i);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(vis[i] * Math.PI / 180);
+  const half = cs / 2 + (pass === 0 ? 0 : 0.6), wid = pass === 0 ? w + lw * 2 : w; ctx.strokeStyle = pass === 0 ? COL.line : on ? COL.blue : COL.paper; ctx.fillStyle = ctx.strokeStyle; ctx.lineCap = 'butt'; ctx.lineWidth = wid;
+  for (let d = 0; d < 4; d++) if (m & BIT[d]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(DX[d] * half, DY[d] * half); ctx.stroke(); }
+  // 가운데 이음 (각진 모서리를 살짝 둥글게)
+  ctx.beginPath(); ctx.roundRect(-wid / 2, -wid / 2, wid, wid, wid * 0.32); ctx.fill();
+  // 끝(전구 모양)
+  if (deg === 1 || i === P.src) { const r = pass === 0 ? cs * 0.25 + lw : cs * 0.25; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); }
+  if (pass === 1 && i === P.src) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, cs * 0.1, 0, 7); ctx.fill(); ctx.strokeStyle = COL.line; ctx.lineWidth = lw; ctx.stroke(); }
+  ctx.restore(); }
+function draw() { if (!P || !L) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = COL.paper; ctx.fillRect(0, 0, W, H); const n = P.cols * P.rows;
+  for (let i = 0; i < n; i++) cellShape(i, 0); for (let i = 0; i < n; i++) cellShape(i, 1);
+  if (P.pulse > 0) { ctx.fillStyle = `rgba(123,151,201,${P.pulse * 0.08})`; ctx.fillRect(0, 0, W, H); } }
+function hud() { const n = P.cols * P.rows; $('mv').textContent = `${P.moves}번 돌림`; $('pc').textContent = `연결 ${P.conn.size}/${n}`; }
+// 입력: 탭 = 시계 방향, 길게 누르기 = 반대 방향
+let downT = 0, downI = -1, lpTimer = 0;
+cv.addEventListener('pointerdown', (e) => { if (!P || P.done || !$('ov').hidden) return; const r = cv.getBoundingClientRect(), x = e.clientX - r.left - L.x0, y = e.clientY - r.top - L.y0; const cx = Math.floor(x / L.cs), cy = Math.floor(y / L.cs); if (cx < 0 || cy < 0 || cx >= P.cols || cy >= P.rows) return; downI = cy * P.cols + cx; downT = performance.now(); lpTimer = setTimeout(() => { if (downI >= 0) { tap(downI, true); downI = -1; } }, 420); });
+cv.addEventListener('pointerup', () => { clearTimeout(lpTimer); if (downI >= 0) tap(downI, false); downI = -1; });
+cv.addEventListener('pointercancel', () => { clearTimeout(lpTimer); downI = -1; });
+// ---------- 하루 퍼즐 · 기록 ----------
+const today = new Date(), dkey = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+$('date').textContent = `${today.getMonth() + 1}월 ${today.getDate()}일 ${'일월화수목금토'[today.getDay()]}요일`;
+const store = (() => { try { return JSON.parse(localStorage.getItem('pipe_link') || '{}'); } catch (e) { return {}; } })();
+const saveStore = () => { try { localStorage.setItem('pipe_link', JSON.stringify(store)); } catch (e) {} };
+function streakText() { $('streak').textContent = store.streak ? `${store.streak}일 연속` : ''; }
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function win() { const sec = (performance.now() - P.t0) / 1000; let extra = '';
+  if (P.daily && store.last !== dkey) { const y = new Date(today); y.setDate(y.getDate() - 1); const ykey = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`; store.streak = store.last === ykey ? (store.streak || 0) + 1 : 1; store.last = dkey; saveStore(); streakText(); extra = `<br>🔥 ${store.streak}일 연속으로 풀었어요!`; }
+  $('ov').innerHTML = `<div class="card"><h2>연결 완료!</h2><p>${fmt(sec)} · ${P.moves}번 돌렸어요${extra}</p><button class="btn" id="again">새 퍼즐</button></div>`; $('ov').hidden = false; $('again').onclick = () => { $('ov').hidden = true; start(size, false); }; }
+let size = 'm';
+function start(s, daily) { size = s; const [c, r] = SIZES[s]; const seed = daily ? Number(dkey.replace(/-/g, '')) * 7 + 3 : (Math.random() * 1e9) | 0; build(c, r, seed, daily); for (let i = 0; i < P.ang.length; i++) vis[i] = P.ang[i]; layout();
+  document.querySelectorAll('#bar [data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === s && !daily)); $('daily').classList.toggle('on', !!daily); }
+document.querySelectorAll('#bar [data-s]').forEach((b) => (b.onclick = () => start(b.dataset.s, false)));
+$('daily').onclick = () => start('m', true); $('back').onclick = () => start(size, false);
+$('help').onclick = () => { $('ov').innerHTML = `<div class="card"><h2>파이프 잇기</h2><p>칸을 <b>누르면</b> 파이프가 시계 방향으로 돌아가요.<br><b>길게 누르면</b> 반대로 돌아요.<br>가운데 흰 점에서 시작해 <b>모든 파이프</b>를 빈틈없이 이으면 끝!<br>이어진 파이프는 파랗게 물이 차요.</p><button class="btn" id="ok">알겠어요</button></div>`; $('ov').hidden = false; $('ok').onclick = () => ($('ov').hidden = true); };
+let last = performance.now();
+function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); last = t; if (P) { for (let i = 0; i < P.ang.length; i++) { const d = P.ang[i] - vis[i]; vis[i] = Math.abs(d) < 0.5 ? P.ang[i] : vis[i] + d * Math.min(1, dt * 18); } if (P.pulse > 0) P.pulse = Math.max(0, P.pulse - dt); if (!P.done) $('tm').textContent = fmt((t - P.t0) / 1000); } draw(); }
+streakText(); start('m', true); requestAnimationFrame(loop);
+if (!store.seen) { store.seen = 1; saveStore(); $('help').onclick(); }
+window.__pl = { get P() { return P; }, tap, solve() { for (let i = 0; i < P.rot.length; i++) { P.ang[i] += ((4 - P.rot[i]) % 4) * 90; P.rot[i] = 0; } flood(); if (solved()) { P.done = true; P.pulse = 1; setTimeout(win, 900); } hud(); }, start };
+</script>
+</body>
+</html>
