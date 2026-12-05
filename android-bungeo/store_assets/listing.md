@@ -4,7 +4,7 @@
 - 패키지 ID: `kr.minigame.bungeo`
 - 앱 이름: 길거리 붕어빵 - 겨울밤 포장마차
 - 분류: 게임 › 시뮬레이션 (또는 캐주얼), 무료
-- 광고: 없음 (앱 화면에 광고를 넣지 않음)
+- 광고: 있음 — AdMob 보상형 광고만 (사용자가 눌러서 볼 때만: 하루 끝 매출 2배, 장사 시작 전 오늘의 버프). Play Console 앱 콘텐츠 → 광고 "예", 광고 ID 선언 "예: 광고"
 - 개인정보처리방침: https://playwithme.kr/privacy
 - 계정 삭제: https://playwithme.kr/account/delete
 
