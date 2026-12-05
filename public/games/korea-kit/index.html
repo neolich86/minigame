@@ -280,9 +280,9 @@ render();
    광고 — 앱(구글 플레이) 전용 AdMob 배너, 첫 화면에만
    · 웹 브라우저에서는 광고가 없다(애드센스 사용 안 함).
    · 상황 화면·보여주기 화면으로 가면 배너를 숨기고, 첫 화면으로 돌아오면 다시 보인다.
-   · AD_UNIT_BANNER: AdMob 에서 만든 배너 광고 단위 ID 로 바꿀 것 (지금은 구글 공식 테스트 ID)
+   · AD_UNIT_BANNER: AdMob 'showkorean-banner' 광고 단위
    ========================================================================== */
-const AD_UNIT_BANNER = 'ca-app-pub-3940256099942544/6300978111'; // TODO 실제 배너 단위 ID
+const AD_UNIT_BANNER = 'ca-app-pub-9826307769121956/5980215178'; // showkorean-banner
 const Banner = (function () {
   const cap = (function () { try { if (window.Capacitor) return window.Capacitor; } catch (e) {} try { if (window.parent !== window) return window.parent.Capacitor; } catch (e) {} })();
   const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
