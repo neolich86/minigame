@@ -1,6 +1,6 @@
 # 파이프 잇기 (샘플) 에셋
 | 에셋 | 쓰는 곳 | 라이선스 |
 |---|---|---|
-| Microsoft Fluent Emoji 3D (a/icons.webp: 꽃 6종, 새싹, 분수, 역, 기관차, 나무·풀·화분) | 정원 물길·기찻길 테마 | MIT |
+| Microsoft Fluent Emoji 3D (a/icons.webp: 꽃 6종, 새싹, 분수, 나무·풀·화분, 행성·달·위성·혜성·태양·로켓) | 정원 물길·우주 레이저 테마 | MIT |
 | 파이프·수로·레일·침목 | canvas로 직접 그림 | — |
 - 규칙: 고전 퍼즐 "Net / Pipes" 방식

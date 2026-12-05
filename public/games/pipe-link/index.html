@@ -20,6 +20,7 @@ header button{border:0;background:none;font-size:22px;width:44px;height:44px;bor
 #bar button{border:1.5px solid #d8d2c8;background:#fff;border-radius:14px;font:inherit;font-size:14px;font-weight:700;color:#333;padding:10px 14px;min-height:44px}
 #hint{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top));border:0;border-radius:22px;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.12);font:inherit;font-size:14px;font-weight:800;padding:10px 14px;min-height:44px;color:#333}
 #theme button{border:1.5px solid #d8d2c8;background:#fff;border-radius:16px;font:inherit;font-size:12.5px;font-weight:700;color:#444;padding:6px 11px;min-height:34px}#theme button.on{background:#333;border-color:#333;color:#fff}
+body.dark header h1,body.dark header button,body.dark #sub{color:#e8ecff}body.dark #info{color:#9aa4d0}
 #bar button.on{background:#7b97c9;border-color:#7b97c9;color:#fff}
 .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(243,240,234,.75);backdrop-filter:blur(3px);z-index:5;padding:20px}
 .card{background:#fff;border-radius:22px;padding:24px 20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.15);width:100%;max-width:320px;display:flex;flex-direction:column;gap:12px}
@@ -32,7 +33,7 @@ header button{border:0;background:none;font-size:22px;width:44px;height:44px;bor
 <div id="app">
 <header><button id="back" aria-label="새 퍼즐">↻</button><h1 id="date"></h1><button id="help" aria-label="도움말">?</button></header>
 <div id="sub"><span>Pipes</span><span class="f">🔥</span><small id="streak"></small></div>
-<div id="theme" style="display:flex;justify-content:center;gap:6px;margin-top:8px"><button data-t="classic">클래식</button><button data-t="garden">🌷 정원 물길</button><button data-t="train">🚂 기찻길</button></div>
+<div id="theme" style="display:flex;justify-content:center;gap:6px;margin-top:8px"><button data-t="classic">클래식</button><button data-t="garden">🌷 정원 물길</button><button data-t="space">🪐 우주 레이저</button></div>
 <div id="info"><span id="tm">0:00</span><span id="mv">0번 돌림</span><span id="pc"></span></div>
 <canvas id="cv"></canvas>
 <div id="bar"><button data-s="s">쉬움</button><button data-s="m">보통</button><button data-s="l">어려움</button><button id="daily">오늘의 퍼즐</button></div>
@@ -62,7 +63,7 @@ function build(cols, rows, seed, daily) { const R = rng(seed), n = cols * rows, 
 const cur = (i) => rotMask(P.sol[i], P.rot[i]);
 function flood() { const { cols, rows } = P, seen = new Set([P.src]), q = [P.src]; while (q.length) { const i = q.pop(), m = cur(i), x = i % cols, y = (i / cols) | 0; for (let d = 0; d < 4; d++) { if (!(m & BIT[d])) continue; const nx = x + DX[d], ny = y + DY[d]; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue; const j = ny * cols + nx; if (seen.has(j) || !(cur(j) & BIT[(d + 2) % 4])) continue; seen.add(j); q.push(j); } } P.conn = seen; }
 function solved() { const { cols, rows } = P; for (let i = 0; i < cols * rows; i++) { const m = cur(i), x = i % cols, y = (i / cols) | 0; for (let d = 0; d < 4; d++) { if (!(m & BIT[d])) continue; const nx = x + DX[d], ny = y + DY[d]; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) return false; if (!(cur(ny * cols + nx) & BIT[(d + 2) % 4])) return false; } } flood(); return P.conn.size === cols * rows; }
-function tap(i, back) { if (P.done) return; if (P.lock.has(i)) { P.glow.set(i, 0.6); return; } P.rot[i] = (P.rot[i] + (back ? 3 : 1)) % 4; P.ang[i] += back ? -90 : 90; P.moves++; flood(); if (solved()) { P.done = true; P.pulse = 1; if (theme === 'train') startTrain(); setTimeout(win, theme === 'train' ? Math.min(6000, 600 + P.cols * P.rows * 40) : theme === 'garden' ? 1500 : 900); } hud(); }
+function tap(i, back) { if (P.done) return; if (P.lock.has(i)) { P.glow.set(i, 0.6); return; } P.rot[i] = (P.rot[i] + (back ? 3 : 1)) % 4; P.ang[i] += back ? -90 : 90; P.moves++; flood(); if (solved()) { P.done = true; P.pulse = 1; if (theme === 'space') rocket = { t: 0 }; setTimeout(win, theme === 'classic' ? 900 : 1500); } hud(); }
 // ---------- 힌트 ----------
 // 하루 3개 무료 · 다 쓰면 (앱에서) 광고 보고 3개 충전. 힌트 칸은 정답 방향으로 돌고 잠겨요(점 표시).
 const okRot = (i) => rotMask(P.sol[i], P.rot[i]) === P.sol[i];
@@ -71,7 +72,7 @@ function hint() { if (P.done) return; if (hints <= 0) return askAd();
   const wrong = []; for (let i = 0; i < P.rot.length; i++) if (!okRot(i) && !P.lock.has(i)) wrong.push(i); if (!wrong.length) return;
   const near = wrong.filter((i) => { const x = i % P.cols, y = (i / P.cols) | 0; return [0, 1, 2, 3].some((d) => { const nx = x + DX[d], ny = y + DY[d]; return nx >= 0 && ny >= 0 && nx < P.cols && ny < P.rows && P.conn.has(ny * P.cols + nx); }); });
   const i = wrong.includes(P.src) ? P.src : (near.length ? near : wrong)[Math.floor(Math.random() * (near.length || wrong.length))];
-  let k = 0; while (!okRot(i) && k < 4) { P.rot[i] = (P.rot[i] + 1) % 4; P.ang[i] += 90; k++; } P.lock.add(i); P.glow.set(i, 1.2); hints--; P.hints = (P.hints || 0) + 1; saveHints(); flood(); if (solved()) { P.done = true; P.pulse = 1; if (theme === 'train') startTrain(); setTimeout(win, theme === 'train' ? Math.min(6000, 600 + P.cols * P.rows * 40) : theme === 'garden' ? 1500 : 900); } hud(); }
+  let k = 0; while (!okRot(i) && k < 4) { P.rot[i] = (P.rot[i] + 1) % 4; P.ang[i] += 90; k++; } P.lock.add(i); P.glow.set(i, 1.2); hints--; P.hints = (P.hints || 0) + 1; saveHints(); flood(); if (solved()) { P.done = true; P.pulse = 1; if (theme === 'space') rocket = { t: 0 }; setTimeout(win, theme === 'classic' ? 900 : 1500); } hud(); }
 const AdBridge = (function () { // 앱(구글 플레이)에서만 실제 광고. ?testads=1 이면 브라우저에서 가짜 광고
   const cap = (function () { try { if (window.Capacitor) return window.Capacitor; } catch (e) {} try { if (window.parent && window.parent !== window) return window.parent.Capacitor; } catch (e) {} })();
   const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform()), fake = !native && /[?&]testads=1/.test(location.search || '');
@@ -80,9 +81,11 @@ function askAd() { const can = AdBridge.enabled; $('ov').innerHTML = `<div class
   if (can) $('adw').onclick = async () => { $('adw').disabled = true; $('adw').textContent = '광고 불러오는 중…'; const ok = await AdBridge.show(); if (ok) { hints += 3; saveHints(); hud(); $('ov').hidden = true; } else { $('adw').disabled = false; $('adw').textContent = '광고를 못 불러왔어요 · 다시'; } }; }
 // ---------- 테마 ----------
 const ICON = new Image(); ICON.src = '/games/pipe-link/a/icons.webp';
-const IC = { flowers: [0, 1, 2, 3, 4, 5], seed: 6, fountain: 7, station: 8, loco: 9, car: 10, pot: 11, tree1: 12, tree2: 13, herb: 14 };
+const IC = { flowers: [0, 1, 2, 3, 4, 5], seed: 6, fountain: 7, station: 8, loco: 9, car: 10, pot: 11, tree1: 12, tree2: 13, herb: 14, planets: [15, 16, 17, 18, 19], star: 20, rocket: 21, ufo: 22, sun: 23 };
 let theme = (location.search.match(/theme=(\w+)/) || [])[1] || localStorage.getItem('pipe_theme') || 'classic';
-const TH = { classic: { bg: '#f3f0ea' }, garden: { bg: '#8cc063', bg2: '#82b85a' }, train: { bg: '#b9d48a', bg2: '#b0cc80' } };
+const TH = { classic: { bg: '#f3f0ea' }, garden: { bg: '#8cc063', bg2: '#82b85a' }, space: { bg: '#0b0d24', bg2: '#151a3a' } };
+if (theme === 'train') theme = 'space';
+const STARS = Array.from({ length: 120 }, (_, k) => [Math.abs(Math.sin(k * 12.9898) * 43758.5) % 1, Math.abs(Math.sin(k * 78.233) * 12345.6) % 1, (k % 5) / 5]);
 function icon(k, x, y, s, a) { if (!ICON.complete) return; ctx.save(); if (a != null) ctx.globalAlpha = a; ctx.drawImage(ICON, k * 128, 0, 128, 128, x - s / 2, y - s / 2, s, s); ctx.restore(); }
 // 칸 안의 길 모양 (돌리기 전 기준): 곧은길·굽은길(호)·가운데에서 뻗는 길
 function segs(m, h) { const ds = [0, 1, 2, 3].filter((d) => m & BIT[d]), out = [];
@@ -100,18 +103,21 @@ function themedCell(i, pass, tm) { const { cs } = L, x = L.x0 + (i % P.cols) * c
     if (pass === 0) { ctx.strokeStyle = '#8f8270'; ctx.lineWidth = w + cs * 0.12; strokeSegs(S, 0); if (S[0] && S[0].hub) { ctx.fillStyle = '#8f8270'; ctx.beginPath(); ctx.arc(0, 0, (w + cs * 0.12) / 2, 0, 7); ctx.fill(); } }
     else if (pass === 1) { ctx.strokeStyle = on ? '#3d9be4' : '#dccaa0'; ctx.lineWidth = w; strokeSegs(S, 0); if (S[0] && S[0].hub) { ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(0, 0, w / 2, 0, 7); ctx.fill(); } }
     else if (pass === 2 && on) { ctx.strokeStyle = 'rgba(220,245,255,.75)'; ctx.lineWidth = w * 0.16; ctx.setLineDash([cs * 0.1, cs * 0.2]); ctx.lineDashOffset = -tm * cs * 0.9; strokeSegs(S, -w * 0.12); ctx.setLineDash([]); } }
-  else { const g = cs * 0.15; // 기찻길: 침목 → 레일 두 줄
-    if (pass === 0) { ctx.strokeStyle = on ? '#8a5a30' : '#b4a48e'; ctx.lineWidth = cs * 0.07; sleepers(S, cs * 0.24, cs * 0.17); }
-    else if (pass === 1) { ctx.strokeStyle = on ? '#5a6470' : '#9a9286'; ctx.lineWidth = cs * 0.06; strokeSegs(S, g); strokeSegs(S, -g); if (on) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = cs * 0.018; strokeSegs(S, g - cs * 0.012); strokeSegs(S, -g - cs * 0.012); } } }
+  else { const w = cs * 0.3; // 우주 레이저: 꺼진 관 → 켜지면 빛나는 광선
+    if (pass === 0) { ctx.strokeStyle = on ? 'rgba(90,220,255,.22)' : '#2a3050'; ctx.lineWidth = on ? w * 2.2 : w + cs * 0.08; strokeSegs(S, 0); if (S[0] && S[0].hub) { ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(0, 0, ctx.lineWidth / 2, 0, 7); ctx.fill(); } }
+    else if (pass === 1) { if (on) { ctx.shadowColor = '#5ae0ff'; ctx.shadowBlur = cs * 0.35; } ctx.strokeStyle = on ? '#58d8ff' : '#151a32'; ctx.lineWidth = on ? w * 0.75 : w; strokeSegs(S, 0); if (S[0] && S[0].hub) { ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(0, 0, ctx.lineWidth / 2, 0, 7); ctx.fill(); } ctx.shadowBlur = 0; }
+    else if (pass === 2 && on) { ctx.strokeStyle = '#f2fcff'; ctx.lineWidth = w * 0.22; strokeSegs(S, 0); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = w * 0.4; ctx.setLineDash([cs * 0.04, cs * 0.42]); ctx.lineDashOffset = -tm * cs * 2.2; strokeSegs(S, 0); ctx.setLineDash([]); } }
   ctx.restore();
   if (pass === 3) { // 끝점·시작점 그림은 돌리지 않고 바로 세워서
     if (on && !bloom.has(i)) bloom.set(i, tm); if (!on) bloom.delete(i); const k = on ? Math.min(1, (tm - bloom.get(i)) / 0.35) : 1, pop = on ? 1 + Math.sin(k * Math.PI) * 0.25 : 1;
-    if (i === P.src) icon(theme === 'garden' ? IC.fountain : IC.loco, x, y - cs * 0.05, cs * 0.95);
+    if (i === P.src) { if (theme === 'space') { const g = ctx.createRadialGradient(x, y, 1, x, y, cs * 0.75); g.addColorStop(0, 'rgba(255,220,120,.55)'); g.addColorStop(1, 'rgba(255,200,80,0)'); ctx.fillStyle = g; ctx.fillRect(x - cs, y - cs, cs * 2, cs * 2); icon(IC.sun, x, y, cs * (0.95 + Math.sin(tm * 3) * 0.04)); } else icon(IC.fountain, x, y - cs * 0.05, cs * 0.95); }
     else if (deg === 1) { if (theme === 'garden') { if (on) icon(IC.flowers[(i * 7 + P.seed) % 6], x, y - cs * 0.08, cs * 0.78 * pop * (0.4 + 0.6 * k)); else icon(IC.seed, x, y, cs * 0.5, 0.85); }
-      else icon(IC.station, x, y - cs * 0.06, cs * 0.74 * pop, on ? 1 : 0.4); }
+      else { const pk = IC.planets[(i * 7 + ((i / 3) | 0) + P.seed) % 5]; if (on) { const g = ctx.createRadialGradient(x, y, 1, x, y, cs * 0.55); g.addColorStop(0, 'rgba(120,230,255,.45)'); g.addColorStop(1, 'rgba(120,230,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - cs, y - cs, cs * 2, cs * 2); } icon(pk, x, y, cs * 0.72 * pop, on ? 1 : 0.32); } }
     if (P.lock.has(i) && i !== P.src) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(x + cs * 0.36, y - cs * 0.36, cs * 0.07, 0, 7); ctx.fill(); ctx.strokeStyle = '#333'; ctx.lineWidth = 1; ctx.stroke(); }
     if (P.glow.get(i) > 0) { ctx.globalAlpha = Math.min(1, P.glow.get(i)) * 0.35; ctx.fillStyle = '#ffd24a'; ctx.fillRect(x - cs / 2, y - cs / 2, cs, cs); ctx.globalAlpha = 1; } } }
 function themedBg() { const t = TH[theme]; ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H); const { cs } = L;
+  if (theme === 'space') { const g = ctx.createRadialGradient(W * 0.3, H * 0.25, 10, W * 0.3, H * 0.25, H * 0.6); g.addColorStop(0, 'rgba(120,60,180,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); const g2 = ctx.createRadialGradient(W * 0.8, H * 0.8, 10, W * 0.8, H * 0.8, H * 0.5); g2.addColorStop(0, 'rgba(30,120,200,.3)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+    for (const [sx, sy, ph] of STARS) { ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.45 * Math.sin(performance.now() / 600 + ph * 20)})`; ctx.fillRect(sx * W, sy * H, 1.6, 1.6); } return; }
   if (theme === 'garden') for (let c = 0; c < P.cols; c++) { if (c % 2) continue; ctx.fillStyle = t.bg2; ctx.fillRect(L.x0 + c * cs, 0, cs, H); }
   else { ctx.fillStyle = t.bg2; for (let k = 0; k < 140; k++) { const hx = (Math.sin(k * 91.3) * 0.5 + 0.5) * W, hy = (Math.sin(k * 37.7) * 0.5 + 0.5) * H; ctx.fillRect(hx, hy, 3, 2); } }
   // 판 둘레 장식 (나무·풀)
@@ -120,9 +126,10 @@ function themedBg() { const t = TH[theme]; ctx.fillStyle = t.bg; ctx.fillRect(0,
 function startTrain() { const order = [], seen = new Set(); const pt = (i) => [L.x0 + (i % P.cols) * L.cs + L.cs / 2, L.y0 + ((i / P.cols) | 0) * L.cs + L.cs / 2];
   (function dfs(i) { seen.add(i); order.push(pt(i)); const m = cur(i), x = i % P.cols, y = (i / P.cols) | 0; for (let d = 0; d < 4; d++) { if (!(m & BIT[d])) continue; const j = (y + DY[d]) * P.cols + x + DX[d]; if (seen.has(j)) continue; dfs(j); order.push(pt(i)); } })(P.src);
   let len = 0; const cum = [0]; for (let k = 1; k < order.length; k++) { len += Math.hypot(order[k][0] - order[k - 1][0], order[k][1] - order[k - 1][1]); cum.push(len); } trainRun = { order, cum, len, t: 0 }; }
+let rocket = null; function drawRocket(dt) { if (!rocket) return; rocket.t += dt; const k = rocket.t / 1.4, x = W * (0.1 + k * 0.9), y = H * (0.9 - k * 0.95); icon(IC.rocket, x, y, L.cs * 1.4); ctx.fillStyle = 'rgba(255,190,90,.6)'; for (let p = 1; p < 6; p++) { ctx.beginPath(); ctx.arc(x - p * 10, y + p * 10, L.cs * 0.12 / p * 2, 0, 7); ctx.fill(); } if (k > 1) rocket = null; }
 function drawTrain(dt) { if (!trainRun) return; const r = trainRun; r.t += dt; const dist = Math.min(r.len, r.t * L.cs * 6.5); let k = 1; while (k < r.cum.length - 1 && r.cum[k] < dist) k++; const a = r.order[k - 1], b = r.order[k], seg = r.cum[k] - r.cum[k - 1] || 1, f = (dist - r.cum[k - 1]) / seg, x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
   ctx.save(); ctx.translate(x, y - L.cs * 0.1); if (b[0] < a[0]) ctx.scale(-1, 1); icon(IC.loco, 0, 0, L.cs * 0.9); ctx.restore(); ctx.fillStyle = 'rgba(255,255,255,.7)'; for (let p = 0; p < 3; p++) { ctx.beginPath(); ctx.arc(x + Math.sin(r.t * 9 + p) * 4, y - L.cs * (0.5 + p * 0.18), L.cs * (0.08 + p * 0.04), 0, 7); ctx.fill(); } if (dist >= r.len) trainRun = null; }
-function setTheme(t) { theme = t; try { localStorage.setItem('pipe_theme', t); } catch (e) {} document.querySelectorAll('#theme button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); document.body.style.background = TH[t].bg; }
+function setTheme(t) { theme = t; try { localStorage.setItem('pipe_theme', t); } catch (e) {} document.querySelectorAll('#theme button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); document.body.style.background = TH[t].bg; document.body.classList.toggle('dark', t === 'space'); }
 // ---------- 화면 ----------
 const $ = (id) => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d'); let W, H, DPR, L;
 function resize() { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1); cv.width = W * DPR; cv.height = H * DPR; layout(); } new ResizeObserver(resize).observe(cv);
@@ -142,7 +149,7 @@ function cellShape(i, pass) { const { cs } = L, x = L.x0 + (i % P.cols) * cs + c
   if (pass === 1 && i === P.src) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, cs * 0.1, 0, 7); ctx.fill(); ctx.strokeStyle = COL.line; ctx.lineWidth = lw; ctx.stroke(); }
   ctx.restore(); }
 function draw(tm, dt) { if (!P || !L) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const n = P.cols * P.rows;
-  if (theme !== 'classic') { themedBg(); for (let ps = 0; ps < 4; ps++) for (let i = 0; i < n; i++) themedCell(i, ps, tm); drawTrain(dt); }
+  if (theme !== 'classic') { themedBg(); for (let ps = 0; ps < 4; ps++) for (let i = 0; i < n; i++) themedCell(i, ps, tm); drawTrain(dt); drawRocket(dt); }
   else { ctx.fillStyle = COL.paper; ctx.fillRect(0, 0, W, H); for (let i = 0; i < n; i++) cellShape(i, 0); for (let i = 0; i < n; i++) cellShape(i, 1); }
   if (P.pulse > 0 && theme === 'classic') { ctx.fillStyle = `rgba(123,151,201,${P.pulse * 0.08})`; ctx.fillRect(0, 0, W, H); } }
 function hud() { const n = P.cols * P.rows; $('hn').textContent = hints > 0 ? hints : (AdBridge.enabled ? '📺' : 0); $('mv').textContent = `${P.moves}번 돌림`; $('pc').textContent = `연결 ${P.conn.size}/${n}`; }
@@ -163,7 +170,7 @@ function win() { const sec = (performance.now() - P.t0) / 1000; let extra = '';
   if (P.daily && store.last !== dkey) { const y = new Date(today); y.setDate(y.getDate() - 1); const ykey = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`; store.streak = store.last === ykey ? (store.streak || 0) + 1 : 1; store.last = dkey; saveStore(); streakText(); extra = `<br>🔥 ${store.streak}일 연속으로 풀었어요!`; }
   $('ov').innerHTML = `<div class="card"><h2>연결 완료!</h2><p>${fmt(sec)} · ${P.moves}번 돌렸어요${P.hints ? ` · 힌트 ${P.hints}번` : ''}${extra}</p><button class="btn" id="again">새 퍼즐</button></div>`; $('ov').hidden = false; $('again').onclick = () => { $('ov').hidden = true; start(size, false); }; }
 let size = 'm';
-function start(s, daily) { size = s; trainRun = null; bloom.clear(); const [c, r] = SIZES[s]; const seed = daily ? Number(dkey.replace(/-/g, '')) * 7 + 3 : (Math.random() * 1e9) | 0; build(c, r, seed, daily); for (let i = 0; i < P.ang.length; i++) vis[i] = P.ang[i]; layout();
+function start(s, daily) { size = s; trainRun = null; rocket = null; bloom.clear(); const [c, r] = SIZES[s]; const seed = daily ? Number(dkey.replace(/-/g, '')) * 7 + 3 : (Math.random() * 1e9) | 0; build(c, r, seed, daily); for (let i = 0; i < P.ang.length; i++) vis[i] = P.ang[i]; layout();
   document.querySelectorAll('#bar [data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === s && !daily)); $('daily').classList.toggle('on', !!daily); }
 document.querySelectorAll('#bar [data-s]').forEach((b) => (b.onclick = () => start(b.dataset.s, false)));
 document.querySelectorAll('#theme button').forEach((b) => (b.onclick = () => setTheme(b.dataset.t))); setTheme(theme);
@@ -173,7 +180,7 @@ let last = performance.now();
 function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); last = t; if (P) { for (let i = 0; i < P.ang.length; i++) { const d = P.ang[i] - vis[i]; vis[i] = Math.abs(d) < 0.5 ? P.ang[i] : vis[i] + d * Math.min(1, dt * 18); } if (P.pulse > 0) P.pulse = Math.max(0, P.pulse - dt); for (const [k, v] of P.glow) { if (v <= dt) P.glow.delete(k); else P.glow.set(k, v - dt); } if (!P.done) $('tm').textContent = fmt((t - P.t0) / 1000); } draw(t / 1000, dt); }
 streakText(); start('m', true); requestAnimationFrame(loop);
 if (!store.seen) { store.seen = 1; saveStore(); $('help').onclick(); }
-window.__pl = { get P() { return P; }, tap, solve() { for (let i = 0; i < P.rot.length; i++) { P.ang[i] += ((4 - P.rot[i]) % 4) * 90; P.rot[i] = 0; } flood(); if (solved()) { P.done = true; P.pulse = 1; if (theme === 'train') startTrain(); setTimeout(win, theme === 'train' ? Math.min(6000, 600 + P.cols * P.rows * 40) : theme === 'garden' ? 1500 : 900); } hud(); }, start };
+window.__pl = { get P() { return P; }, tap, solve() { for (let i = 0; i < P.rot.length; i++) { P.ang[i] += ((4 - P.rot[i]) % 4) * 90; P.rot[i] = 0; } flood(); if (solved()) { P.done = true; P.pulse = 1; if (theme === 'space') rocket = { t: 0 }; setTimeout(win, theme === 'classic' ? 900 : 1500); } hud(); }, start };
 </script>
 </body>
 </html>
