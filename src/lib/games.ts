@@ -183,6 +183,18 @@ const CATALOG: Game[] = [
     ],
   },
   {
+    id: "daily-puzzles",
+    title: { ko: "데일리 퍼즐", en: "Daily Puzzles" },
+    desc: {
+      ko: "조각으로 판을 덮고 오늘 날짜나 영단어만 남기는 What's Left?, 파이프를 돌려 정원에 물을 대는 Pipes. 매일 새 퍼즐과 300단계 이상",
+      en: "What's Left? — cover the board with pieces so only today's date or a hidden word remains — and Pipes, turn tiles to water the garden. New daily puzzles and 600+ levels",
+    },
+    genre: "casual",
+    thumb: "/thumbs/daily-puzzles.jpg",
+    src: "/games/puzzle-box/index.html",
+    // playStore: "kr.minigame.puzzles", // 구글 플레이 출시 승인 뒤 주석 해제
+  },
+  {
     id: "potion-atelier",
     title: { ko: "포션 공방", en: "Potion Atelier" },
     desc: {

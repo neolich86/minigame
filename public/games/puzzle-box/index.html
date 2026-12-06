@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Daily Puzzles (sample)</title>
+<title>Daily Puzzles</title>
+<link rel="canonical" href="/play/daily-puzzles">
+<script src="/mgh/bridge.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;font-family:-apple-system,"SF Pro Rounded","Nunito","Segoe UI",Roboto,"Noto Sans",sans-serif;color:#2d2a26;background:#fbf6ee}
 button{font-family:inherit;cursor:pointer}
-.view{position:fixed;inset:0;display:none;overflow-y:auto;padding-bottom:66px}
+.view{position:fixed;inset:0;display:none;overflow-y:auto;padding-bottom:66px;max-width:520px;margin:0 auto}
+body{background:#efe6d8}#home{background:#fbf6ee}
 .view.on{display:block}
 .ic{display:inline-block;background:url(/games/pipe-link/a/icons.webp) no-repeat;background-size:2400% 100%}
 .top{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px}
@@ -138,6 +141,7 @@ const AD = {
 };
 const Ads = (function () {
   const cap = window.Capacitor, native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  const demo = /[?&]demo=1/.test(location.search); // 웹: 광고 없음(보상은 바로 지급) · ?demo=1 이면 가짜 광고 화면
   const AM = native && ((cap.Plugins && cap.Plugins.AdMob) || (cap.registerPlugin && cap.registerPlugin('AdMob')));
   let inited = false, bannerOn = false, interReady = false, rewReady = false, rewarded = false, pend = null, interPend = null;
   const settle = ok => { if (pend) { const r = pend; pend = null; r(ok); } };
@@ -160,7 +164,7 @@ const Ads = (function () {
   let want = false;
   async function banner(on) {
     want = on;
-    if (!native) { document.getElementById('banner').style.display = on ? 'grid' : 'none'; return; }
+    if (!native) { document.getElementById('banner').style.display = on && demo ? 'grid' : 'none'; return; }
     document.getElementById('banner').style.display = 'none';
     if (!inited) return;
     try {
@@ -171,14 +175,14 @@ const Ads = (function () {
   }
   function interstitial() { // 판 사이에만 부른다
     return new Promise(res => {
-      if (!native) { fakeAd('Interstitial ad', res); return; }
+      if (!native) { if (demo) fakeAd('Interstitial ad', res); else res(); return; }
       if (!interReady) { res(); loadInter(); return; }
       interPend = res; AM.showInterstitial().catch(settleI); setTimeout(settleI, 60000);
     });
   }
   function reward() {
     return new Promise(res => {
-      if (!native) { fakeAd('Rewarded ad', () => res(true)); return; }
+      if (!native) { if (demo) fakeAd('Rewarded ad', () => res(true)); else res(true); return; }
       if (!rewReady) { toast('No ad right now · try again soon'); loadRew(); res(false); return; }
       rewarded = false; pend = res; AM.showRewardVideoAd().catch(() => settle(false)); setTimeout(() => settle(false), 120000);
     });
@@ -214,7 +218,8 @@ const UNLOCK_AT = 0.75; // 앞 묶음 75% 깨면 열림
 // ───────── 저장 (샘플: 처음 열면 예시 기록을 채움) ─────────
 const KEY = 'pbox_v1';
 let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } })();
-if (!S) {
+if (!S && !/[?&]demo=1/.test(location.search)) S = { tab: 'wl', done: { wl: {}, pp: {} }, unlocked: {}, daily: {}, nexts: 0 };
+if (!S) { // ?demo=1 : 예시 기록을 채워서 보여줌
   S = { tab: 'wl', done: { wl: { beg: 20, easy: 12 }, pp: { sprout: 30, bloom: 5 } }, unlocked: {}, daily: {}, nexts: 0 };
   const d0 = new Date(now); // 예시: 지난 며칠 기록
   for (let i = 1; i <= 6; i++) { const d = new Date(d0); d.setDate(d0.getDate() - i); if (i === 3) continue; S.daily[dk(d)] = { date: 1, word: i !== 2 ? 1 : 0, pp: 1 }; }

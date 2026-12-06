@@ -101,6 +101,31 @@ export const GAME_SEO: SeoMap = {
       tags: ["Tycoon", "Cooking", "Street food", "Regulars", "Leaderboard", "Free"],
     },
   },
+  "daily-puzzles": {
+    ko: {
+      title: "데일리 퍼즐 - 달력 조각 퍼즐 · 영단어 퍼즐 · 파이프 연결 퍼즐",
+      h1: "데일리 퍼즐 — What's Left? · Pipes",
+      description:
+        "테트리스 같은 조각으로 달력을 덮고 오늘 날짜만 남기는 달력 퍼즐, 알파벳판에서 영단어만 남기는 단어 퍼즐, 파이프를 돌려 정원 꽃을 모두 피우는 연결 퍼즐. 매일 새 퍼즐과 난이도별 600여 단계.",
+      keywords: ["달력 퍼즐", "날짜 퍼즐", "조각 퍼즐", "영단어 퍼즐", "파이프 퍼즐", "파이프 연결", "두뇌 게임", "퍼즐 게임", "무료 게임", "웹게임"],
+      about: [
+        "데일리 퍼즐은 매일 한 판씩 푸는 퍼즐 모음입니다. What's Left?는 여러 모양의 조각으로 판을 빈틈없이 덮고 정해진 칸만 남기는 퍼즐이에요.",
+        "달력판에서는 요일 하나, 월·일, 또는 월·일·요일 세 칸을 남기고, 알파벳판에서는 숨은 영단어의 글자만 남겨요.",
+        "Pipes는 칸을 돌려 가운데 분수에서 나온 물이 모든 파이프에 닿게 하는 연결 퍼즐로, 물이 닿은 곳마다 꽃이 피어요.",
+      ],
+      howTo: ["조각을 끌어 판에 놓고, 톡 누르면 돌아가요. 뒤집기 버튼으로 좌우를 바꿔요.", "노란 테두리 칸만 남기고 나머지를 모두 덮으면 완성!", "Pipes는 칸을 누르면 시계 방향, 길게 누르면 반대로 돌아요.", "막히면 힌트를 쓰세요 (하루 3개)."],
+      tags: ["퍼즐", "달력 퍼즐", "영단어", "파이프", "매일 퍼즐", "무료"],
+    },
+    en: {
+      title: "Daily Puzzles - Calendar Piece Puzzle, Word Puzzle & Pipes",
+      h1: "Daily Puzzles — What's Left? and Pipes",
+      description: "Cover the calendar with polyomino pieces so only today's date is left, leave just a hidden word on an alphabet board, or turn pipes until every flower in the garden blooms. New daily puzzles and 600+ levels.",
+      keywords: ["calendar puzzle", "date puzzle", "polyomino puzzle", "word puzzle", "pipes puzzle", "connect pipes", "brain game", "daily puzzle", "free game", "browser game"],
+      about: ["Daily Puzzles is a small collection to play every day. In What's Left? you cover the board with pieces so only the target cells remain.", "On the calendar board you leave a weekday, a month and day, or month, day and weekday; on the alphabet board you leave just the letters of a hidden word.", "In Pipes you turn tiles until water from the fountain reaches every pipe, and flowers bloom wherever it flows."],
+      howTo: ["Drag pieces onto the board; tap to rotate, use Flip to mirror.", "Cover everything except the gold-ringed cells.", "In Pipes, tap to turn clockwise and hold to turn back.", "Stuck? Use a hint (3 a day)."],
+      tags: ["Puzzle", "Calendar", "Words", "Pipes", "Daily", "Free"],
+    },
+  },
   "potion-atelier": {
     ko: {
       title: "포션 공방 - 물약 섞기 퍼즐 · 워터 소트 가게 게임",
@@ -945,7 +970,7 @@ export const HOME_SECTIONS: Record<Lang, { heading: string; items: { title: stri
       { title: "뱀서 · 서바이벌", text: "몰려오는 몬스터 속에서 스킬을 골라 성장하는 뱀서류 서바이벌 로그라이크. 생존 시간 랭킹에 도전하세요.", games: ["archer", "wizard"] },
       { title: "슈팅 · 타워디펜스", text: "아케이드 종스크롤 비행기 슈팅과 원소 조합·직업 배치 전략 타워디펜스, 뽑고 합치는 랜덤 소환 디펜스.", games: ["raiden", "element-td", "class-td", "summon-td"] },
       { title: "카드 뽑기 · 타자 연습", text: "포켓몬·원피스 카드 오리파 시뮬레이터와 세계 지도 타자 연습 게임.", games: ["oripa", "world-typing"] },
-      { title: "퍼즐 · 가게", text: "물약을 붓고 섞어 손님의 주문을 채우는 워터 소트 퍼즐 가게. 매일 바뀌는 오늘의 포션으로 최소 이동 랭킹을 겨뤄 보세요.", games: ["potion-atelier", "bungeo-tycoon"] },
+      { title: "퍼즐 · 가게", text: "물약을 붓고 섞어 손님의 주문을 채우는 워터 소트 퍼즐 가게. 매일 바뀌는 오늘의 포션으로 최소 이동 랭킹을 겨뤄 보세요.", games: ["potion-atelier", "daily-puzzles", "bungeo-tycoon"] },
       { title: "카지노", text: "0이 하나뿐인 유럽식 룰렛, 출목표가 있는 8덱 바카라, 기본 전략 힌트가 있는 6덱 블랙잭. 100만 원으로 시작해 최고 잔액 랭킹에 도전하세요. 실제 돈은 쓰지 않아요.", games: ["roulette", "baccarat", "blackjack"] },
     ],
   },
@@ -957,7 +982,7 @@ export const HOME_SECTIONS: Record<Lang, { heading: string; items: { title: stri
       { title: "Survivor-like · Survival", text: "A survivor-like roguelite — grow your skills amid endless hordes and chase the survival-time leaderboard.", games: ["archer", "wizard"] },
       { title: "Shooter · Tower defense", text: "An arcade vertical shooter, elemental and job-class strategy tower defenses, and a summon-and-merge random defense.", games: ["raiden", "element-td", "class-td", "summon-td"] },
       { title: "Card pulls · Typing", text: "A Pokémon / One Piece oripa card-pull simulator and a world-map typing practice game.", games: ["oripa", "world-typing"] },
-      { title: "Puzzle · Shop", text: "A water-sort puzzle shop where you pour and mix potions for customers, with a daily fewest-moves leaderboard.", games: ["potion-atelier", "bungeo-tycoon"] },
+      { title: "Puzzle · Shop", text: "A water-sort puzzle shop where you pour and mix potions for customers, with a daily fewest-moves leaderboard.", games: ["potion-atelier", "daily-puzzles", "bungeo-tycoon"] },
       { title: "Casino", text: "Single-zero European roulette, 8-deck baccarat with full scoreboards and 6-deck blackjack with basic-strategy hints — start with ₩1,000,000 and chase the peak-balance leaderboard. No real money.", games: ["roulette", "baccarat", "blackjack"] },
     ],
   },
