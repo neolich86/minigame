@@ -1,0 +1,18 @@
+{
+  "appId": "kr.minigame.puzzles",
+  "appName": "Daily Puzzles",
+  "webDir": "www",
+  "backgroundColor": "#fbf6ee",
+  "server": {
+    "url": "https://playwithme.kr/games/puzzle-box/",
+    "errorPath": "error.html",
+    "cleartext": false,
+    "allowNavigation": [
+      "playwithme.kr",
+      "*.playwithme.kr"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#fbf6ee"
+  }
+}

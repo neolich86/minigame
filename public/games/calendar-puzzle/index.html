@@ -513,7 +513,10 @@ function flipSel() { const p = sel; if (!p || p.locked || won) return; reorient(
 const HK = 'pb_hints_wl', HDAY = new Date().toDateString();
 let hintLeft = (() => { try { const o = JSON.parse(localStorage.getItem(HK) || '{}'); return o.d === HDAY ? o.n : 3; } catch (e) { return 3; } })();
 const saveHint = () => { try { localStorage.setItem(HK, JSON.stringify({ d: HDAY, n: hintLeft })); } catch (e) {} hintLabel(); };
-const ADS = /[?&]testads=1/.test(location.search);
+const ADS = EMBED || /[?&]testads=1/.test(location.search);
+let adRid = 0; const adWaits = {};
+addEventListener('message', e => { const m = e.data; if (m && m.pb && m.type === 'adResult' && adWaits[m.rid]) { adWaits[m.rid](!!m.ok); delete adWaits[m.rid]; } });
+const askParentAd = () => new Promise(res => { if (!EMBED) { setTimeout(() => res(true), 900); return; } const id = ++adRid; adWaits[id] = res; tell({ type: 'ad', rid: id }); setTimeout(() => { if (adWaits[id]) { adWaits[id](false); delete adWaits[id]; } }, 130000); });
 function hintLabel() { if (EMBED) document.getElementById('bHint').textContent = '💡 Hint ' + (hintLeft > 0 ? hintLeft : ADS ? '📺' : 0); }
 function askHintAd() {
   const ov = document.getElementById('ovWin'), card = ov.querySelector('.card'), keep = card.innerHTML;
@@ -521,7 +524,7 @@ function askHintAd() {
   ov.style.display = 'flex';
   const close = () => { ov.style.display = 'none'; card.innerHTML = keep; wireWin(); };
   document.getElementById('adNo').onclick = close;
-  if (ADS) document.getElementById('adGo').onclick = () => { document.getElementById('adGo').textContent = 'Playing ad…'; setTimeout(() => { hintLeft += 3; saveHint(); close(); }, 900); };
+  if (ADS) document.getElementById('adGo').onclick = () => { document.getElementById('adGo').textContent = 'Playing ad…'; askParentAd().then(ok => { if (ok) { hintLeft += 3; saveHint(); close(); } else document.getElementById('adGo').textContent = 'No ad right now · try again'; }); };
 }
 function hint() {
   if (!G || won) return;

@@ -130,6 +130,62 @@ const dk = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}
 const TODAY = dk(now);
 const lerp = (a, b, t) => Math.round(a + (b - a) * t);
 
+// ───────── 광고 (앱: AdMob 실제 광고 / 웹 샘플: 가짜 광고 화면) ─────────
+const AD = {
+  banner: 'ca-app-pub-9826307769121956/6361458741',
+  inter: 'ca-app-pub-9826307769121956/4369720222',
+  reward: 'ca-app-pub-9826307769121956/4038547733',
+};
+const Ads = (function () {
+  const cap = window.Capacitor, native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  const AM = native && ((cap.Plugins && cap.Plugins.AdMob) || (cap.registerPlugin && cap.registerPlugin('AdMob')));
+  let inited = false, bannerOn = false, interReady = false, rewReady = false, rewarded = false, pend = null, interPend = null;
+  const settle = ok => { if (pend) { const r = pend; pend = null; r(ok); } };
+  const settleI = () => { if (interPend) { const r = interPend; interPend = null; r(); } };
+  async function loadInter() { if (!AM || interReady) return; try { await AM.prepareInterstitial({ adId: AD.inter }); interReady = true; } catch (e) { setTimeout(loadInter, 20000); } }
+  async function loadRew() { if (!AM || rewReady) return; try { await AM.prepareRewardVideoAd({ adId: AD.reward }); rewReady = true; } catch (e) { setTimeout(loadRew, 15000); } }
+  async function init() {
+    if (!AM || inited) return; inited = true;
+    try {
+      AM.addListener('onRewardedVideoAdReward', () => { rewarded = true; });
+      AM.addListener('onRewardedVideoAdDismissed', () => { rewReady = false; settle(rewarded); setTimeout(loadRew, 500); });
+      AM.addListener('onRewardedVideoAdFailedToShow', () => { rewReady = false; settle(false); setTimeout(loadRew, 3000); });
+      AM.addListener('interstitialAdDismissed', () => { interReady = false; settleI(); setTimeout(loadInter, 500); });
+      AM.addListener('interstitialAdFailedToShow', () => { interReady = false; settleI(); setTimeout(loadInter, 3000); });
+      await AM.initialize({});
+      try { const info = await AM.requestConsentInfo(); if (info && info.isConsentFormAvailable && info.status === 'REQUIRED') await AM.showConsentForm(); } catch (e) {}
+    } catch (e) {}
+    loadInter(); loadRew(); if (want) banner(true);
+  }
+  let want = false;
+  async function banner(on) {
+    want = on;
+    if (!native) { document.getElementById('banner').style.display = on ? 'grid' : 'none'; return; }
+    document.getElementById('banner').style.display = 'none';
+    if (!inited) return;
+    try {
+      if (on && !bannerOn) { await AM.showBanner({ adId: AD.banner, adSize: 'ADAPTIVE_BANNER', position: 'BOTTOM_CENTER', margin: 0 }); bannerOn = true; }
+      else if (on) await AM.resumeBanner();
+      else if (bannerOn) await AM.hideBanner();
+    } catch (e) {}
+  }
+  function interstitial() { // 판 사이에만 부른다
+    return new Promise(res => {
+      if (!native) { fakeAd('Interstitial ad', res); return; }
+      if (!interReady) { res(); loadInter(); return; }
+      interPend = res; AM.showInterstitial().catch(settleI); setTimeout(settleI, 60000);
+    });
+  }
+  function reward() {
+    return new Promise(res => {
+      if (!native) { fakeAd('Rewarded ad', () => res(true)); return; }
+      if (!rewReady) { toast('No ad right now · try again soon'); loadRew(); res(false); return; }
+      rewarded = false; pend = res; AM.showRewardVideoAd().catch(() => settle(false)); setTimeout(() => settle(false), 120000);
+    });
+  }
+  return { native, init, banner, interstitial, reward };
+})();
+
 // ───────── 게임 · 묶음 정의 ─────────
 const GAMES = {
   wl: {
@@ -184,7 +240,7 @@ function gameTotal(g) { return GAMES[g].packs.reduce((a, p) => [a[0] + packDone(
 let view = 'home', back = 'home';
 function show(v) {
   view = v; document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
-  $('banner').style.display = v === 'play' ? 'none' : 'grid';
+  Ads.banner(v !== 'play');
   if (v === 'home') renderHome(); if (v === 'packs') renderPacks();
 }
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 1800); }
@@ -223,7 +279,8 @@ function renderHome() {
   $('cal').innerHTML = h;
   $('cal').querySelectorAll('.day.miss,.day.half:not(.now)').forEach(b => b.onclick = () => {
     const k = b.dataset.k;
-    fakeAd('Rewarded ad', () => {
+    Ads.reward().then(ok => {
+      if (!ok) return;
       if (g === 'pp') return playDaily('pp', k);
       const o = S.daily[k] || {}; playDaily(o.date ? 'word' : 'date', k);
     });
@@ -267,7 +324,7 @@ function renderPacks() {
   }).join('');
   $('packList').querySelectorAll('.pack').forEach(el => el.onclick = e => {
     const i = +el.dataset.i;
-    if (e.target.dataset.un) { fakeAd('Rewarded ad', () => { S.unlocked[g + G.packs[i].id] = 1; save(); openPack = i; renderPacks(); toast(`${G.packs[i].n} unlocked!`); }); return; }
+    if (e.target.dataset.un) { Ads.reward().then(ok => { if (!ok) return; S.unlocked[g + G.packs[i].id] = 1; save(); openPack = i; renderPacks(); toast(`${G.packs[i].n} unlocked!`); }); return; }
     if (e.target.dataset.l) { playLevel(g, i, +e.target.dataset.l); return; }
     if (!packOpen(g, i)) return;
     openPack = openPack === i ? -1 : i; renderPacks();
@@ -279,31 +336,33 @@ let ctx = null;
 function levelUrl(g, i, l) {
   const p = GAMES[g].packs[i], seed = (i + 1) * 1000 + l, f = (l - 1) / Math.max(1, p.lv - 1);
   const title = encodeURIComponent(`${p.n} · ${l}`);
-  if (g === 'pp') return `/games/pipe-link/?v=2&embed=1&lang=en&testads=1&theme=garden&cols=${p.size[0]}&rows=${p.size[1]}&seed=${seed}&title=${title}`;
-  if (l % 2) { const [k, a, b] = p.cal; return `/games/calendar-puzzle/?v=2&embed=1&lang=en&testads=1&mode=cal&k=${k}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`; }
-  const [len, a, b] = p.word; return `/games/calendar-puzzle/?v=2&embed=1&lang=en&testads=1&mode=word&len=${len}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`;
+  if (g === 'pp') return `/games/pipe-link/?v=2&embed=1&lang=en&theme=garden&cols=${p.size[0]}&rows=${p.size[1]}&seed=${seed}&title=${title}`;
+  if (l % 2) { const [k, a, b] = p.cal; return `/games/calendar-puzzle/?v=2&embed=1&lang=en&mode=cal&k=${k}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`; }
+  const [len, a, b] = p.word; return `/games/calendar-puzzle/?v=2&embed=1&lang=en&mode=word&len=${len}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`;
 }
 function playLevel(g, i, l) { ctx = { kind: 'level', g, i, l }; back = 'packs'; $('frame').src = levelUrl(g, i, l); show('play'); }
 function playDaily(which, k) {
   ctx = { kind: 'daily', which, k }; back = 'home';
   const d = new Date(k + 'T12:00:00'), lab = encodeURIComponent(k === TODAY ? (which === 'word' ? "Today's Word" : which === 'date' ? "Today's Date" : "Today's Garden") : `${MON[d.getMonth()]} ${d.getDate()}`);
-  if (which === 'pp') { const seed = +k.replace(/-/g, '') * 7 + 3; $('frame').src = `/games/pipe-link/?v=2&embed=1&lang=en&testads=1&theme=garden&cols=8&rows=11&seed=${seed}&next=0&title=${lab}`; }
-  else $('frame').src = `/games/calendar-puzzle/?v=2&embed=1&lang=en&testads=1&mode=${which === 'word' ? 'word' : 'cal'}&lv=today&date=${k}&next=0&title=${lab}`;
+  if (which === 'pp') { const seed = +k.replace(/-/g, '') * 7 + 3; $('frame').src = `/games/pipe-link/?v=2&embed=1&lang=en&theme=garden&cols=8&rows=11&seed=${seed}&next=0&title=${lab}`; }
+  else $('frame').src = `/games/calendar-puzzle/?v=2&embed=1&lang=en&mode=${which === 'word' ? 'word' : 'cal'}&lv=today&date=${k}&next=0&title=${lab}`;
   show('play');
 }
 addEventListener('message', e => {
-  const m = e.data; if (!m || !m.pb || !ctx) return;
+  const m = e.data; if (!m || !m.pb) return; if (!ctx && m.type !== 'ad') return;
   if (m.type === 'solved') {
     if (ctx.kind === 'level') { const p = GAMES[ctx.g].packs[ctx.i]; S.done[ctx.g][p.id] = Math.max(S.done[ctx.g][p.id] || 0, ctx.l); }
     else { const o = S.daily[ctx.k] || (S.daily[ctx.k] = {}); o[ctx.which] = 1; }
     save();
+  } else if (m.type === 'ad') {
+    Ads.reward().then(ok => { try { e.source.postMessage({ pb: 1, type: 'adResult', rid: m.rid, ok }, '*'); } catch (x) {} });
   } else if (m.type === 'back') { show(back); }
   else if (m.type === 'next' && ctx.kind === 'level') {
     const p = GAMES[ctx.g].packs[ctx.i];
     if (ctx.l >= p.lv) { show('packs'); return; }
     S.nexts = (S.nexts || 0) + 1; save();
     const go = () => playLevel(ctx.g, ctx.i, ctx.l + 1);
-    if (S.nexts % 3 === 0) fakeAd('Interstitial ad', go); else go();
+    if (S.nexts % 3 === 0 && S.nexts > 0) Ads.interstitial().then(go); else go();
   }
 });
 
@@ -311,6 +370,7 @@ window.__pb = { get S() { return S; }, show, playLevel, playDaily, reset() { loc
 const q = new URLSearchParams(location.search);
 if (q.get('tab')) S.tab = q.get('tab');
 show(q.get('view') || 'home');
+Ads.init();
 </script>
 </body>
 </html>

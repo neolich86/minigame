@@ -1,0 +1,15 @@
+{
+  "name": "daily-puzzles-android",
+  "version": "1.0.0",
+  "description": "Daily Puzzles (What's Left? + Pipes) - Android(Capacitor) app opening playwithme.kr/games/puzzle-box/",
+  "scripts": {
+    "sync": "npx cap sync android"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@capacitor-community/admob": "^6.2.0",
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/core": "^6.2.1"
+  }
+}
