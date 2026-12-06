@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Stage select samples</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,"SF Pro Rounded","Nunito","Segoe UI",Roboto,"Noto Sans",sans-serif;color:#2d2a26;background:#f6efe2}
+#switch{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;gap:6px;padding:8px 10px;background:#1f1a17}
+#switch button{flex:1;border:0;border-radius:9px;padding:8px 4px;font:800 13px inherit;font-family:inherit;background:#3a322c;color:#cbbba8}
+#switch button.on{background:#f3c74f;color:#2b2010}
+.view{position:fixed;top:49px;left:0;right:0;bottom:0;display:none;overflow:hidden}
+.view.on{display:block}
+.ic{display:inline-block;background:url(/games/pipe-link/a/icons.webp) no-repeat;background-size:2400% 100%}
+/* ── 공통 상단 ── */
+.top{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.top .back{width:36px;height:36px;border-radius:12px;background:rgba(255,255,255,.75);display:grid;place-items:center;font-size:18px;font-weight:900}
+.top h1{font-size:19px;font-weight:900;flex:1}
+.pill{background:rgba(255,255,255,.8);border-radius:20px;padding:6px 11px;font-weight:900;font-size:14px}
+
+/* ── A. Path ── */
+#A{background:linear-gradient(#bfe6a8,#9fd486 40%,#8cc876)}
+#A .top{position:absolute;top:0;left:0;right:0;z-index:5;background:linear-gradient(#9fd486ee,#9fd48600)}
+#pathScroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
+#pathScroll::-webkit-scrollbar{display:none}
+#pathInner{position:relative;width:100%}
+#pathSvg{position:absolute;left:0;top:0}
+.node{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:20px;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#7fd0ff,#2f8fd8);box-shadow:0 5px 0 #1f6aa6,0 8px 12px rgba(0,0,0,.25);border:3px solid #fff}
+.node.lock{background:radial-gradient(circle at 35% 30%,#d9d4cc,#a9a299);box-shadow:0 5px 0 #857e75,0 8px 10px rgba(0,0,0,.15);color:#f4f1ec;font-size:17px}
+.node.done{background:radial-gradient(circle at 35% 30%,#ffd976,#f0a52a);box-shadow:0 5px 0 #c27b12,0 8px 12px rgba(0,0,0,.25)}
+.node.cur{z-index:3;width:70px;height:70px;margin:-35px 0 0 -35px;font-size:24px;animation:bob 1.4s ease-in-out infinite}
+.node.gift{border-radius:18px;background:radial-gradient(circle at 35% 30%,#ff9fbf,#e24f86);box-shadow:0 5px 0 #a8305e,0 8px 12px rgba(0,0,0,.25)}
+.node.gift.lock{background:radial-gradient(circle at 35% 30%,#efc9d6,#c99aab);box-shadow:0 5px 0 #a07585}
+.stars{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:13px;letter-spacing:-2px;white-space:nowrap;text-shadow:0 1px 0 #a66d00}
+.you{position:absolute;top:-40px;left:50%;transform:translateX(-50%);background:#fff;color:#2f8fd8;font-size:11px;font-weight:900;padding:3px 8px;border-radius:9px;white-space:nowrap;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.you:after{content:"";position:absolute;bottom:-5px;left:50%;margin-left:-5px;border:5px solid transparent;border-top-color:#fff;border-bottom:0}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.chap{position:absolute;left:50%;transform:translateX(-50%);background:#5a3d28;color:#ffe9b8;font-weight:900;font-size:14px;padding:7px 18px;border-radius:10px;box-shadow:0 4px 0 #3a2617;white-space:nowrap;text-align:center}
+.chap small{display:block;font-size:11px;color:#e3c48e;font-weight:700}
+.deco{position:absolute;pointer-events:none}
+#playBar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#8cc87600,#7fbd69 40%)}
+.bigbtn{display:block;width:100%;border:0;border-radius:16px;padding:15px;font:900 18px inherit;font-family:inherit;color:#fff;background:#f07a3a;box-shadow:0 5px 0 #b9521d}
+
+/* ── B. Daily ── */
+#B{background:#fbf6ee;overflow-y:auto}
+.seg{display:flex;margin:0 14px;background:#ece3d5;border-radius:12px;padding:3px}
+.seg div{flex:1;text-align:center;padding:8px 0;border-radius:10px;font-weight:800;font-size:13px;color:#8a7d6c}
+.seg .on{background:#fff;color:#2d2a26;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.today{margin:14px;border-radius:20px;padding:16px;background:linear-gradient(135deg,#ff9a5a,#f06a4a);color:#fff;display:flex;align-items:center;gap:14px;box-shadow:0 8px 18px rgba(240,106,74,.3)}
+.today .d{width:62px;height:66px;border-radius:14px;background:#fff;color:#f06a4a;text-align:center;padding-top:6px;flex:none}
+.today .d b{display:block;font-size:28px;line-height:1}
+.today .d span{font-size:11px;font-weight:900;letter-spacing:1px}
+.today h3{font-size:17px;font-weight:900}
+.today p{font-size:12px;opacity:.9;margin-top:2px}
+.today button{margin-left:auto;border:0;border-radius:12px;background:#fff;color:#f06a4a;font:900 15px inherit;font-family:inherit;padding:10px 14px}
+.mhead{display:flex;align-items:center;justify-content:space-between;margin:6px 18px 8px}
+.mhead h2{font-size:18px;font-weight:900}
+.mhead .ar{font-size:20px;font-weight:900;color:#b5a894;padding:0 8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:0 14px}
+.cal .h{text-align:center;font-size:11px;font-weight:900;color:#b0a28e;padding-bottom:2px}
+.day{aspect-ratio:1;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:15px;position:relative;background:#fff;color:#c9bfb1}
+.day.done{background:#6cc06a;color:#fff}
+.day.done:after{content:"✓";position:absolute;right:4px;top:1px;font-size:10px;font-weight:900}
+.day.miss{background:#efe6d8;color:#9d8f7c}
+.day.miss:after{content:"▶";position:absolute;right:4px;top:3px;font-size:8px;color:#f07a3a}
+.day.now{background:#fff;color:#f06a4a;box-shadow:inset 0 0 0 3px #f06a4a}
+.day.out{visibility:hidden}
+.legend{display:flex;gap:12px;justify-content:center;margin:12px 0 4px;font-size:11px;color:#8a7d6c;font-weight:700}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.badge{margin:12px 14px 20px;background:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.badge .medal{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7a0,#e8b33c);display:grid;place-items:center;flex:none;box-shadow:0 3px 0 #b8861d}
+.badge b{font-size:14px}
+.badge p{font-size:12px;color:#8a7d6c;margin:2px 0 6px}
+.bar{height:8px;border-radius:5px;background:#efe6d8;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#f6b13e,#f07a3a)}
+.streak{display:flex;align-items:center;gap:4px}
+
+/* ── C. Packs ── */
+#C{background:#26303f;color:#fff;overflow-y:auto}
+#C .top .back{background:rgba(255,255,255,.12);color:#fff}
+#C .pill{background:rgba(255,255,255,.12);color:#fff}
+.pack{margin:0 14px 12px;border-radius:18px;padding:14px;background:#334055;position:relative;overflow:hidden}
+.pack .row{display:flex;align-items:center;gap:12px}
+.pack .ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none}
+.pack h3{font-size:17px;font-weight:900}
+.pack .sub{font-size:12px;color:#aab6c8;margin-top:2px;font-weight:600}
+.pack .cnt{margin-left:auto;font-weight:900;font-size:14px;color:#cfd8e6}
+.pack .bar{background:rgba(255,255,255,.1);margin-top:10px}
+.pack.lock{opacity:.92;background:#2c3747}
+.pack.lock .ico{filter:grayscale(1) brightness(.8)}
+.unlock{display:flex;gap:8px;margin-top:10px}
+.unlock span{flex:1;font-size:12px;color:#aab6c8;align-self:center}
+.unlock button{border:0;border-radius:10px;padding:8px 12px;font:900 12px inherit;font-family:inherit;background:#f3c74f;color:#2b2010}
+.lv{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:12px}
+.lv b{aspect-ratio:1;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:900;background:rgba(255,255,255,.08);color:#7d8aa0}
+.lv b.ok{background:#4fbf7a;color:#fff}
+.lv b.c{background:#fff;color:#334055;box-shadow:0 0 0 3px #f3c74f}
+.done-tag{position:absolute;right:12px;top:12px;background:#4fbf7a;color:#fff;font-size:11px;font-weight:900;padding:3px 8px;border-radius:8px}
+.dots{display:inline-flex;gap:3px;margin-left:6px;vertical-align:1px}
+.dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.25)}
+.dots i.f{background:#f3c74f}
+</style>
+</head>
+<body>
+<div id="switch">
+  <button data-v="A" class="on">A · Path map</button>
+  <button data-v="B">B · Daily calendar</button>
+  <button data-v="C">C · Level packs</button>
+</div>
+
+<!-- A: 길 따라가기 -->
+<div class="view on" id="A">
+  <div class="top"><div class="back">‹</div><h1>Garden Pipes</h1><div class="pill">⭐ 31</div></div>
+  <div id="pathScroll"><div id="pathInner"><svg id="pathSvg"></svg></div></div>
+  <div id="playBar"><button class="bigbtn">▶ Play Level 13</button></div>
+</div>
+
+<!-- B: 매일 달력 -->
+<div class="view" id="B">
+  <div class="top"><div class="back">‹</div><h1>Daily Puzzles</h1><div class="pill streak">🔥 6</div></div>
+  <div class="seg"><div class="on">Calendar</div><div>Words</div><div>Pipes</div></div>
+  <div class="today"><div class="d"><span>DEC</span><b>6</b></div>
+    <div><h3>Today's puzzle</h3><p>Leave only DEC · 6 · SUN</p></div>
+    <button>Play</button></div>
+  <div class="mhead"><span class="ar">‹</span><h2>December 2026</h2><span class="ar">›</span></div>
+  <div class="cal" id="cal"></div>
+  <div class="legend"><span><i style="background:#6cc06a"></i>Solved</span><span><i style="background:#efe6d8"></i>Missed · replay with ad</span><span><i style="background:#fff;box-shadow:inset 0 0 0 2px #f06a4a"></i>Today</span></div>
+  <div class="badge"><div class="medal"><span class="ic" style="width:34px;height:34px;background-position:4.35% 0"></span></div>
+    <div style="flex:1"><b>December Garden badge</b><p>Solve 20 daily puzzles this month</p><div class="bar"><i style="width:20%"></i></div></div>
+    <div style="font-weight:900;color:#8a7d6c">4/20</div></div>
+</div>
+
+<!-- C: 묶음 -->
+<div class="view" id="C">
+  <div class="top"><div class="back">‹</div><h1>Calendar Puzzle</h1><div class="pill">87 / 300</div></div>
+  <div id="packs"></div>
+</div>
+
+<script>
+document.querySelectorAll('#switch button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#switch button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
+  if (b.dataset.v === 'A') scrollPath();
+});
+const pick = n => `background-position:${(n / 23 * 100).toFixed(3)}% 0`;
+
+// ── A. 길
+const N = 30, CUR = 13, GAP = 96;
+const inner = document.getElementById('pathInner'), svg = document.getElementById('pathSvg');
+const W = innerWidth, Htot = N * GAP + 260;
+inner.style.height = Htot + 'px'; svg.setAttribute('width', W); svg.setAttribute('height', Htot);
+const pos = i => ({ x: W / 2 + Math.sin(i * 0.85) * Math.min(115, W * .3), y: Htot - 150 - i * GAP });
+let d = '';
+for (let i = 0; i < N; i++) { const p = pos(i); if (!i) d += `M${p.x},${p.y}`; else { const q = pos(i - 1); const my = (p.y + q.y) / 2; d += ` C${q.x},${my} ${p.x},${my} ${p.x},${p.y}`; } }
+svg.innerHTML = `<path d="${d}" fill="none" stroke="#6aa756" stroke-width="34" stroke-linecap="round"/>
+<path d="${d}" fill="none" stroke="#e8d3a6" stroke-width="26" stroke-linecap="round"/>
+<path d="${d}" fill="none" stroke="#fff6df" stroke-width="5" stroke-dasharray="2 16" stroke-linecap="round"/>`;
+const starsOf = i => [3, 3, 2, 3, 1, 3, 2, 3, 3, 2, 3, 2][i % 12];
+const decoIcons = [0, 1, 2, 3, 4, 5, 11, 12, 13, 14];
+let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+for (let k = 0; k < N * 1.6; k++) {
+  const y = 60 + rnd() * (Htot - 120), side = rnd() < .5;
+  const near = pos(Math.round((Htot - 150 - y) / GAP));
+  let x = side ? 8 + rnd() * 60 : W - 68 + rnd() * 60;
+  if (Math.abs(x - near.x) < 70) continue;
+  const s = 30 + rnd() * 22, e = document.createElement('span');
+  e.className = 'ic deco'; e.style.cssText = `left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;${pick(decoIcons[(rnd() * decoIcons.length) | 0])}`;
+  inner.appendChild(e);
+}
+const CH = ['Seedling Lane', 'Rose Garden', 'Willow Pond'];
+for (let i = 0; i < N; i++) {
+  const p = pos(i), lv = i + 1, el = document.createElement('div');
+  const gift = lv % 10 === 0;
+  el.className = 'node' + (lv < CUR ? ' done' : lv === CUR ? ' cur' : ' lock') + (gift ? ' gift' : '');
+  el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+  el.innerHTML = gift ? '🎁' : lv > CUR ? '🔒' : lv;
+  if (lv < CUR) el.innerHTML += `<div class="stars">${'⭐'.repeat(starsOf(i))}</div>`;
+  if (lv === CUR) el.innerHTML += '<div class="you">YOU ARE HERE</div>';
+  inner.appendChild(el);
+  if (lv % 10 === 1) { const c = document.createElement('div'); c.className = 'chap'; c.style.top = (p.y + 52) + 'px'; c.innerHTML = `Chapter ${(lv / 10 | 0) + 1}<small>${CH[lv / 10 | 0]}</small>`; inner.appendChild(c); }
+}
+const ps = document.getElementById('pathScroll');
+function scrollPath() { ps.scrollTop = pos(CUR - 1).y - ps.clientHeight * .55; }
+scrollPath();
+
+// ── B. 달력
+const cal = document.getElementById('cal');
+cal.innerHTML = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<div class="h">${x}</div>`).join('');
+const first = new Date(2026, 11, 1).getDay();
+for (let i = 0; i < first; i++) cal.innerHTML += '<div class="day out"></div>';
+for (let dd = 1; dd <= 31; dd++) {
+  const c = dd === 6 ? 'now' : dd === 3 ? 'miss' : dd < 6 ? 'done' : '';
+  cal.innerHTML += `<div class="day ${c}">${dd}</div>`;
+}
+
+// ── C. 묶음
+const PACKS = [
+  { n: 'Beginner', s: 'Leave 1 cell · 3–4 pieces', lv: 20, got: 20, col: '#4fbf7a', ic: 6, dif: 1 },
+  { n: 'Easy', s: 'Leave 1 cell · 4–6 pieces', lv: 40, got: 40, col: '#4aa3d8', ic: 0, dif: 2 },
+  { n: 'Medium', s: 'Leave 2 cells · 5–8 pieces', lv: 60, got: 27, col: '#f3a33f', ic: 1, dif: 3, open: true },
+  { n: 'Hard', s: 'Leave 3 cells · 7–9 pieces', lv: 80, got: 0, col: '#e8724a', ic: 2, dif: 4, lock: 'Finish 45 Medium levels' },
+  { n: 'Expert', s: 'Leave 3 cells · all 10 pieces', lv: 100, got: 0, col: '#9b7be0', ic: 3, dif: 5, lock: 'Finish 60 Hard levels' },
+];
+document.getElementById('packs').innerHTML = PACKS.map(p => {
+  let h = `<div class="pack ${p.lock ? 'lock' : ''}">`;
+  if (p.got === p.lv) h += '<div class="done-tag">✓ CLEAR</div>';
+  h += `<div class="row"><div class="ico" style="background:${p.col}33"><span class="ic" style="width:38px;height:38px;${pick(p.ic)}"></span></div>
+    <div><h3>${p.n}<span class="dots">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= p.dif ? 'f' : ''}"></i>`).join('')}</span></h3><div class="sub">${p.s}</div></div>
+    ${p.got === p.lv ? '' : `<div class="cnt">${p.lock ? '🔒' : p.got + '/' + p.lv}</div>`}</div>`;
+  if (!p.lock) h += `<div class="bar"><i style="width:${p.got / p.lv * 100}%;background:${p.col}"></i></div>`;
+  if (p.open) { h += '<div class="lv">'; for (let i = 1; i <= 32; i++) h += `<b class="${i <= p.got ? 'ok' : i === p.got + 1 ? 'c' : ''}">${i <= p.got + 1 ? i : ''}</b>`; h += '</div>'; }
+  if (p.lock) h += `<div class="unlock"><span>${p.lock}</span><button>▶ Unlock now</button></div>`;
+  return h + '</div>';
+}).join('');
+const q = new URLSearchParams(location.search).get('v');
+if (q) document.querySelector(`#switch [data-v="${q}"]`).click();
+</script>
+</body>
+</html>
