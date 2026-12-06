@@ -52,7 +52,7 @@ export default async function PrivacyPage() {
           <h2>7. Children</h2>
           <p>The service is not directed at children under 14. We do not knowingly collect their personal data.</p>
           <h2>8. Contact</h2>
-          <p>Developer: 제임스웹 · {contact}</p>
+          <p>Developer: kafra (Google Play developer name) · {contact}</p>
         </>
       ) : (
         <>
@@ -82,7 +82,7 @@ export default async function PrivacyPage() {
           <h2>7. 아동</h2>
           <p>만 14세 미만 아동을 대상으로 하지 않으며, 아동의 개인정보를 알면서 수집하지 않습니다.</p>
           <h2>8. 문의</h2>
-          <p>개발자: 제임스웹 · {contact}</p>
+          <p>개발자: kafra (구글 플레이 개발자 이름) · {contact}</p>
         </>
       )}
     </div>

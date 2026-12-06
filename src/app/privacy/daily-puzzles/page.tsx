@@ -10,7 +10,7 @@ const UPDATED = "2026-12-06";
 const APP = "Daily Puzzles";
 const PKG = "kr.minigame.puzzles";
 /** Google Play 스토어에 보이는 개발자 이름과 똑같이 */
-const DEVELOPER = "제임스웹";
+const DEVELOPER = "kafra";
 const CONTACT = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
 
 // 구글 플레이 등록용: 앱 이름·개발자 이름이 스토어 등록정보와 일치해야 한다
