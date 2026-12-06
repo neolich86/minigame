@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>달력 퍼즐 (샘플)</title>
+<style>
+html,body{margin:0;height:100%;background:#2a221e;overflow:hidden;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}
+#hud{position:fixed;left:0;right:0;top:0;height:76px;padding:8px 12px 0;box-sizing:border-box}
+#hud .row{display:flex;align-items:center;justify-content:space-between}
+#lvl{font-size:15px;font-weight:800}
+#lvl small{font-weight:600;color:#e8c98a;margin-left:6px;font-size:12px}
+#time{font-size:13px;color:#cdbfae;font-variant-numeric:tabular-nums}
+#goal{margin-top:8px;display:flex;align-items:center;gap:6px;font-size:13px;color:#cdbfae}
+.chip{background:#f3c74f;color:#3b2a10;font-weight:900;border-radius:8px;padding:4px 9px;font-size:14px;box-shadow:0 2px 0 #a8801f}
+#cv{position:fixed;left:0;top:76px}
+#bar{position:fixed;left:0;right:0;bottom:0;height:66px;display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-sizing:border-box;background:#1f1916}
+#bar button{flex:1;border:0;border-radius:12px;background:#3a302a;color:#fff;font-size:14px;font-weight:800;font-family:inherit}
+#bar button:active{transform:translateY(1px);background:#4a3e36}
+#bar .hl{background:#d9783f}
+.ov{position:fixed;inset:0;background:rgba(18,13,10,.82);display:none;align-items:center;justify-content:center;z-index:5}
+.card{background:#3a2f28;border-radius:18px;padding:18px 16px;width:min(340px,90vw);max-height:84vh;overflow:auto;box-sizing:border-box;text-align:center}
+.card h2{margin:4px 0 6px;font-size:22px}
+.card p{margin:4px 0 12px;color:#d8c8b4;font-size:14px;line-height:1.5}
+.sec{text-align:left;font-size:13px;font-weight:800;color:#e8c98a;margin:12px 2px 6px}
+.sec span{color:#b8a690;font-weight:600;margin-left:4px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.grid button{aspect-ratio:1;border:0;border-radius:10px;background:#55463c;color:#fff;font-weight:800;font-size:15px;font-family:inherit;position:relative}
+.grid button.done{background:#6c9a4e}
+.grid button.cur{outline:2px solid #f3c74f}
+.big{width:100%;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:900;background:#d9783f;color:#fff;font-family:inherit;margin-top:6px}
+.big.alt{background:#55463c}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="row"><div id="lvl">1단계</div><div id="time">00:00</div></div>
+  <div id="goal"></div>
+</div>
+<canvas id="cv"></canvas>
+<div id="bar">
+  <button id="bMenu">단계</button>
+  <button id="bFlip">⇋ 뒤집기</button>
+  <button id="bHint">💡 힌트</button>
+  <button id="bReset">↺ 처음부터</button>
+</div>
+<div class="ov" id="ovMenu"><div class="card" id="menuCard"></div></div>
+<div class="ov" id="ovWin"><div class="card">
+  <h2>🎉 완성!</h2>
+  <p id="winTxt"></p>
+  <button class="big" id="bNext">다음 단계</button>
+  <button class="big alt" id="bWinMenu">단계 선택</button>
+</div></div>
+<script>
+'use strict';
+// ───────── 보드 ─────────
+const ROWS = 8, COLS = 7;
+const CELL = new Map();
+const add = (r, c, k, v, label) => CELL.set(r * 7 + c, { r, c, k, v, label });
+for (let i = 0; i < 12; i++) add(i < 6 ? 0 : 1, i % 6, 'm', i, (i + 1) + '월');
+for (let d = 1; d <= 31; d++) { const i = d - 1; add(2 + Math.floor(i / 7), i % 7, 'd', d, String(d)); }
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const WPOS = [[6, 3], [6, 4], [6, 5], [6, 6], [7, 4], [7, 5], [7, 6]];
+WPOS.forEach(([r, c], i) => add(r, c, 'w', i, WD[i]));
+const keyOf = (k, v) => { for (const [key, o] of CELL) if (o.k === k && o.v === v) return key; };
+const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function nb(k) {
+  const r = Math.floor(k / 7), c = k % 7, o = [];
+  for (const [dr, dc] of N4) {
+    const rr = r + dr, cc = c + dc;
+    if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue;
+    const kk = rr * 7 + cc; if (CELL.has(kk)) o.push(kk);
+  }
+  return o;
+}
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ───────── 정답 배치(조각 나누기) 만들기 ─────────
+function compsOK(free, own, minS) {
+  const seen = new Set();
+  for (const k of free) {
+    if (own.has(k) || seen.has(k)) continue;
+    let n = 0; const st = [k]; seen.add(k);
+    while (st.length) { const x = st.pop(); n++; for (const y of nb(x)) if (free.has(y) && !own.has(y) && !seen.has(y)) { seen.add(y); st.push(y); } }
+    if (n < minS || (minS === 4 && n === 7)) return false;
+  }
+  return true;
+}
+function compSize(free, own, k) {
+  const seen = new Set([k]), st = [k]; let n = 0;
+  while (st.length) { const x = st.pop(); n++; for (const y of nb(x)) if (free.has(y) && !own.has(y) && !seen.has(y)) { seen.add(y); st.push(y); } }
+  return n;
+}
+function partition(free, rng, minS) {
+  const order = [...free].sort((a, b) => a - b);
+  for (let att = 0; att < 600; att++) {
+    const own = new Map(), pcs = []; let ok = true;
+    while (true) {
+      const start = order.find(k => !own.has(k)); if (start === undefined) break;
+      const R = compSize(free, own, start);
+      let s; const q = rng(); s = q < .62 ? 5 : q < .86 ? 4 : 6;
+      if (R <= 6) s = R;
+      const set = [start]; own.set(start, pcs.length);
+      while (set.length < s) {
+        const fr = [];
+        for (const x of set) for (const y of nb(x)) if (free.has(y) && !own.has(y) && !fr.includes(y)) fr.push(y);
+        if (!fr.length) break;
+        const y = fr[Math.floor(rng() * fr.length)]; set.push(y); own.set(y, pcs.length);
+      }
+      if (set.length < minS) { ok = false; break; }
+      pcs.push(set);
+      if (!compsOK(free, own, minS)) { ok = false; break; }
+    }
+    if (ok) return { pcs, own };
+  }
+  return null;
+}
+
+// ───────── 조각 모양 ─────────
+function norm(cs) {
+  let mr = 1e9, mc = 1e9; for (const [r, c] of cs) { mr = Math.min(mr, r); mc = Math.min(mc, c); }
+  return cs.map(([r, c]) => [r - mr, c - mc]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+function orient(base, rot, flip) {
+  let cs = base.map(([r, c]) => [r, flip ? -c : c]);
+  for (let i = 0; i < rot; i++) cs = cs.map(([r, c]) => [c, -r]);
+  return norm(cs);
+}
+function dims(cs) { let h = 0, w = 0; for (const [r, c] of cs) { h = Math.max(h, r + 1); w = Math.max(w, c + 1); } return { h, w }; }
+const COLORS = ['#e8724a', '#f2b33d', '#5fb86a', '#4aa3d8', '#9b7be0', '#e86aa0', '#35b8a8', '#f0905a', '#93c24a', '#5a7fe0', '#d6a061', '#c76ad9'];
+
+// ───────── 단계 ─────────
+const SECTIONS = [
+  { name: '초반', desc: '요일 하나 남기기', from: 1, to: 6 },
+  { name: '중반', desc: '월·일 두 칸 남기기', from: 7, to: 14 },
+  { name: '후반', desc: '월·일·요일 세 칸 남기기', from: 15, to: 30 },
+];
+const MAXLV = 30;
+function levelCfg(n) {
+  if (n <= 6) return { mode: 1, place: [3, 3, 4, 4, 5, 5][n - 1] };
+  if (n <= 14) return { mode: 2, place: [4, 5, 5, 6, 6, 7, 7, 8][n - 7] };
+  return { mode: 3, place: Math.min(10, 5 + Math.floor((n - 15) / 2)) };
+}
+const DIM = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function build(lv) { // lv: number or 'today'
+  const today = lv === 'today';
+  const cfg = today ? { mode: 3, place: 99 } : levelCfg(lv);
+  const now = new Date();
+  const rng = mulberry(today ? now.getFullYear() * 1000 + now.getMonth() * 40 + now.getDate() : lv * 9973 + 7);
+  for (let tries = 0; tries < 80; tries++) {
+    let goal = {};
+    if (today) goal = { m: now.getMonth(), d: now.getDate(), w: now.getDay() };
+    else if (cfg.mode === 1) goal = { w: Math.floor(rng() * 7) };
+    else {
+      const m = Math.floor(rng() * 12), d = 1 + Math.floor(rng() * DIM[m]);
+      goal = { m, d }; if (cfg.mode === 3) goal.w = new Date(2027, m, d).getDay();
+    }
+    const targets = [];
+    if (goal.m !== undefined) targets.push(keyOf('m', goal.m));
+    if (goal.d !== undefined) targets.push(keyOf('d', goal.d));
+    if (goal.w !== undefined) targets.push(keyOf('w', goal.w));
+    const free = new Set([...CELL.keys()].filter(k => !targets.includes(k)));
+    let res = partition(free, rng, 4);
+    if (!res && today) res = partition(free, rng, 3);
+    if (!res) continue;
+    // 움직일 조각: 남길 칸 옆에서부터 붙어 있는 덩어리로 고른다
+    const n = res.pcs.length, place = Math.min(cfg.place, n);
+    const adj = Array.from({ length: n }, () => new Set());
+    for (const [k, i] of res.own) for (const y of nb(k)) { const j = res.own.get(y); if (j !== undefined && j !== i) adj[i].add(j); }
+    const startCands = new Set(); for (const t of targets) for (const y of nb(t)) { const j = res.own.get(y); if (j !== undefined) startCands.add(j); }
+    const sc = [...startCands]; const mov = new Set([sc[Math.floor(rng() * sc.length)]]);
+    while (mov.size < place) {
+      const fr = []; for (const i of mov) for (const j of adj[i]) if (!mov.has(j)) fr.push(j);
+      if (!fr.length) break; mov.add(fr[Math.floor(rng() * fr.length)]);
+    }
+    const pieces = res.pcs.map((set, i) => {
+      const rc = set.map(k => [Math.floor(k / 7), k % 7]);
+      let mr = 1e9, mc = 1e9; for (const [r, c] of rc) { mr = Math.min(mr, r); mc = Math.min(mc, c); }
+      const base = norm(rc);
+      const locked = !mov.has(i);
+      return { id: i, base, sol: { r: mr, c: mc }, locked, rot: locked ? 0 : Math.floor(rng() * 4), flip: locked ? false : rng() < .5, at: locked ? { r: mr, c: mc } : null };
+    });
+    let ci = 0; for (const p of pieces) if (!p.locked) { p.color = COLORS[ci++ % COLORS.length]; }
+    const movable = pieces.filter(p => !p.locked);
+    movable.forEach((p, i) => p.slot = i);
+    return { lv, cfg, goal, targets, pieces, movable };
+  }
+  return null;
+}
+
+// ───────── 상태 ─────────
+const store = (() => { try { return JSON.parse(localStorage.getItem('cal_puzzle') || '{}'); } catch (e) { return {}; } })();
+store.done = store.done || {}; store.cur = store.cur || 1;
+const save = () => { try { localStorage.setItem('cal_puzzle', JSON.stringify(store)); } catch (e) {} };
+let G = null, sel = null, drag = null, won = false, t0 = 0, hints = 0, confetti = [], winT = 0;
+function start(lv) {
+  G = build(lv); sel = null; drag = null; won = false; t0 = performance.now(); hints = 0; confetti = []; winT = 0;
+  if (lv !== 'today') { store.cur = lv; save(); }
+  const sec = lv === 'today' ? null : SECTIONS.find(s => lv >= s.from && lv <= s.to);
+  document.getElementById('lvl').innerHTML = lv === 'today' ? '📅 오늘의 달력<small>전체 조각</small>' : `${lv}단계<small>${sec.name} · 조각 ${G.movable.length}개</small>`;
+  const g = G.goal, chips = [];
+  if (g.m !== undefined) chips.push(`<span class="chip">${g.m + 1}월</span>`);
+  if (g.d !== undefined) chips.push(`<span class="chip">${g.d}일</span>`);
+  if (g.w !== undefined) chips.push(`<span class="chip">${WD[g.w]}요일</span>`);
+  document.getElementById('goal').innerHTML = '남길 칸 ' + chips.join('') + '<span style="margin-left:4px">나머지는 모두 가리기</span>';
+  layout();
+}
+const cellsOf = p => orient(p.base, p.rot, p.flip);
+function occupied(except) {
+  const s = new Map();
+  for (const p of G.pieces) if (p !== except && p.at) for (const [r, c] of cellsOf(p)) s.set((p.at.r + r) * 7 + p.at.c + c, p);
+  return s;
+}
+function fits(p, at, cs) {
+  const occ = occupied(p);
+  for (const [r, c] of cs || cellsOf(p)) {
+    const rr = at.r + r, cc = at.c + c;
+    if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) return false;
+    const k = rr * 7 + cc; if (!CELL.has(k) || occ.has(k)) return false;
+  }
+  return true;
+}
+function coveredTargets() { const occ = occupied(null); return G.targets.filter(t => occ.has(t)); }
+function checkWin() {
+  if (won) return;
+  if (G.movable.every(p => p.at) && coveredTargets().length === 0) {
+    won = true; winT = performance.now();
+    const sec = Math.round((performance.now() - t0) / 1000);
+    if (G.lv !== 'today') { store.done[G.lv] = Math.min(store.done[G.lv] || 1e9, sec); save(); }
+    for (let i = 0; i < 90; i++) confetti.push({ x: W / 2 + (Math.random() - .5) * 60, y: boardY + cs * 3, vx: (Math.random() - .5) * 9, vy: -4 - Math.random() * 8, c: COLORS[i % COLORS.length], r: Math.random() * 6, life: 1 });
+    setTimeout(() => {
+      const g = G.goal; const parts = [];
+      if (g.m !== undefined) parts.push(`${g.m + 1}월`); if (g.d !== undefined) parts.push(`${g.d}일`); if (g.w !== undefined) parts.push(`${WD[g.w]}요일`);
+      document.getElementById('winTxt').innerHTML = `<b style="color:#f3c74f;font-size:18px">${parts.join(' ')}</b>만 남겼어요<br>걸린 시간 ${fmt(sec)}${hints ? ` · 힌트 ${hints}번` : ''}`;
+      document.getElementById('bNext').style.display = (G.lv === 'today' || G.lv >= MAXLV) ? 'none' : '';
+      document.getElementById('ovWin').style.display = 'flex';
+    }, 1100);
+  }
+}
+const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+
+// ───────── 화면 배치 ─────────
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W, H, DPR, cs, boardX, boardY, trayY, trayH, slotW, slotH, tcols, ts;
+function layout() {
+  DPR = Math.min(2.5, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight - 76 - 66;
+  cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const n = G ? G.movable.length : 6;
+  tcols = n <= 3 ? 3 : n <= 6 ? 3 : n <= 8 ? 4 : 5; const trows = Math.ceil(n / tcols);
+  cs = Math.floor(Math.min((W - 36) / COLS, (H - 24 - Math.max(150, Math.min(trows * 90, H * .34))) / ROWS));
+  boardX = Math.round((W - cs * COLS) / 2); boardY = 14;
+  trayY = boardY + cs * ROWS + 20; trayH = H - trayY - 8;
+  slotW = (W - 16) / tcols; slotH = trayH / Math.max(1, trows);
+  let md = 3; if (G) for (const p of G.movable) { const d = dims(p.base); md = Math.max(md, d.h, d.w); }
+  ts = Math.min(slotW * .86 / md, slotH * .86 / md, cs * .6);
+}
+addEventListener('resize', () => G && layout());
+function slotRect(p) { const i = p.slot, cx = i % tcols, cy = Math.floor(i / tcols); return { x: 8 + cx * slotW, y: trayY + cy * slotH, w: slotW, h: slotH }; }
+function trayPos(p) { const r = slotRect(p), d = dims(cellsOf(p)); return { x: r.x + (r.w - d.w * ts) / 2, y: r.y + (r.h - d.h * ts) / 2, s: ts }; }
+
+// ───────── 그리기 ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function drawShape(cells, ox, oy, s, color, o = {}) {
+  const set = new Set(cells.map(([r, c]) => r * 100 + c));
+  const has = (r, c) => set.has(r * 100 + c);
+  ctx.save(); ctx.globalAlpha = o.alpha ?? 1;
+  if (!o.flat) { ctx.fillStyle = 'rgba(0,0,0,.30)'; const d = o.lift ? s * .22 : s * .07; for (const [r, c] of cells) ctx.fillRect(ox + c * s + d * .6, oy + r * s + d, s, s); }
+  const g = ctx.createLinearGradient(ox, oy, ox + s * 3, oy + s * 3);
+  g.addColorStop(0, shade(color, 18)); g.addColorStop(1, shade(color, -10));
+  ctx.fillStyle = g;
+  const ins = s * .035;
+  for (const [r, c] of cells) {
+    const x0 = ox + c * s + (has(r, c - 1) ? -0.5 : ins), y0 = oy + r * s + (has(r - 1, c) ? -0.5 : ins);
+    const x1 = ox + (c + 1) * s - (has(r, c + 1) ? -0.5 : ins), y1 = oy + (r + 1) * s - (has(r + 1, c) ? -0.5 : ins);
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  const lw = Math.max(1.2, s * .07); ctx.lineWidth = lw; ctx.lineCap = 'square';
+  const seg = (x0, y0, x1, y1, st) => { ctx.strokeStyle = st; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+  for (const [r, c] of cells) {
+    const x = ox + c * s, y = oy + r * s, a = ins + lw / 2;
+    if (!has(r - 1, c)) seg(x + a, y + a, x + s - a, y + a, 'rgba(255,255,255,.5)');
+    if (!has(r, c - 1)) seg(x + a, y + a, x + a, y + s - a, 'rgba(255,255,255,.35)');
+    if (!has(r + 1, c)) seg(x + a, y + s - a, x + s - a, y + s - a, 'rgba(0,0,0,.28)');
+    if (!has(r, c + 1)) seg(x + s - a, y + a, x + s - a, y + s - a, 'rgba(0,0,0,.22)');
+  }
+  // 칸마다 옅은 홈
+  ctx.fillStyle = 'rgba(255,255,255,.10)';
+  for (const [r, c] of cells) { ctx.beginPath(); ctx.arc(ox + c * s + s / 2, oy + r * s + s / 2, s * .14, 0, 7); ctx.fill(); }
+  if (o.pin) { ctx.fillStyle = 'rgba(0,0,0,.25)'; const [r, c] = cells[0]; ctx.beginPath(); ctx.arc(ox + c * s + s / 2, oy + r * s + s / 2, s * .1, 0, 7); ctx.fill(); }
+  if (o.sel) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, s * .08); ctx.globalAlpha = .9;
+    for (const [r, c] of cells) {
+      const x = ox + c * s, y = oy + r * s;
+      if (!has(r - 1, c)) seg(x, y, x + s, y, '#fff'); if (!has(r + 1, c)) seg(x, y + s, x + s, y + s, '#fff');
+      if (!has(r, c - 1)) seg(x, y, x, y + s, '#fff'); if (!has(r, c + 1)) seg(x + s, y, x + s, y + s, '#fff');
+    }
+  }
+  ctx.restore();
+}
+function shade(hex, p) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  const f = v => Math.max(0, Math.min(255, Math.round(v + (p > 0 ? (255 - v) * p / 100 : v * p / 100))));
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+function drawBoard(tm) {
+  // 틀
+  const pad = cs * .28;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(boardX - pad + 3, boardY - pad + 6, cs * COLS + pad * 2, cs * ROWS + pad * 2, cs * .35); ctx.fill();
+  const fg = ctx.createLinearGradient(0, boardY - pad, 0, boardY + cs * ROWS + pad);
+  fg.addColorStop(0, '#4a3b32'); fg.addColorStop(1, '#33281f');
+  ctx.fillStyle = fg; rr(boardX - pad, boardY - pad, cs * COLS + pad * 2, cs * ROWS + pad * 2, cs * .35); ctx.fill();
+  // 칸
+  for (const [k, o] of CELL) {
+    const x = boardX + o.c * cs, y = boardY + o.r * cs;
+    ctx.fillStyle = o.k === 'm' ? '#f1e6d2' : o.k === 'w' ? '#e5ebf3' : '#f8f3ea';
+    ctx.fillRect(x + .5, y + .5, cs - 1, cs - 1);
+    ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(x + .5, y + .5, cs - 1, 2);
+    ctx.fillStyle = o.k === 'w' ? (o.v === 0 ? '#d0453b' : o.v === 6 ? '#3a6fd0' : '#3d4654') : o.k === 'm' ? '#6b4b2a' : '#2c2622';
+    ctx.font = `800 ${Math.round(cs * (o.k === 'm' ? .3 : .38))}px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(o.label, x + cs / 2, y + cs / 2 + 1);
+  }
+  // 남길 칸 표시
+  const pulse = .5 + .5 * Math.sin(tm / 300);
+  for (const t of G.targets) {
+    const o = CELL.get(t), x = boardX + o.c * cs, y = boardY + o.r * cs;
+    ctx.save(); ctx.strokeStyle = '#f3b72f'; ctx.lineWidth = Math.max(2, cs * .07);
+    ctx.shadowColor = '#ffcf4a'; ctx.shadowBlur = won ? cs * .5 : cs * .15 + pulse * cs * .2;
+    rr(x + cs * .08, y + cs * .08, cs * .84, cs * .84, cs * .16); ctx.stroke(); ctx.restore();
+  }
+}
+function render(tm) {
+  ctx.clearRect(0, 0, W, H);
+  drawBoard(tm);
+  // 놓인 조각
+  for (const p of G.pieces) {
+    if (!p.at || (drag && drag.p === p && drag.moved)) continue;
+    drawShape(cellsOf(p), boardX + p.at.c * cs, boardY + p.at.r * cs, cs, p.locked ? '#8b8580' : p.color, { pin: p.locked, sel: sel === p && !won });
+  }
+  // 가려진 남길 칸 경고
+  for (const t of coveredTargets()) {
+    const o = CELL.get(t), x = boardX + o.c * cs, y = boardY + o.r * cs;
+    ctx.save(); ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3; ctx.setLineDash([5, 4]); ctx.strokeRect(x + 4, y + 4, cs - 8, cs - 8); ctx.restore();
+  }
+  // 받침
+  ctx.fillStyle = 'rgba(255,255,255,.04)'; rr(6, trayY - 8, W - 12, trayH + 6, 14); ctx.fill();
+  for (const p of G.movable) {
+    if (p.at || (drag && drag.p === p && drag.moved)) continue;
+    const tp = trayPos(p);
+    drawShape(cellsOf(p), tp.x, tp.y, tp.s, p.color, { sel: sel === p });
+  }
+  if (!G.movable.some(p => !p.at) && !won) {
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.font = '700 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('남길 칸이 가려졌어요 — 조각을 옮겨 보세요', W / 2, trayY + 30);
+  }
+  // 끌고 있는 조각 + 놓일 자리
+  if (drag && drag.moved) {
+    const p = drag.p, x = drag.x - drag.gx, y = drag.y - drag.gy;
+    const at = snap(p, x, y);
+    if (at && fits(p, at)) drawShape(cellsOf(p), boardX + at.c * cs, boardY + at.r * cs, cs, p.color, { alpha: .35, flat: true });
+    drawShape(cellsOf(p), x, y, cs, p.color, { lift: true, sel: true });
+  }
+  // 축하
+  for (const c of confetti) {
+    c.vy += .25; c.x += c.vx; c.y += c.vy; c.life -= .008; c.r += .2;
+    ctx.save(); ctx.globalAlpha = Math.max(0, c.life); ctx.fillStyle = c.c; ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillRect(-4, -2.5, 8, 5); ctx.restore();
+  }
+  confetti = confetti.filter(c => c.life > 0 && c.y < H + 20);
+}
+function snap(p, x, y) { return { r: Math.round((y - boardY) / cs), c: Math.round((x - boardX) / cs) }; }
+function loop(tm) {
+  if (G) {
+    render(tm);
+    if (!won) document.getElementById('time').textContent = '⏱ ' + fmt(Math.floor((performance.now() - t0) / 1000));
+  }
+  requestAnimationFrame(loop);
+}
+
+// ───────── 입력 ─────────
+function pt(e) { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }
+function hitBoard(x, y) {
+  const c = Math.floor((x - boardX) / cs), r = Math.floor((y - boardY) / cs);
+  const occ = occupied(null); return occ.get(r * 7 + c);
+}
+function hitTray(x, y) {
+  for (const p of G.movable) { if (p.at) continue; const r = slotRect(p); if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return p; }
+}
+cv.addEventListener('pointerdown', e => {
+  if (!G || won) return;
+  const { x, y } = pt(e);
+  let p = hitBoard(x, y), from = 'board';
+  if (p && p.locked) p = null;
+  if (!p) { p = hitTray(x, y); from = 'tray'; }
+  if (!p) { sel = null; return; }
+  sel = p;
+  let gx, gy;
+  const touch = e.pointerType !== 'mouse';
+  if (from === 'board') { gx = x - (boardX + p.at.c * cs); gy = y - (boardY + p.at.r * cs); }
+  else { const d = dims(cellsOf(p)); gx = d.w * cs / 2; gy = d.h * cs / 2 + (touch ? cs * 1.1 : 0); }
+  drag = { p, from, sx: x, sy: y, x, y, gx, gy, t: performance.now(), moved: false };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const { x, y } = pt(e); drag.x = x; drag.y = y;
+  if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) > 7) drag.moved = true;
+});
+function endDrag(e) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.moved) { rotate(d.p); return; }
+  const p = d.p, at = snap(p, d.x - d.gx, d.y - d.gy);
+  if (fits(p, at)) p.at = at; else p.at = null;
+  checkWin();
+}
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', () => { drag = null; });
+
+function reorient(p, rot, flip) {
+  if (!p.at) { p.rot = rot; p.flip = flip; return; }
+  const od = dims(cellsOf(p)), ncs = orient(p.base, rot, flip), nd = dims(ncs);
+  const br = p.at.r + Math.round((od.h - nd.h) / 2), bc = p.at.c + Math.round((od.w - nd.w) / 2);
+  const offs = [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+  for (const [dr, dc] of offs) { const at = { r: br + dr, c: bc + dc }; if (fits(p, at, ncs)) { p.rot = rot; p.flip = flip; p.at = at; checkWin(); return; } }
+  p.rot = rot; p.flip = flip; p.at = null; // 안 맞으면 받침으로
+}
+function rotate(p) { if (!p || p.locked) return; reorient(p, (p.rot + 1) % 4, p.flip); }
+function flipSel() { const p = sel; if (!p || p.locked || won) return; reorient(p, p.rot, !p.flip); }
+
+function hint() {
+  if (!G || won) return;
+  const wrong = G.movable.filter(p => !(p.at && p.at.r === p.sol.r && p.at.c === p.sol.c && sameShape(cellsOf(p), p.base)));
+  if (!wrong.length) return;
+  const p = wrong.find(q => !q.at) || wrong[0];
+  p.rot = 0; p.flip = false; p.at = null;
+  const want = new Set(p.base.map(([r, c]) => (p.sol.r + r) * 7 + p.sol.c + c));
+  for (const q of G.movable) if (q !== p && q.at && cellsOf(q).some(([r, c]) => want.has((q.at.r + r) * 7 + q.at.c + c))) q.at = null;
+  p.at = { ...p.sol }; sel = p; hints++;
+  checkWin();
+}
+const sameShape = (a, b) => a.length === b.length && a.every((v, i) => v[0] === b[i][0] && v[1] === b[i][1]);
+
+// ───────── 메뉴 ─────────
+function openMenu() {
+  let h = '<h2>달력 퍼즐</h2><p>조각을 끌어 달력에 놓고, 정해진 칸만 남기고 모두 가리세요.<br>조각을 톡 누르면 돌아가요.</p>';
+  h += '<button class="big" data-lv="today">📅 오늘의 달력 풀기</button>';
+  for (const s of SECTIONS) {
+    h += `<div class="sec">${s.name}<span>${s.desc}</span></div><div class="grid">`;
+    for (let i = s.from; i <= s.to; i++) h += `<button data-lv="${i}" class="${store.done[i] ? 'done' : ''} ${store.cur === i ? 'cur' : ''}">${i}</button>`;
+    h += '</div>';
+  }
+  if (G) h += '<button class="big alt" id="bClose">닫기</button>';
+  const card = document.getElementById('menuCard'); card.innerHTML = h;
+  card.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const v = b.dataset.lv; document.getElementById('ovMenu').style.display = 'none'; start(v === 'today' ? 'today' : +v); });
+  const bc = document.getElementById('bClose'); if (bc) bc.onclick = () => document.getElementById('ovMenu').style.display = 'none';
+  document.getElementById('ovMenu').style.display = 'flex';
+}
+document.getElementById('bMenu').onclick = openMenu;
+document.getElementById('bFlip').onclick = flipSel;
+document.getElementById('bHint').onclick = hint;
+document.getElementById('bReset').onclick = () => { if (!G || won) return; for (const p of G.movable) p.at = null; sel = null; };
+document.getElementById('bNext').onclick = () => { document.getElementById('ovWin').style.display = 'none'; start(Math.min(MAXLV, G.lv + 1)); };
+document.getElementById('bWinMenu').onclick = () => { document.getElementById('ovWin').style.display = 'none'; openMenu(); };
+
+// 테스트용
+window.__cp = {
+  get G() { return G; }, start,
+  geo(p) { const tp = trayPos(p), d = dims(cellsOf(p)), b = cv.getBoundingClientRect(); return { fx: b.left + tp.x + d.w * tp.s / 2, fy: b.top + tp.y + d.h * tp.s / 2, tx: b.left + boardX + p.sol.c * cs + d.w * cs / 2, ty: b.top + boardY + p.sol.r * cs + d.h * cs / 2 }; },
+  solve(n) { let k = 0; for (const p of G.movable) { if (n !== undefined && k++ >= n) break; p.rot = 0; p.flip = false; p.at = { ...p.sol }; } checkWin(); },
+  check() { const out = []; for (let i = 1; i <= MAXLV; i++) { const g = build(i); out.push(g ? g.pieces.length + '/' + g.movable.length : 'FAIL'); } out.push(build('today') ? 'today ok' : 'today FAIL'); return out; },
+};
+const q = new URLSearchParams(location.search);
+start(q.get('lv') === 'today' ? 'today' : +(q.get('lv') || store.cur || 1));
+if (!q.get('lv') && !store.done[1]) openMenu();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
