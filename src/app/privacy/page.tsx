@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { serverLang } from "@/lib/serverLang";
+import { PRIVACY_APPS } from "@/lib/privacyApps";
 
 export const metadata: Metadata = {
   title: "개인정보처리방침 · Privacy Policy",
@@ -23,6 +24,10 @@ export default async function PrivacyPage() {
         {en
           ? `Applies to the Mini Game Heaven website and its Android apps on Google Play (including Passport Map, Grow Your Archer (궁수 키우기) and Show Korean). Last updated ${UPDATED}.`
           : `미니게임천국 웹사이트와 구글 플레이의 안드로이드 앱(Passport Map·궁수 키우기·Show Korean 등)에 적용됩니다. 최종 수정일 ${UPDATED}.`}
+      </p>
+      <p className="page-sub">
+        {en ? "Each Android app has its own privacy policy: " : "앱별 개인정보처리방침: "}
+        {PRIVACY_APPS.map((p, i) => <span key={p.slug}>{i ? " · " : ""}<Link href={`/privacy/${p.slug}`}>{en ? p.name.en : p.name.ko}</Link></span>)}
       </p>
       {en ? (
         <>
