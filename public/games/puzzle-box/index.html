@@ -279,16 +279,16 @@ let ctx = null;
 function levelUrl(g, i, l) {
   const p = GAMES[g].packs[i], seed = (i + 1) * 1000 + l, f = (l - 1) / Math.max(1, p.lv - 1);
   const title = encodeURIComponent(`${p.n} · ${l}`);
-  if (g === 'pp') return `/games/pipe-link/?embed=1&lang=en&testads=1&theme=garden&cols=${p.size[0]}&rows=${p.size[1]}&seed=${seed}&title=${title}`;
-  if (l % 2) { const [k, a, b] = p.cal; return `/games/calendar-puzzle/?embed=1&lang=en&testads=1&mode=cal&k=${k}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`; }
-  const [len, a, b] = p.word; return `/games/calendar-puzzle/?embed=1&lang=en&testads=1&mode=word&len=${len}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`;
+  if (g === 'pp') return `/games/pipe-link/?v=2&embed=1&lang=en&testads=1&theme=garden&cols=${p.size[0]}&rows=${p.size[1]}&seed=${seed}&title=${title}`;
+  if (l % 2) { const [k, a, b] = p.cal; return `/games/calendar-puzzle/?v=2&embed=1&lang=en&testads=1&mode=cal&k=${k}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`; }
+  const [len, a, b] = p.word; return `/games/calendar-puzzle/?v=2&embed=1&lang=en&testads=1&mode=word&len=${len}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`;
 }
 function playLevel(g, i, l) { ctx = { kind: 'level', g, i, l }; back = 'packs'; $('frame').src = levelUrl(g, i, l); show('play'); }
 function playDaily(which, k) {
   ctx = { kind: 'daily', which, k }; back = 'home';
   const d = new Date(k + 'T12:00:00'), lab = encodeURIComponent(k === TODAY ? (which === 'word' ? "Today's Word" : which === 'date' ? "Today's Date" : "Today's Garden") : `${MON[d.getMonth()]} ${d.getDate()}`);
-  if (which === 'pp') { const seed = +k.replace(/-/g, '') * 7 + 3; $('frame').src = `/games/pipe-link/?embed=1&lang=en&testads=1&theme=garden&cols=8&rows=11&seed=${seed}&next=0&title=${lab}`; }
-  else $('frame').src = `/games/calendar-puzzle/?embed=1&lang=en&testads=1&mode=${which === 'word' ? 'word' : 'cal'}&lv=today&date=${k}&next=0&title=${lab}`;
+  if (which === 'pp') { const seed = +k.replace(/-/g, '') * 7 + 3; $('frame').src = `/games/pipe-link/?v=2&embed=1&lang=en&testads=1&theme=garden&cols=8&rows=11&seed=${seed}&next=0&title=${lab}`; }
+  else $('frame').src = `/games/calendar-puzzle/?v=2&embed=1&lang=en&testads=1&mode=${which === 'word' ? 'word' : 'cal'}&lv=today&date=${k}&next=0&title=${lab}`;
   show('play');
 }
 addEventListener('message', e => {
