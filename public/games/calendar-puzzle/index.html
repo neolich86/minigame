@@ -57,6 +57,11 @@ html,body{margin:0;height:100%;background:#2a221e;overflow:hidden;font-family:-a
 </div></div>
 <script>
 'use strict';
+const QS = new URLSearchParams(location.search);
+const EN = QS.get('lang') === 'en', EMBED = QS.get('embed') === '1';
+const MON_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const WD_EN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const tell = msg => { try { parent.postMessage(Object.assign({ pb: 1 }, msg), '*'); } catch (e) {} };
 // ───────── 보드 ─────────
 let ROWS = 8; const COLS = 7;
 const CELL = new Map();
@@ -71,9 +76,9 @@ function setBoard(mode) {
   MODE = mode; CELL.clear();
   if (mode === 'cal') {
     ROWS = 8;
-    for (let i = 0; i < 12; i++) add(i < 6 ? 0 : 1, i % 6, 'm', i, (i + 1) + '월');
+    for (let i = 0; i < 12; i++) add(i < 6 ? 0 : 1, i % 6, 'm', i, EN ? MON_EN[i] : (i + 1) + '월');
     for (let d = 1; d <= 31; d++) { const i = d - 1; add(2 + Math.floor(i / 7), i % 7, 'd', d, String(d)); }
-    WPOS.forEach(([r, c], i) => add(r, c, 'w', i, WD[i]));
+    WPOS.forEach(([r, c], i) => add(r, c, 'w', i, (EN ? WD_EN : WD)[i]));
   } else {
     ROWS = 5;
     const all = (ABC + EXTRA).split('');
@@ -166,9 +171,10 @@ const WORDS = {
   5: 'HOUSE 집,TIGER 호랑이,WATER 물,MUSIC 음악,PIANO 피아노,ZEBRA 얼룩말,LEMON 레몬,CANDY 사탕,RIVER 강,SMILE 미소,HEART 마음,PLANT 식물,BREAD 빵,CLOUD 구름,NIGHT 밤,TRAIN 기차,QUEEN 여왕,OCEAN 바다,MAGIC 마법,GRAPE 포도,HORSE 말,EARTH 지구,LIGHT 빛,SHEEP 양',
   6: 'ORANGE 오렌지,PLANET 행성,GARDEN 정원,CASTLE 성,SCHOOL 학교,FLOWER 꽃,WINTER 겨울,DRAGON 용,SPRING 봄,FRIEND 친구,RABBIT 토끼,MONKEY 원숭이,ISLAND 섬,PENCIL 연필,SUMMER 여름,BUTTER 버터',
 };
+const EMO = {CAT:'🐱',DOG:'🐶',SUN:'☀️',BOX:'📦',CUP:'☕',KEY:'🔑',BUS:'🚌',HAT:'🎩',PIG:'🐷',FOX:'🦊',BEE:'🐝',MAP:'🗺️',PEN:'🖊️',ICE:'🧊',JAM:'🍓',ZOO:'🦁',CAR:'🚗',BED:'🛏️',EGG:'🥚',ANT:'🐜',OWL:'🦉',SKY:'🌤️',TOY:'🧸',ARM:'💪',TREE:'🌳',BOOK:'📖',FISH:'🐟',BIRD:'🐦',CAKE:'🎂',MILK:'🥛',STAR:'⭐',MOON:'🌙',RAIN:'🌧️',LION:'🦁',FROG:'🐸',DUCK:'🦆',KING:'🤴',GIFT:'🎁',SNOW:'❄️',WOLF:'🐺',BEAR:'🐻',ROSE:'🌹',HOME:'🏠',BALL:'⚽',DOOR:'🚪',HAND:'✋',SHIP:'🚢',GOLD:'🥇',HOUSE:'🏡',TIGER:'🐯',WATER:'💧',MUSIC:'🎵',PIANO:'🎹',ZEBRA:'🦓',LEMON:'🍋',CANDY:'🍬',RIVER:'🏞️',SMILE:'😊',HEART:'❤️',PLANT:'🪴',BREAD:'🍞',CLOUD:'☁️',NIGHT:'🌃',TRAIN:'🚆',QUEEN:'👸',OCEAN:'🌊',MAGIC:'🪄',GRAPE:'🍇',HORSE:'🐴',EARTH:'🌍',LIGHT:'💡',SHEEP:'🐑',ORANGE:'🍊',PLANET:'🪐',GARDEN:'🌷',CASTLE:'🏰',SCHOOL:'🏫',FLOWER:'🌸',WINTER:'⛄',DRAGON:'🐉',SPRING:'🌱',FRIEND:'🤝',RABBIT:'🐰',MONKEY:'🐵',ISLAND:'🏝️',PENCIL:'✏️',SUMMER:'🏖️',BUTTER:'🧈'};
 const WCAP = (() => { const c = {}; for (const ch of ABC + EXTRA) c[ch] = (c[ch] || 0) + 1; return c; })();
 const canMake = w => { const c = {}; for (const ch of w) { c[ch] = (c[ch] || 0) + 1; if (c[ch] > WCAP[ch]) return false; } return true; };
-const WORDLIST = {}; for (const n in WORDS) WORDLIST[n] = WORDS[n].split(',').map(x => { const [w, k] = x.split(' '); return { w, k }; }).filter(o => canMake(o.w));
+const WORDLIST = {}; for (const n in WORDS) WORDLIST[n] = WORDS[n].split(',').map(x => { const [w, k] = x.split(' '); return { w, k: EN ? (EMO[w] || '') : k }; }).filter(o => canMake(o.w));
 const WSECTIONS = [
   { name: '세 글자', desc: 'CAT, DOG…', from: 1, to: 5 },
   { name: '네 글자', desc: 'TREE, STAR…', from: 6, to: 10 },
@@ -186,7 +192,7 @@ const DIM = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 function build(lv) { // lv: number or 'today'
   const today = lv === 'today', word = MODE === 'word';
   const cfg = word ? (today ? { len: 0, place: 99 } : wordCfg(lv)) : today ? { mode: 3, place: 99 } : levelCfg(lv);
-  const now = new Date();
+  const now = QS.get('date') ? new Date(QS.get('date') + 'T12:00:00') : new Date();
   const daySeed = now.getFullYear() * 1000 + now.getMonth() * 40 + now.getDate();
   const rng = mulberry((today ? daySeed : lv * 9973 + 7) + (word ? 555 : 0));
   for (let tries = 0; tries < 80; tries++) {
@@ -251,20 +257,21 @@ let G = null, sel = null, drag = null, won = false, t0 = 0, hints = 0, confetti 
 function start(lv, mode) {
   if (mode && mode !== MODE) setBoard(mode);
   G = build(lv); sel = null; drag = null; won = false; t0 = performance.now(); hints = 0; confetti = []; winT = 0;
-  if (lv !== 'today') { if (MODE === 'word') store.wcur = lv; else store.cur = lv; } store.mode = MODE; save();
+  if (!EMBED) { if (lv !== 'today') { if (MODE === 'word') store.wcur = lv; else store.cur = lv; } store.mode = MODE; save(); }
   const secs = MODE === 'word' ? WSECTIONS : SECTIONS;
   const sec = lv === 'today' ? null : secs.find(s => lv >= s.from && lv <= s.to);
   const tag = MODE === 'word' ? '🔤 영단어 ' : '📅 달력 ';
-  document.getElementById('lvl').innerHTML = lv === 'today' ? (MODE === 'word' ? '🔤 오늘의 단어' : '📅 오늘의 달력') + '<small>전체 조각</small>' : `${tag}${lv}단계<small>${sec.name} · 조각 ${G.movable.length}개</small>`;
+  if (!EMBED) document.getElementById('lvl').innerHTML = lv === 'today' ? (MODE === 'word' ? '🔤 오늘의 단어' : '📅 오늘의 달력') + '<small>전체 조각</small>' : `${tag}${lv}단계<small>${sec.name} · 조각 ${G.movable.length}개</small>`;
   const g = G.goal, chips = [];
+  if (EMBED) document.getElementById('lvl').innerHTML = QS.get('title') || (lv === 'today' ? (MODE === 'word' ? "Today's Word" : "Today's Date") : 'Level');
   if (g.word) {
-    document.getElementById('goal').innerHTML = '남길 단어 ' + g.word.split('').map(ch => `<span class="chip">${ch}</span>`).join('') + `<span style="margin-left:4px">${g.ko}</span>`;
+    document.getElementById('goal').innerHTML = (EN ? 'Leave ' : '남길 단어 ') + g.word.split('').map(ch => `<span class="chip">${ch}</span>`).join('') + `<span style="margin-left:4px">${g.ko}</span>`;
     layout(); return;
   }
-  if (g.m !== undefined) chips.push(`<span class="chip">${g.m + 1}월</span>`);
-  if (g.d !== undefined) chips.push(`<span class="chip">${g.d}일</span>`);
-  if (g.w !== undefined) chips.push(`<span class="chip">${WD[g.w]}요일</span>`);
-  document.getElementById('goal').innerHTML = '남길 칸 ' + chips.join('') + '<span style="margin-left:4px">나머지는 모두 가리기</span>';
+  if (g.m !== undefined) chips.push(`<span class="chip">${EN ? MON_EN[g.m] : g.m + 1 + '월'}</span>`);
+  if (g.d !== undefined) chips.push(`<span class="chip">${EN ? g.d : g.d + '일'}</span>`);
+  if (g.w !== undefined) chips.push(`<span class="chip">${EN ? WD_EN[g.w] : WD[g.w] + '요일'}</span>`);
+  document.getElementById('goal').innerHTML = (EN ? 'Leave ' : '남길 칸 ') + chips.join('') + `<span style="margin-left:4px">${EN ? 'cover the rest' : '나머지는 모두 가리기'}</span>`;
   layout();
 }
 const cellsOf = p => orient(p.base, p.rot, p.flip);
@@ -295,14 +302,18 @@ function checkWin() {
   if (solved()) {
     won = true; winT = performance.now();
     const sec = Math.round((performance.now() - t0) / 1000);
-    if (G.lv !== 'today') { const D = doneOf(G.mode); D[G.lv] = Math.min(D[G.lv] || 1e9, sec); save(); }
+    if (!EMBED && G.lv !== 'today') { const D = doneOf(G.mode); D[G.lv] = Math.min(D[G.lv] || 1e9, sec); save(); }
+    if (EMBED) tell({ type: 'solved', sec, hints });
     for (let i = 0; i < 90; i++) confetti.push({ x: W / 2 + (Math.random() - .5) * 60, y: boardY + cs * 3, vx: (Math.random() - .5) * 9, vy: -4 - Math.random() * 8, c: COLORS[i % COLORS.length], r: Math.random() * 6, life: 1 });
     setTimeout(() => {
       const g = G.goal; const parts = [];
       if (g.m !== undefined) parts.push(`${g.m + 1}월`); if (g.d !== undefined) parts.push(`${g.d}일`); if (g.w !== undefined) parts.push(`${WD[g.w]}요일`);
-      if (g.word) document.getElementById('winTxt').innerHTML = `<b style="color:#f3c74f;font-size:24px;letter-spacing:2px">${g.word}</b><br><span style="font-size:16px;color:#fff">${g.ko}</span><br>걸린 시간 ${fmt(sec)}${hints ? ` · 힌트 ${hints}번` : ''}`;
+      if (EN) {
+        const head = g.word ? `<b style="color:#f3c74f;font-size:24px;letter-spacing:2px">${g.word}</b> <span style="font-size:24px">${g.ko}</span>` : `<b style="color:#f3c74f;font-size:18px">${[g.m !== undefined ? MON_EN[g.m] : '', g.d || '', g.w !== undefined ? WD_EN[g.w] : ''].filter(x => x !== '').join(' · ')}</b> is left`;
+        document.getElementById('winTxt').innerHTML = `${head}<br>Time ${fmt(sec)}${hints ? ` · ${hints} hint${hints > 1 ? 's' : ''}` : ''}`;
+      } else if (g.word) document.getElementById('winTxt').innerHTML = `<b style="color:#f3c74f;font-size:24px;letter-spacing:2px">${g.word}</b><br><span style="font-size:16px;color:#fff">${g.ko}</span><br>걸린 시간 ${fmt(sec)}${hints ? ` · 힌트 ${hints}번` : ''}`;
       else document.getElementById('winTxt').innerHTML = `<b style="color:#f3c74f;font-size:18px">${parts.join(' ')}</b>만 남겼어요<br>걸린 시간 ${fmt(sec)}${hints ? ` · 힌트 ${hints}번` : ''}`;
-      document.getElementById('bNext').style.display = (G.lv === 'today' || G.lv >= (G.mode === 'word' ? WMAXLV : MAXLV)) ? 'none' : '';
+      if (EMBED) document.getElementById('bNext').style.display = QS.get('next') === '0' ? 'none' : ''; else document.getElementById('bNext').style.display = (G.lv === 'today' || G.lv >= (G.mode === 'word' ? WMAXLV : MAXLV)) ? 'none' : '';
       document.getElementById('ovWin').style.display = 'flex';
     }, 1100);
   }
@@ -423,7 +434,7 @@ function render(tm) {
   }
   if (!G.movable.some(p => !p.at) && !won) {
     ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.font = '700 14px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('남길 칸이 가려졌어요 — 조각을 옮겨 보세요', W / 2, trayY + 30);
+    ctx.fillText(EN ? 'A cell to leave is covered — move a piece' : '남길 칸이 가려졌어요 — 조각을 옮겨 보세요', W / 2, trayY + 30);
   }
   // 끌고 있는 조각 + 놓일 자리
   if (drag && drag.moved) {
@@ -499,8 +510,22 @@ function reorient(p, rot, flip) {
 function rotate(p) { if (!p || p.locked) return; reorient(p, (p.rot + 1) % 4, p.flip); }
 function flipSel() { const p = sel; if (!p || p.locked || won) return; reorient(p, p.rot, !p.flip); }
 
+const HK = 'pb_hints_wl', HDAY = new Date().toDateString();
+let hintLeft = (() => { try { const o = JSON.parse(localStorage.getItem(HK) || '{}'); return o.d === HDAY ? o.n : 3; } catch (e) { return 3; } })();
+const saveHint = () => { try { localStorage.setItem(HK, JSON.stringify({ d: HDAY, n: hintLeft })); } catch (e) {} hintLabel(); };
+const ADS = /[?&]testads=1/.test(location.search);
+function hintLabel() { if (EMBED) document.getElementById('bHint').textContent = '💡 Hint ' + (hintLeft > 0 ? hintLeft : ADS ? '📺' : 0); }
+function askHintAd() {
+  const ov = document.getElementById('ovWin'), card = ov.querySelector('.card'), keep = card.innerHTML;
+  card.innerHTML = `<h2>Out of hints</h2><p>${ADS ? 'Watch a short ad to get 3 more hints.' : 'You get 3 new hints tomorrow.'}</p>${ADS ? '<button class="big" id="adGo">📺 Watch ad · +3 hints</button>' : ''}<button class="big alt" id="adNo">Close</button>`;
+  ov.style.display = 'flex';
+  const close = () => { ov.style.display = 'none'; card.innerHTML = keep; wireWin(); };
+  document.getElementById('adNo').onclick = close;
+  if (ADS) document.getElementById('adGo').onclick = () => { document.getElementById('adGo').textContent = 'Playing ad…'; setTimeout(() => { hintLeft += 3; saveHint(); close(); }, 900); };
+}
 function hint() {
   if (!G || won) return;
+  if (EMBED) { if (hintLeft <= 0) return askHintAd(); hintLeft--; saveHint(); }
   const wrong = G.movable.filter(p => !(p.at && p.at.r === p.sol.r && p.at.c === p.sol.c && sameShape(cellsOf(p), p.base)));
   if (!wrong.length) return;
   const p = wrong.find(q => !q.at) || wrong[0];
@@ -538,8 +563,16 @@ document.getElementById('bMenu').onclick = openMenu;
 document.getElementById('bFlip').onclick = flipSel;
 document.getElementById('bHint').onclick = hint;
 document.getElementById('bReset').onclick = () => { if (!G || won) return; for (const p of G.movable) p.at = null; sel = null; };
+function wireWin() {
+  if (EMBED) {
+    document.getElementById('bNext').onclick = () => tell({ type: 'next' });
+    document.getElementById('bWinMenu').onclick = () => tell({ type: 'back' });
+    return;
+  }
 document.getElementById('bNext').onclick = () => { document.getElementById('ovWin').style.display = 'none'; start(Math.min(G.mode === 'word' ? WMAXLV : MAXLV, G.lv + 1)); };
 document.getElementById('bWinMenu').onclick = () => { document.getElementById('ovWin').style.display = 'none'; openMenu(); };
+}
+wireWin();
 
 // 테스트용
 window.__cp = {
@@ -550,8 +583,24 @@ window.__cp = {
 };
 const q = new URLSearchParams(location.search);
 const qm = q.get('mode') === 'word' ? 'word' : q.get('mode') === 'cal' ? 'cal' : (store.mode || 'cal');
+if (EMBED) {
+  // 앱에서 열 때: 단계 설정을 주소로 받는다 (k=달력 종류 1·2·3, len=단어 길이, place=직접 놓을 조각 수, seed)
+  const place = +(q.get('place') || 99);
+  levelCfg = () => ({ mode: +(q.get('k') || 3), place });
+  wordCfg = () => ({ len: +(q.get('len') || 4), place });
+  document.getElementById('bMenu').textContent = '‹ Back';
+  document.getElementById('bMenu').onclick = () => tell({ type: 'back' });
+  document.getElementById('bFlip').textContent = '⇋ Flip';
+  document.getElementById('bReset').textContent = '↺ Reset';
+  document.querySelector('#ovWin h2').textContent = '🎉 Solved!';
+  document.getElementById('bNext').textContent = 'Next level';
+  document.getElementById('bWinMenu').textContent = q.get('next') === '0' ? 'Back home' : 'Levels';
+  hintLabel();
+  start(q.get('lv') === 'today' ? 'today' : +(q.get('seed') || 1), qm);
+} else {
 start(q.get('lv') === 'today' ? 'today' : +(q.get('lv') || (qm === 'word' ? store.wcur : store.cur) || 1), qm);
 if (!q.get('lv') && !store.done[1] && !store.wdone[1]) openMenu();
+}
 requestAnimationFrame(loop);
 </script>
 </body>

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Daily Puzzles (sample)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,"SF Pro Rounded","Nunito","Segoe UI",Roboto,"Noto Sans",sans-serif;color:#2d2a26;background:#fbf6ee}
+button{font-family:inherit;cursor:pointer}
+.view{position:fixed;inset:0;display:none;overflow-y:auto;padding-bottom:66px}
+.view.on{display:block}
+.ic{display:inline-block;background:url(/games/pipe-link/a/icons.webp) no-repeat;background-size:2400% 100%}
+.top{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px}
+.top .back{width:38px;height:38px;border-radius:12px;border:0;background:#fff;display:grid;place-items:center;font-size:20px;font-weight:900;color:#2d2a26;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.top h1{font-size:21px;font-weight:900;flex:1}
+.pill{background:#fff;border-radius:20px;padding:6px 11px;font-weight:900;font-size:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.banner{position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#e9e2d6;border-top:1px solid #d8cfc0;display:grid;place-items:center;font-size:11px;font-weight:800;color:#a3967f;letter-spacing:1px;z-index:6}
+/* 홈 */
+.seg{display:flex;margin:0 14px;background:#ece3d5;border-radius:14px;padding:4px}
+.seg button{flex:1;border:0;background:none;padding:10px 0;border-radius:11px;font-weight:900;font-size:15px;color:#8a7d6c}
+.seg button.on{background:#fff;color:#2d2a26;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.today{margin:14px 14px 6px;border-radius:20px;padding:14px;color:#fff;box-shadow:0 8px 18px rgba(0,0,0,.12)}
+.today.wl{background:linear-gradient(135deg,#ff9a5a,#f06a4a)}
+.today.pp{background:linear-gradient(135deg,#5cc27a,#2f9d6a)}
+.today .lab{font-size:12px;font-weight:900;letter-spacing:1px;opacity:.85;margin-bottom:8px}
+.trow{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.16);border-radius:14px;padding:10px;margin-top:8px}
+.trow .d{width:52px;height:52px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none;text-align:center;line-height:1}
+.trow .d b{font-size:22px;display:block}.trow .d span{font-size:10px;font-weight:900;letter-spacing:1px}
+.trow h3{font-size:15px;font-weight:900}
+.trow p{font-size:12px;opacity:.9;margin-top:2px}
+.trow button{margin-left:auto;border:0;border-radius:12px;background:#fff;font-weight:900;font-size:14px;padding:9px 14px}
+.trow.ok button{background:rgba(255,255,255,.3);color:#fff}
+.mhead{display:flex;align-items:center;justify-content:space-between;margin:14px 18px 8px}
+.mhead h2{font-size:17px;font-weight:900}
+.mhead span{font-size:20px;font-weight:900;color:#c9bca8;padding:0 8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:0 14px}
+.cal .h{text-align:center;font-size:11px;font-weight:900;color:#b0a28e}
+.day{aspect-ratio:1;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:15px;position:relative;background:#fff;color:#cfc5b6;border:0}
+.day.done{background:#6cc06a;color:#fff}
+.day.half{background:#b8e2a6;color:#2f6b2d}
+.day.done:after{content:"✓";position:absolute;right:4px;top:1px;font-size:10px;font-weight:900}
+.day.miss{background:#efe6d8;color:#9d8f7c}
+.day.miss:after{content:"▶";position:absolute;right:4px;top:3px;font-size:8px;color:#f07a3a}
+.day.now{box-shadow:inset 0 0 0 3px #f06a4a;color:#f06a4a}
+.day.now.done,.day.now.half{box-shadow:inset 0 0 0 3px #2d8a3a}
+.day.out{visibility:hidden}
+.legend{display:flex;gap:10px;justify-content:center;margin:10px 0 2px;font-size:11px;color:#8a7d6c;font-weight:700;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.levels{margin:14px;display:flex;align-items:center;gap:12px;background:#26303f;color:#fff;border-radius:18px;padding:14px;border:0;width:calc(100% - 28px);text-align:left}
+.levels .ico{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:24px;flex:none}
+.levels b{font-size:16px;display:block}.levels small{font-size:12px;color:#aab6c8}
+.levels .go{margin-left:auto;font-size:24px;color:#f3c74f}
+.badge{margin:0 14px 16px;background:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.badge .medal{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7a0,#e8b33c);display:grid;place-items:center;flex:none;box-shadow:0 3px 0 #b8861d}
+.badge b{font-size:14px}.badge p{font-size:12px;color:#8a7d6c;margin:2px 0 6px}
+.bar{height:8px;border-radius:5px;background:#efe6d8;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#f6b13e,#f07a3a)}
+/* 묶음 */
+#packs{background:#26303f;color:#fff}
+#packs .top .back{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+#packs .pill{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+.pack{margin:0 14px 12px;border-radius:18px;padding:14px;background:#334055;position:relative}
+.pack .row{display:flex;align-items:center;gap:12px}
+.pack .pi{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;flex:none}
+.pack h3{font-size:17px;font-weight:900}
+.pack .sub{font-size:12px;color:#aab6c8;margin-top:2px;font-weight:600}
+.pack .cnt{margin-left:auto;font-weight:900;font-size:14px;color:#cfd8e6}
+.pack .bar{background:rgba(255,255,255,.1);margin-top:10px}
+.pack.lock{background:#2c3747}
+.pack.lock .pi{filter:grayscale(1) brightness(.8)}
+.unlock{display:flex;gap:8px;margin-top:10px;align-items:center}
+.unlock span{flex:1;font-size:12px;color:#aab6c8}
+.unlock button{border:0;border-radius:10px;padding:8px 12px;font-weight:900;font-size:12px;background:#f3c74f;color:#2b2010}
+.lv{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:12px}
+.lv button{aspect-ratio:1;border:0;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:900;background:rgba(255,255,255,.07);color:#5d6a80;position:relative}
+.lv button.ok{background:#4fbf7a;color:#fff}
+.lv button.c{background:#fff;color:#334055;box-shadow:0 0 0 3px #f3c74f}
+.lv button i{position:absolute;bottom:1px;right:2px;font-style:normal;font-size:8px;opacity:.85}
+.tag{position:absolute;right:12px;top:12px;background:#4fbf7a;color:#fff;font-size:11px;font-weight:900;padding:3px 8px;border-radius:8px}
+.dots{display:inline-flex;gap:3px;margin-left:6px;vertical-align:2px}
+.dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.25)}
+.dots i.f{background:#f3c74f}
+/* 플레이 */
+#play{padding:0;overflow:hidden;background:#000}
+#play iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+/* 광고 흉내 */
+#ad{position:fixed;inset:0;z-index:30;background:#111;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+#ad b{font-size:20px}#ad small{color:#999;font-size:12px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2d2a26;color:#fff;font-weight:800;font-size:13px;padding:10px 14px;border-radius:12px;z-index:31;display:none;white-space:nowrap}
+</style>
+</head>
+<body>
+
+<!-- 홈 (B) -->
+<div class="view on" id="home">
+  <div class="top"><h1>Daily Puzzles</h1><div class="pill" id="streak">🔥 0</div></div>
+  <div class="seg"><button data-g="wl" class="on">What's Left?</button><button data-g="pp">Pipes</button></div>
+  <div id="todayBox"></div>
+  <div class="mhead"><span>‹</span><h2 id="mtitle"></h2><span>›</span></div>
+  <div class="cal" id="cal"></div>
+  <div class="legend" id="legend"></div>
+  <button class="levels" id="toPacks"></button>
+  <div class="badge" id="badge"></div>
+</div>
+
+<!-- 묶음 (C) -->
+<div class="view" id="packs">
+  <div class="top"><button class="back" id="pBack">‹</button><h1 id="pTitle"></h1><div class="pill" id="pCount"></div></div>
+  <div id="packList"></div>
+</div>
+
+<!-- 플레이 -->
+<div class="view" id="play"><iframe id="frame" allow="autoplay"></iframe></div>
+
+<div class="banner" id="banner">BANNER AD · 320×50</div>
+<div id="ad"><small>SAMPLE</small><b>Interstitial ad</b><small>shown between levels (every 3rd level)</small></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const pick = n => `background-position:${(n / 23 * 100).toFixed(3)}% 0`;
+const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const WDN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const now = new Date();
+const dk = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const TODAY = dk(now);
+const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+
+// ───────── 게임 · 묶음 정의 ─────────
+const GAMES = {
+  wl: {
+    name: "What's Left?", icon: '🧩',
+    packs: [
+      { id: 'beg', n: 'Beginner', s: 'Leave a weekday · 3-letter words', lv: 20, col: '#4fbf7a', ic: 6, dif: 1, cal: [1, 3, 4], word: [3, 3, 4] },
+      { id: 'easy', n: 'Easy', s: 'Leave a weekday · 3–4 letters', lv: 40, col: '#4aa3d8', ic: 0, dif: 2, cal: [1, 4, 6], word: [4, 4, 5] },
+      { id: 'med', n: 'Medium', s: 'Leave month + day · 4 letters', lv: 60, col: '#f3a33f', ic: 1, dif: 3, cal: [2, 5, 8], word: [4, 5, 7] },
+      { id: 'hard', n: 'Hard', s: 'Leave month + day + weekday · 5 letters', lv: 80, col: '#e8724a', ic: 2, dif: 4, cal: [3, 6, 9], word: [5, 6, 99] },
+      { id: 'exp', n: 'Expert', s: 'Every piece · 6-letter words', lv: 100, col: '#9b7be0', ic: 3, dif: 5, cal: [3, 99, 99], word: [6, 99, 99] },
+    ],
+  },
+  pp: {
+    name: 'Pipes', icon: '🌷',
+    packs: [
+      { id: 'sprout', n: 'Sprout', s: '6 × 8 garden', lv: 30, col: '#4fbf7a', ic: 6, dif: 1, size: [6, 8] },
+      { id: 'bloom', n: 'Bloom', s: '7 × 9 garden', lv: 40, col: '#4aa3d8', ic: 0, dif: 2, size: [7, 9] },
+      { id: 'garden', n: 'Garden', s: '8 × 11 garden', lv: 60, col: '#f3a33f', ic: 1, dif: 3, size: [8, 11] },
+      { id: 'grove', n: 'Grove', s: '9 × 12 garden', lv: 80, col: '#e8724a', ic: 13, dif: 4, size: [9, 12] },
+      { id: 'jungle', n: 'Jungle', s: '10 × 14 garden', lv: 100, col: '#9b7be0', ic: 12, dif: 5, size: [10, 14] },
+    ],
+  },
+};
+const UNLOCK_AT = 0.75; // 앞 묶음 75% 깨면 열림
+
+// ───────── 저장 (샘플: 처음 열면 예시 기록을 채움) ─────────
+const KEY = 'pbox_v1';
+let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } })();
+if (!S) {
+  S = { tab: 'wl', done: { wl: { beg: 20, easy: 12 }, pp: { sprout: 30, bloom: 5 } }, unlocked: {}, daily: {}, nexts: 0 };
+  const d0 = new Date(now); // 예시: 지난 며칠 기록
+  for (let i = 1; i <= 6; i++) { const d = new Date(d0); d.setDate(d0.getDate() - i); if (i === 3) continue; S.daily[dk(d)] = { date: 1, word: i !== 2 ? 1 : 0, pp: 1 }; }
+}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+save();
+
+function streak() {
+  let n = 0; const d = new Date(now);
+  const any = k => { const o = S.daily[k]; return o && (o.date || o.word || o.pp); };
+  if (!any(dk(d))) d.setDate(d.getDate() - 1);
+  while (any(dk(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function packDone(g, p) { return Math.min(p.lv, S.done[g][p.id] || 0); }
+function packOpen(g, i) {
+  if (i === 0) return true; const ps = GAMES[g].packs, prev = ps[i - 1];
+  return S.unlocked[g + ps[i].id] || packDone(g, prev) >= Math.ceil(prev.lv * UNLOCK_AT);
+}
+function gameTotal(g) { return GAMES[g].packs.reduce((a, p) => [a[0] + packDone(g, p), a[1] + p.lv], [0, 0]); }
+
+// ───────── 화면 전환 ─────────
+let view = 'home', back = 'home';
+function show(v) {
+  view = v; document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
+  $('banner').style.display = v === 'play' ? 'none' : 'grid';
+  if (v === 'home') renderHome(); if (v === 'packs') renderPacks();
+}
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 1800); }
+function fakeAd(label, cb) { const a = $('ad'); a.querySelector('b').textContent = label; a.style.display = 'flex'; setTimeout(() => { a.style.display = 'none'; cb && cb(); }, 1300); }
+
+// ───────── 홈 (B) ─────────
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.tab = b.dataset.g; save(); renderHome(); });
+function renderHome() {
+  const g = S.tab, td = S.daily[TODAY] || {};
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
+  $('streak').textContent = '🔥 ' + streak();
+  const dateCard = `<div class="d" style="color:#f06a4a"><div><span>${MON[now.getMonth()]}</span><b>${now.getDate()}</b></div></div>`;
+  if (g === 'wl') {
+    $('todayBox').innerHTML = `<div class="today wl"><div class="lab">TODAY · ${WDN[now.getDay()]} ${MON[now.getMonth()]} ${now.getDate()}</div>
+      <div class="trow ${td.date ? 'ok' : ''}">${dateCard}<div><h3>Today's Date</h3><p>Leave ${MON[now.getMonth()]} · ${now.getDate()} · ${WDN[now.getDay()]}</p></div><button data-daily="date" style="color:#f06a4a">${td.date ? '✓ Done' : 'Play'}</button></div>
+      <div class="trow ${td.word ? 'ok' : ''}"><div class="d" style="font-size:26px">🔤</div><div><h3>Today's Word</h3><p>Find the hidden word</p></div><button data-daily="word" style="color:#f06a4a">${td.word ? '✓ Done' : 'Play'}</button></div></div>`;
+  } else {
+    $('todayBox').innerHTML = `<div class="today pp"><div class="lab">TODAY · ${WDN[now.getDay()]} ${MON[now.getMonth()]} ${now.getDate()}</div>
+      <div class="trow ${td.pp ? 'ok' : ''}"><div class="d"><span class="ic" style="width:38px;height:38px;${pick(7)}"></span></div><div><h3>Today's Garden</h3><p>8 × 11 · make every flower bloom</p></div><button data-daily="pp" style="color:#2f9d6a">${td.pp ? '✓ Done' : 'Play'}</button></div></div>`;
+  }
+  $('todayBox').querySelectorAll('[data-daily]').forEach(b => b.onclick = () => playDaily(b.dataset.daily, TODAY));
+  // 달력
+  $('mtitle').textContent = `${MONTH_FULL[now.getMonth()]} ${now.getFullYear()}`;
+  const y = now.getFullYear(), m = now.getMonth(), first = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate();
+  let h = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<div class="h">${x}</div>`).join('');
+  for (let i = 0; i < first; i++) h += '<div class="day out"></div>';
+  let solvedDays = 0;
+  for (let d = 1; d <= dim; d++) {
+    const k = dk(new Date(y, m, d)), o = S.daily[k] || {};
+    const n = g === 'wl' ? (o.date ? 1 : 0) + (o.word ? 1 : 0) : (o.pp ? 2 : 0);
+    if (n) solvedDays++;
+    let c = n === 2 ? 'done' : n === 1 ? 'half' : '';
+    if (k === TODAY) c += ' now'; else if (k < TODAY && !n) c = 'miss';
+    h += `<button class="day ${c}" data-k="${k}">${d}</button>`;
+  }
+  $('cal').innerHTML = h;
+  $('cal').querySelectorAll('.day.miss,.day.half:not(.now)').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    fakeAd('Rewarded ad', () => {
+      if (g === 'pp') return playDaily('pp', k);
+      const o = S.daily[k] || {}; playDaily(o.date ? 'word' : 'date', k);
+    });
+  });
+  $('legend').innerHTML = g === 'wl'
+    ? '<span><i style="background:#6cc06a"></i>Date + Word</span><span><i style="background:#b8e2a6"></i>One of two</span><span><i style="background:#efe6d8"></i>Missed · ▶ replay with ad</span>'
+    : '<span><i style="background:#6cc06a"></i>Solved</span><span><i style="background:#efe6d8"></i>Missed · ▶ replay with ad</span>';
+  const [a, t] = gameTotal(g);
+  $('toPacks').innerHTML = `<div class="ico">${GAMES[g].icon}</div><div><b>All ${GAMES[g].name} levels</b><small>${a} / ${t} solved · 5 packs</small></div><div class="go">›</div>`;
+  const goal = 20;
+  $('badge').innerHTML = `<div class="medal"><span class="ic" style="width:30px;height:30px;${pick(g === 'wl' ? 3 : 1)}"></span></div><div style="flex:1"><b>${MONTH_FULL[m]} badge</b><p>Solve on ${goal} days this month</p><div class="bar"><i style="width:${Math.min(100, solvedDays / goal * 100)}%"></i></div></div><div style="font-weight:900;color:#8a7d6c">${solvedDays}/${goal}</div>`;
+}
+$('toPacks').onclick = () => show('packs');
+
+// ───────── 묶음 (C) ─────────
+let openPack = null;
+$('pBack').onclick = () => show('home');
+function renderPacks() {
+  const g = S.tab, G = GAMES[g], [a, t] = gameTotal(g);
+  $('pTitle').textContent = G.name; $('pCount').textContent = `${a} / ${t}`;
+  if (openPack === null) openPack = G.packs.findIndex((p, i) => packOpen(g, i) && packDone(g, p) < p.lv);
+  $('packList').innerHTML = G.packs.map((p, i) => {
+    const done = packDone(g, p), open = packOpen(g, i), full = done >= p.lv;
+    let h = `<div class="pack ${open ? '' : 'lock'}" data-i="${i}">`;
+    if (full) h += '<div class="tag">✓ CLEAR</div>';
+    h += `<div class="row"><div class="pi" style="background:${p.col}33"><span class="ic" style="width:36px;height:36px;${pick(p.ic)}"></span></div>
+      <div><h3>${p.n}<span class="dots">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= p.dif ? 'f' : ''}"></i>`).join('')}</span></h3><div class="sub">${p.s}</div></div>
+      ${full ? '' : `<div class="cnt">${open ? done + '/' + p.lv : '🔒'}</div>`}</div>`;
+    if (open) h += `<div class="bar"><i style="width:${done / p.lv * 100}%;background:${p.col}"></i></div>`;
+    if (open && openPack === i) {
+      h += '<div class="lv">';
+      for (let l = 1; l <= p.lv; l++) {
+        const st = l <= done ? 'ok' : l === done + 1 ? 'c' : '';
+        const mk = g === 'wl' ? `<i>${l % 2 ? '📅' : '🔤'}</i>` : '';
+        h += `<button class="${st}" data-l="${l}" ${l > done + 1 ? 'disabled' : ''}>${l <= done + 1 ? l : ''}${l <= done + 1 ? mk : ''}</button>`;
+      }
+      h += '</div>';
+    }
+    if (!open) { const prev = G.packs[i - 1]; h += `<div class="unlock"><span>Finish ${Math.ceil(prev.lv * UNLOCK_AT)} ${prev.n} levels</span><button data-un="${i}">▶ Unlock now</button></div>`; }
+    return h + '</div>';
+  }).join('');
+  $('packList').querySelectorAll('.pack').forEach(el => el.onclick = e => {
+    const i = +el.dataset.i;
+    if (e.target.dataset.un) { fakeAd('Rewarded ad', () => { S.unlocked[g + G.packs[i].id] = 1; save(); openPack = i; renderPacks(); toast(`${G.packs[i].n} unlocked!`); }); return; }
+    if (e.target.dataset.l) { playLevel(g, i, +e.target.dataset.l); return; }
+    if (!packOpen(g, i)) return;
+    openPack = openPack === i ? -1 : i; renderPacks();
+  });
+}
+
+// ───────── 플레이 ─────────
+let ctx = null;
+function levelUrl(g, i, l) {
+  const p = GAMES[g].packs[i], seed = (i + 1) * 1000 + l, f = (l - 1) / Math.max(1, p.lv - 1);
+  const title = encodeURIComponent(`${p.n} · ${l}`);
+  if (g === 'pp') return `/games/pipe-link/?embed=1&lang=en&testads=1&theme=garden&cols=${p.size[0]}&rows=${p.size[1]}&seed=${seed}&title=${title}`;
+  if (l % 2) { const [k, a, b] = p.cal; return `/games/calendar-puzzle/?embed=1&lang=en&testads=1&mode=cal&k=${k}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`; }
+  const [len, a, b] = p.word; return `/games/calendar-puzzle/?embed=1&lang=en&testads=1&mode=word&len=${len}&place=${lerp(a, b, f)}&seed=${seed}&title=${title}`;
+}
+function playLevel(g, i, l) { ctx = { kind: 'level', g, i, l }; back = 'packs'; $('frame').src = levelUrl(g, i, l); show('play'); }
+function playDaily(which, k) {
+  ctx = { kind: 'daily', which, k }; back = 'home';
+  const d = new Date(k + 'T12:00:00'), lab = encodeURIComponent(k === TODAY ? (which === 'word' ? "Today's Word" : which === 'date' ? "Today's Date" : "Today's Garden") : `${MON[d.getMonth()]} ${d.getDate()}`);
+  if (which === 'pp') { const seed = +k.replace(/-/g, '') * 7 + 3; $('frame').src = `/games/pipe-link/?embed=1&lang=en&testads=1&theme=garden&cols=8&rows=11&seed=${seed}&next=0&title=${lab}`; }
+  else $('frame').src = `/games/calendar-puzzle/?embed=1&lang=en&testads=1&mode=${which === 'word' ? 'word' : 'cal'}&lv=today&date=${k}&next=0&title=${lab}`;
+  show('play');
+}
+addEventListener('message', e => {
+  const m = e.data; if (!m || !m.pb || !ctx) return;
+  if (m.type === 'solved') {
+    if (ctx.kind === 'level') { const p = GAMES[ctx.g].packs[ctx.i]; S.done[ctx.g][p.id] = Math.max(S.done[ctx.g][p.id] || 0, ctx.l); }
+    else { const o = S.daily[ctx.k] || (S.daily[ctx.k] = {}); o[ctx.which] = 1; }
+    save();
+  } else if (m.type === 'back') { show(back); }
+  else if (m.type === 'next' && ctx.kind === 'level') {
+    const p = GAMES[ctx.g].packs[ctx.i];
+    if (ctx.l >= p.lv) { show('packs'); return; }
+    S.nexts = (S.nexts || 0) + 1; save();
+    const go = () => playLevel(ctx.g, ctx.i, ctx.l + 1);
+    if (S.nexts % 3 === 0) fakeAd('Interstitial ad', go); else go();
+  }
+});
+
+window.__pb = { get S() { return S; }, show, playLevel, playDaily, reset() { localStorage.removeItem(KEY); location.reload(); } };
+const q = new URLSearchParams(location.search);
+if (q.get('tab')) S.tab = q.get('tab');
+show(q.get('view') || 'home');
+</script>
+</body>
+</html>

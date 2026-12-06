@@ -180,6 +180,26 @@ let last = performance.now();
 function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); last = t; if (P) { for (let i = 0; i < P.ang.length; i++) { const d = P.ang[i] - vis[i]; vis[i] = Math.abs(d) < 0.5 ? P.ang[i] : vis[i] + d * Math.min(1, dt * 18); } if (P.pulse > 0) P.pulse = Math.max(0, P.pulse - dt); for (const [k, v] of P.glow) { if (v <= dt) P.glow.delete(k); else P.glow.set(k, v - dt); } if (!P.done) $('tm').textContent = fmt((t - P.t0) / 1000); } draw(t / 1000, dt); }
 streakText(); start('m', true); requestAnimationFrame(loop);
 if (!store.seen) { store.seen = 1; saveStore(); $('help').onclick(); }
+// ---------- 앱(퍼즐 모음)에서 열 때: ?embed=1&lang=en&cols=&rows=&seed=&theme=&title= ----------
+(function () { const Q = new URLSearchParams(location.search); if (Q.get('embed') !== '1') return;
+  const tell = (m) => { try { parent.postMessage(Object.assign({ pb: 1 }, m), '*'); } catch (e) {} };
+  $('theme').style.display = 'none'; $('bar').style.display = 'none'; $('ov').hidden = true;
+  $('back').textContent = '‹'; $('back').onclick = () => tell({ type: 'back' });
+  $('date').textContent = Q.get('title') || 'Pipes';
+  $('sub').innerHTML = '&nbsp;'; $('pc').style.display = 'none';
+  setTheme(Q.get('theme') || 'garden');
+  const cols = +Q.get('cols') || 8, rows = +Q.get('rows') || 11, seed = +Q.get('seed') || 1;
+  trainRun = null; rocket = null; bloom.clear(); build(cols, rows, seed, false); for (let i = 0; i < P.ang.length; i++) vis[i] = P.ang[i]; layout();
+  $('hint').innerHTML = '💡 Hint <b id="hn"></b>';
+  hud = function () { const n = P.cols * P.rows; $('hn').textContent = hints > 0 ? hints : (AdBridge.enabled ? '📺' : 0); $('mv').textContent = `${P.moves} turns`; $('pc').textContent = `${P.conn.size}/${n} connected`; }; hud();
+  const next = Q.get('next') !== '0';
+  win = function () { const sec = (performance.now() - P.t0) / 1000; tell({ type: 'solved', sec: Math.round(sec), hints: P.hints || 0 });
+    $('ov').innerHTML = `<div class="card"><h2>🌷 All connected!</h2><p>${fmt(sec)} · ${P.moves} turns${P.hints ? ` · ${P.hints} hint${P.hints > 1 ? 's' : ''}` : ''}</p>${next ? '<button class="btn" id="nx">Next level</button>' : ''}<button class="btn" id="bk" style="background:#e8e4dc;color:#444">${next ? 'Levels' : 'Back home'}</button></div>`; $('ov').hidden = false;
+    if (next) $('nx').onclick = () => tell({ type: 'next' }); $('bk').onclick = () => tell({ type: 'back' }); };
+  askAd = function () { const can = AdBridge.enabled; $('ov').innerHTML = `<div class="card"><h2>Out of hints</h2><p>${can ? 'Watch a short ad to get 3 more hints.' : 'You get 3 new hints tomorrow.'}</p>${can ? '<button class="btn" id="adw">📺 Watch ad · +3 hints</button>' : ''}<button class="btn" id="cl" style="background:#e8e4dc;color:#444">Close</button></div>`; $('ov').hidden = false; $('cl').onclick = () => ($('ov').hidden = true);
+    if (can) $('adw').onclick = async () => { $('adw').disabled = true; $('adw').textContent = 'Playing ad…'; const ok = await AdBridge.show(); if (ok) { hints += 3; saveHints(); hud(); $('ov').hidden = true; } }; };
+  $('help').onclick = () => { $('ov').innerHTML = `<div class="card"><h2>How to play</h2><p><b>Tap</b> a tile to turn it clockwise.<br><b>Hold</b> to turn it back.<br>Connect <b>every pipe</b> to the fountain so all the flowers bloom.<br>Stuck? Use <b>💡 Hint</b> (3 a day).</p><button class="btn" id="ok">Got it</button></div>`; $('ov').hidden = false; $('ok').onclick = () => ($('ov').hidden = true); };
+})();
 window.__pl = { get P() { return P; }, tap, solve() { for (let i = 0; i < P.rot.length; i++) { P.ang[i] += ((4 - P.rot[i]) % 4) * 90; P.rot[i] = 0; } flood(); if (solved()) { P.done = true; P.pulse = 1; if (theme === 'space') rocket = { t: 0 }; setTimeout(win, theme === 'classic' ? 900 : 1500); } hud(); }, start };
 </script>
 </body>
