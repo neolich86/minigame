@@ -65,14 +65,22 @@ const MENUS = [
 // ───────── 화면 ─────────
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const VW = 390; let VH = 800, SC = 1, DPR = 1, L = {};
+// 보이는 높이: 주소창·하단 바를 뺀 작은 뷰포트(100svh)와 아래 안전 영역을 반영
+const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100svh;padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none'; document.body.appendChild(probe);
+const MINH = 720;
 function resize() {
   DPR = Math.min(2.5, devicePixelRatio || 1);
-  const w = Math.min(innerWidth, innerHeight * 0.62);
-  SC = w / VW; VH = Math.max(760, innerHeight / SC);
-  cv.width = w * DPR; cv.height = innerHeight * DPR; cv.style.width = w + 'px'; cv.style.height = innerHeight + 'px';
-  const cusY = 48, cusH = 240, grillY = cusY + cusH, grillH = 126, boardY = grillY + grillH + 6, boardH = 150, binY = boardY + boardH + 8;
+  const svh = probe.offsetHeight ? probe.clientHeight - (parseFloat(getComputedStyle(probe).paddingBottom) || 0) : innerHeight;
+  const safeB = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+  const H = Math.max(300, Math.min(innerHeight, svh || innerHeight) - safeB);
+  SC = Math.min(innerWidth / VW, H / MINH); VH = H / SC;
+  const w = VW * SC;
+  cv.width = Math.round(w * DPR); cv.height = Math.round(H * DPR); cv.style.width = w + 'px'; cv.style.height = H + 'px';
+  const binH = 2 * 70 + 6, grillH = 126, boardH = 150;
+  const cusY = 48, cusH = Math.max(200, VH - (cusY + grillH + 6 + boardH + 8 + binH + 8)), grillY = cusY + cusH, boardY = grillY + grillH + 6, binY = boardY + boardH + 8;
   L = { cusY, cusH, grillY, grillH, boardY, boardH, binY, binH: VH - binY - 8 };
 }
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 addEventListener('resize', resize);
 
 // ───────── 상태 ─────────
@@ -275,12 +283,12 @@ function drawCustomers(tm) {
   D.cust.forEach((c, i) => {
     if (!c) return;
     const x = laneX(i), enter = Math.min(1, c.t * 3), lv = c.leaving ? Math.min(1, (c.leaving - 1) * 2.5) : 0;
-    const bob = (Math.floor(tm / 400 + i) % 2) * P, yb = L.cusY + L.cusH + 24 + snap((1 - enter) * 60 + lv * 60);
+    const bob = (Math.floor(tm / 400 + i) % 2) * P, yb = L.cusY + L.cusH - 12 + snap((1 - enter) * 40 + lv * 40);
     ctx.save(); ctx.globalAlpha = enter * (1 - lv);
-    spr(FACES[c.fi][0], x, yb - bob, 7);
+    spr(FACES[c.fi][0], x, yb - bob, L.cusH >= 260 ? 5 : 4);
     const items = [...c.m.fill, 'sauce'], rows = Math.ceil(items.length / 4), pic = rows === 1;
-    const bw = 114, bh = 24 + (pic ? 44 : 0) + rows * 27 + 16, bx = x - bw / 2, by = L.cusY + L.cusH - 98 - bh, focus = i === focusIdx();
-    if (c.leaving && c.mood) { spr(c.mood > 0 ? 'heart_emote_bubble' : 'angry_scribble_bubble', x, by + 96, 5); }
+    const bw = 114, bh = 24 + (pic ? 44 : 0) + rows * 27 + 16, bx = x - bw / 2, by = L.cusY + L.cusH - 90 - bh, focus = i === focusIdx();
+    if (c.leaving && c.mood) { spr(c.mood > 0 ? 'heart_emote_bubble' : 'angry_scribble_bubble', x, L.cusY + L.cusH - 82, 4); }
     else if (!c.leaving) {
       if (focus) { R(bx - P * 2, by - P * 2, bw + P * 4, bh + P * 4, '#ffcf33'); text('▼ 만드는 중', x, by - 12, 10, '#ffcf33', 'center', true, '#3b2414'); }
       frame(bx, by, bw, bh, '#fffaf0');
