@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>아침 토스트 가게 (샘플)</title>
+<style>
+html,body{margin:0;height:100%;background:#3b2a20;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;margin:0 auto}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(30,18,10,.72);z-index:5}
+.card{background:#fff8ec;border-radius:20px;padding:20px 18px;width:min(330px,88vw);text-align:center;color:#3b2a20;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:0 0 6px;font-size:24px}
+.card p{margin:6px 0 14px;font-size:14px;line-height:1.55;color:#6b5546}
+.card .big{display:block;width:100%;border:0;border-radius:14px;padding:14px;font-size:17px;font-weight:900;background:#f07a3a;color:#fff;margin-top:8px;font-family:inherit;box-shadow:0 4px 0 #b8541f}
+.card .alt{background:#e9dcc8;color:#5a4636;box-shadow:0 4px 0 #c9b79e}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px;text-align:left}
+.menu div{background:#fff;border-radius:12px;padding:8px;font-size:12px;color:#6b5546;border:1px solid #efe2cf}
+.menu b{display:block;font-size:13px;color:#3b2a20}
+.menu .new{border-color:#f07a3a;box-shadow:0 0 0 2px #f07a3a33}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="ov" id="ov"><div class="card" id="card"></div></div>
+<script>
+'use strict';
+// ───────── 그림 (Fluent Emoji, MIT) ─────────
+const IMG = new Image(); IMG.src = 'a/icons.webp';
+const IC = { bread: 0, egg: 1, bacon: 2, hash: 3, ham: 4, cheese: 5, lettuce: 6, tomato: 7, sauce: 8, coin: 9, star: 10, fire: 11, sun: 12, butter: 20, rawegg: 21 };
+const FACES = [13, 14, 15, 16, 17, 18, 19];
+function icon(i, x, y, s, a = 1) { if (!IMG.complete) return; ctx.save(); ctx.globalAlpha *= a; ctx.drawImage(IMG, i * 128, 0, 128, 128, x - s / 2, y - s / 2, s, s); ctx.restore(); }
+
+// ───────── 재료 · 메뉴 ─────────
+// cook: 철판에 올려 굽는 재료(초) · 나머지는 바로 올림
+const ING = {
+  bread: { name: '식빵', icon: IC.bread, cook: 5.5, day: 1 },
+  egg: { name: '계란', icon: IC.rawegg, cook: 5, day: 1 },
+  ham: { name: '햄', icon: IC.ham, day: 1 },
+  cheese: { name: '치즈', icon: IC.cheese, day: 1 },
+  bacon: { name: '베이컨', icon: IC.bacon, cook: 5, day: 2 },
+  hash: { name: '해쉬', icon: IC.hash, cook: 6, day: 3 },
+  lettuce: { name: '양상추', icon: IC.lettuce, day: 4 },
+  tomato: { name: '토마토', icon: IC.tomato, day: 4 },
+  sauce: { name: '소스', icon: IC.sauce, day: 1 },
+  trash: { name: '버리기', day: 1 },
+};
+const MENUS = [
+  { id: 'hamcheese', name: '햄치즈 토스트', fill: ['egg', 'ham', 'cheese'], price: 3500, day: 1 },
+  { id: 'egg', name: '계란 토스트', fill: ['egg'], price: 2500, day: 1 },
+  { id: 'bacon', name: '베이컨 토스트', fill: ['egg', 'bacon', 'cheese'], price: 3900, day: 2 },
+  { id: 'hash', name: '해쉬 토스트', fill: ['egg', 'hash', 'cheese'], price: 4000, day: 3 },
+  { id: 'veggie', name: '야채 듬뿍 토스트', fill: ['egg', 'lettuce', 'tomato'], price: 3300, day: 4 },
+  { id: 'blt', name: '베이컨 야채', fill: ['egg', 'bacon', 'lettuce', 'tomato'], price: 4300, day: 5 },
+  { id: 'special', name: '사장님 스페셜', fill: ['egg', 'ham', 'bacon', 'hash', 'cheese', 'lettuce'], price: 5800, day: 6 },
+];
+const NAMES = ['직장인', '회사원 언니', '학생', '대학생', '할아버지', '할머니', '현장 반장님'];
+
+// ───────── 화면 ─────────
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const VW = 390; let VH = 800, SC = 1, DPR = 1;
+function resize() {
+  DPR = Math.min(2.5, devicePixelRatio || 1);
+  const w = Math.min(innerWidth, innerHeight * 0.62);
+  SC = w / VW; VH = Math.max(760, innerHeight / SC);
+  cv.width = w * DPR; cv.height = innerHeight * DPR; cv.style.width = w + 'px'; cv.style.height = innerHeight + 'px';
+  layout();
+}
+let L = {};
+function layout() {
+  const top = 0, cusH = 230;
+  const grillY = top + 50 + cusH + 4, grillH = 128;
+  const boardY = grillY + grillH + 10, boardH = 150;
+  const binY = boardY + boardH + 10, binH = VH - binY - 10;
+  L = { cusY: 50, cusH, grillY, grillH, boardY, boardH, binY, binH };
+}
+addEventListener('resize', resize);
+
+// ───────── 상태 ─────────
+const q = new URLSearchParams(location.search);
+let D = null; // 하루 상태
+const S = { day: +(q.get('day') || 1), money: 0 };
+const BINS = () => [['bread', 'egg', 'bacon', 'hash', 'ham'], ['cheese', 'lettuce', 'tomato', 'sauce', 'trash']];
+const unlocked = k => ING[k].day <= S.day;
+const menusToday = () => MENUS.filter(m => m.day <= S.day);
+function newDay() {
+  D = {
+    t: 0, len: 150, earned: 0, served: 0, lost: 0, tips: 0,
+    cust: [null, null, null], next: 1.2,
+    grill: [null, null, null, null], // {k, t}
+    board: null, // {fill:[], sauce:false}
+    fly: [], pops: [], msg: null, over: false,
+  };
+}
+
+// ───────── 손님 ─────────
+function spawn() {
+  const lanes = [0, 1, 2].filter(i => !D.cust[i]); if (!lanes.length) return;
+  const lane = lanes[Math.floor(Math.random() * lanes.length)];
+  const ms = menusToday(); const w = ms.map((m, i) => m.day === S.day ? 2.2 : 1); // 새 메뉴는 자주
+  let r = Math.random() * w.reduce((a, b) => a + b), m = ms[0];
+  for (let i = 0; i < ms.length; i++) { r -= w[i]; if (r <= 0) { m = ms[i]; break; } }
+  const noSauce = S.day >= 2 && Math.random() < 0.2;
+  const fi = Math.floor(Math.random() * FACES.length);
+  const pat = Math.max(26, 42 - S.day * 1.5) + m.fill.length * 3;
+  D.cust[lane] = { m, sauce: !noSauce, face: FACES[fi], who: NAMES[fi], pat, left: pat, t: 0, mood: 0, leaving: 0 };
+}
+
+// ───────── 행동 ─────────
+function flash(text, col = '#c0392b') { D.msg = { text, t: 1.6, col }; }
+function tapBin(k) {
+  if (D.over) return;
+  if (!unlocked(k)) { flash(`${ING[k].name}은(는) ${ING[k].day}일차부터!`); return; }
+  if (k === 'trash') { if (D.board) { D.board = null; flash('버렸어요', '#7a6655'); } return; }
+  const g = ING[k];
+  if (g.cook) {
+    const i = D.grill.indexOf(null);
+    if (i < 0) { flash('철판이 꽉 찼어요'); return; }
+    D.grill[i] = { k, t: 0 }; puff(grillPos(i).x, grillPos(i).y, '#fff8'); return;
+  }
+  if (!D.board) { flash('구운 식빵부터 올려요'); return; }
+  if (k === 'sauce') { if (D.board.sauce) { flash('소스는 이미 뿌렸어요'); return; } D.board.sauce = true; D.board.bump = .25; return; }
+  if (D.board.fill.length >= 7) { flash('너무 높아요!'); return; }
+  D.board.fill.push(k); D.board.bump = .25;
+}
+function cookState(it) { const c = ING[it.k].cook; return it.t < c ? 0 : it.t < c + 4.5 ? 1 : 2; } // 0 굽는중 1 다됨 2 탐
+function tapGrill(i) {
+  const it = D.grill[i]; if (!it) return;
+  const st = cookState(it);
+  if (st === 0) { flash('아직 덜 익었어요'); return; }
+  if (st === 2) { D.grill[i] = null; flash('타 버렸어요…', '#7a6655'); return; }
+  if (it.k === 'bread') {
+    if (D.board) { flash('도마에 이미 빵이 있어요'); return; }
+    D.board = { fill: [], sauce: false, bump: .3 };
+  } else {
+    if (!D.board) { flash('구운 식빵부터 올려요'); return; }
+    if (D.board.fill.length >= 7) { flash('너무 높아요!'); return; }
+    D.board.fill.push(it.k); D.board.bump = .25;
+  }
+  D.grill[i] = null;
+}
+const sameFill = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+function finish() {
+  if (!D.board) { flash('구운 식빵부터 올려요'); return; }
+  if (!D.board.fill.length) { flash('속재료를 올려 주세요'); return; }
+  const b = D.board;
+  let best = -1, bl = 1e9;
+  D.cust.forEach((c, i) => { if (c && !c.leaving && sameFill(c.m.fill, b.fill) && c.sauce === b.sauce && c.left < bl) { best = i; bl = c.left; } });
+  if (best < 0) { flash('주문과 맞는 손님이 없어요'); return; }
+  const c = D.cust[best], ratio = c.left / c.pat;
+  const tip = ratio > .66 ? 1000 : ratio > .33 ? 500 : 0;
+  const gain = c.m.price + tip;
+  D.earned += gain; D.tips += tip; D.served++; S.money += gain;
+  D.fly.push({ fill: b.fill.slice(), sauce: b.sauce, x: L.bx, y: L.by, tx: laneX(best), ty: L.cusY + 150, t: 0 });
+  c.leaving = 1; c.mood = tip ? 2 : 1; c.paid = gain;
+  D.pops.push({ x: laneX(best), y: L.cusY + 130, text: `+${gain.toLocaleString()}원${tip ? ' 팁!' : ''}`, t: 0 });
+  D.board = null;
+}
+
+// ───────── 갱신 ─────────
+let parts = [];
+function puff(x, y, col) { for (let i = 0; i < 6; i++) parts.push({ x, y, vx: (Math.random() - .5) * 30, vy: -20 - Math.random() * 30, t: 0, col }); }
+function update(dt) {
+  if (!D || D.over) return;
+  D.t += dt;
+  if (D.t < D.len) { D.next -= dt; if (D.next <= 0) { spawn(); D.next = Math.max(3.5, 8 - S.day * .5) + Math.random() * 3; } }
+  D.cust.forEach((c, i) => {
+    if (!c) return; c.t += dt;
+    if (c.leaving) { c.leaving += dt; if (c.leaving > 1.6) D.cust[i] = null; return; }
+    c.left -= dt;
+    if (c.left <= 0) { c.leaving = 1; c.mood = -1; D.lost++; D.pops.push({ x: laneX(i), y: L.cusY + 130, text: '흥!', t: 0, col: '#c0392b' }); }
+  });
+  D.grill.forEach(it => { if (it) { it.t += dt; if (Math.random() < dt * 3) { const p = grillPos(D.grill.indexOf(it)); parts.push({ x: p.x + (Math.random() - .5) * 40, y: p.y - 10, vx: 0, vy: -18, t: 0, col: cookState(it) === 2 ? '#3338' : '#fff6' }); } } });
+  if (D.board && D.board.bump > 0) D.board.bump -= dt;
+  D.fly.forEach(f => f.t += dt * 1.6); D.fly = D.fly.filter(f => f.t < 1);
+  D.pops.forEach(p => p.t += dt); D.pops = D.pops.filter(p => p.t < 1.4);
+  parts.forEach(p => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; }); parts = parts.filter(p => p.t < 1);
+  if (D.msg) { D.msg.t -= dt; if (D.msg.t <= 0) D.msg = null; }
+  if (D.t >= D.len && D.cust.every(c => !c)) endDay();
+}
+
+// ───────── 그리기: 토스트 층 (옆모습) ─────────
+const LAYER = { egg: 13, ham: 6, bacon: 8, cheese: 5, hash: 13, lettuce: 9, tomato: 8 };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function drawBread(cx, y, w, top, toast = 1) {
+  const h = w * 0.2;
+  const g = ctx.createLinearGradient(0, y - h, 0, y);
+  g.addColorStop(0, top ? '#d99a4e' : '#e8b56d'); g.addColorStop(1, top ? '#b8732f' : '#c98a42');
+  ctx.fillStyle = g; rr(cx - w / 2, y - h, w, h, top ? [h * .9, h * .9, h * .25, h * .25] : h * .3); ctx.fill();
+  ctx.fillStyle = '#f6dfae'; rr(cx - w / 2 + w * .05, y - h + h * (top ? .45 : .25), w * .9, h * .35, h * .15); ctx.fill();
+  ctx.strokeStyle = 'rgba(110,60,20,.35)'; ctx.lineWidth = Math.max(1, w * .012);
+  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(cx + i * w * .16 - w * .04, y - h * .15); ctx.lineTo(cx + i * w * .16 + w * .04, y - h * .85); ctx.stroke(); }
+  return h;
+}
+function drawLayer(k, cx, y, w) {
+  const s = w / 170, h = LAYER[k] * s * 1.6, x0 = cx - w * .5;
+  if (k === 'egg') {
+    ctx.fillStyle = '#fff6e0'; rr(x0 - w * .03, y - h, w * 1.06, h, h * .5); ctx.fill();
+    ctx.fillStyle = '#ffcf3d'; rr(x0 + w * .04, y - h * .9, w * .92, h * .8, h * .4); ctx.fill();
+    ctx.fillStyle = '#79b84a'; for (let i = 0; i < 9; i++) { ctx.fillRect(x0 + w * (.08 + i * .1), y - h * (.35 + (i % 3) * .15), w * .04, h * .14); }
+  } else if (k === 'ham') {
+    ctx.fillStyle = '#f19aa6'; rr(x0 - w * .02, y - h, w * 1.04, h, h * .5); ctx.fill();
+    ctx.fillStyle = '#f7c2c9'; ctx.fillRect(x0 + w * .05, y - h * .7, w * .9, h * .25);
+  } else if (k === 'bacon') {
+    ctx.fillStyle = '#b5462e'; ctx.beginPath(); ctx.moveTo(x0 - w * .03, y);
+    for (let i = 0; i <= 12; i++) ctx.lineTo(x0 - w * .03 + w * 1.06 * i / 12, y - h + Math.sin(i * 1.4) * h * .25);
+    ctx.lineTo(x0 + w * 1.03, y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#f2c7a6'; ctx.lineWidth = h * .22; ctx.beginPath();
+    for (let i = 0; i <= 12; i++) { const xx = x0 + w * i / 12, yy = y - h * .5 + Math.sin(i * 1.4) * h * .15; i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); } ctx.stroke();
+  } else if (k === 'cheese') {
+    ctx.fillStyle = '#ffc928'; ctx.fillRect(x0 - w * .04, y - h, w * 1.08, h);
+    ctx.beginPath(); ctx.moveTo(x0 + w * .12, y); ctx.lineTo(x0 + w * .18, y + h * 2.4); ctx.lineTo(x0 + w * .24, y); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x0 + w * .78, y); ctx.lineTo(x0 + w * .85, y + h * 1.8); ctx.lineTo(x0 + w * .92, y); ctx.fill();
+  } else if (k === 'hash') {
+    ctx.fillStyle = '#d99b3c'; rr(x0 + w * .03, y - h, w * .94, h, h * .45); ctx.fill();
+    ctx.fillStyle = '#f2c46a'; for (let i = 0; i < 14; i++) ctx.fillRect(x0 + w * (.07 + (i * .37 % 1) * .85), y - h * (.25 + (i % 3) * .22), w * .05, h * .12);
+  } else if (k === 'lettuce') {
+    ctx.fillStyle = '#7cc243'; ctx.beginPath(); ctx.moveTo(x0 - w * .06, y);
+    for (let i = 0; i <= 16; i++) ctx.lineTo(x0 - w * .06 + w * 1.12 * i / 16, y - h * (i % 2 ? 1 : .45));
+    ctx.lineTo(x0 + w * 1.06, y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#b6e07a'; ctx.fillRect(x0, y - h * .4, w, h * .18);
+  } else if (k === 'tomato') {
+    for (let i = 0; i < 3; i++) { const tx = x0 + w * (.04 + i * .33); ctx.fillStyle = '#e0412d'; rr(tx, y - h, w * .3, h, h * .5); ctx.fill(); ctx.fillStyle = '#ffb199'; ctx.fillRect(tx + w * .06, y - h * .6, w * .18, h * .22); }
+  }
+  return h;
+}
+function drawSauce(cx, y, w) {
+  ctx.strokeStyle = '#a8442a'; ctx.lineWidth = Math.max(2, w * .03); ctx.lineJoin = 'round'; ctx.beginPath();
+  for (let i = 0; i <= 10; i++) { const xx = cx - w * .45 + w * .9 * i / 10, yy = y + (i % 2 ? -w * .03 : w * .01); i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); } ctx.stroke();
+}
+function drawToast(cx, y, w, fill, sauce, topBread = false) {
+  y -= drawBread(cx, y, w, false);
+  for (const k of fill) y -= drawLayer(k, cx, y, w * .96) * .92;
+  if (sauce) drawSauce(cx, y, w);
+  if (topBread) y -= drawBread(cx, y - 2, w, true);
+  return y;
+}
+
+// ───────── 그리기: 장면 ─────────
+const laneX = i => [72, 195, 318][i];
+function grillPos(i) { const w = (VW - 40) / 4; return { x: 20 + w * i + w / 2, y: L.grillY + L.grillH / 2 + 6, w }; }
+function drawShop(tm) {
+  // 하늘·거리
+  const g = ctx.createLinearGradient(0, 0, 0, L.cusY + L.cusH);
+  g.addColorStop(0, '#ffd9a0'); g.addColorStop(1, '#fbe9cf'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, L.cusY + L.cusH);
+  ctx.fillStyle = '#e8cfa8'; for (let i = 0; i < 5; i++) { ctx.fillRect(i * 84 - 10, L.cusY + 24 + (i % 2) * 14, 70, 140); }
+  ctx.fillStyle = '#f5e2c4'; for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) ctx.fillRect(i * 84 + 2 + (j % 2) * 30, L.cusY + 40 + (i % 2) * 14 + (j >> 1) * 40, 18, 22);
+  icon(IC.sun, 340, 40, 46, .9);
+  // 차양
+  const aw = 26; for (let i = 0; i * aw < VW + aw; i++) { ctx.fillStyle = i % 2 ? '#fff6e6' : '#f07a3a'; ctx.beginPath(); ctx.moveTo(i * aw, 0); ctx.lineTo(i * aw + aw, 0); ctx.lineTo(i * aw + aw, 34); ctx.arc(i * aw + aw / 2, 34, aw / 2, 0, Math.PI); ctx.fill(); }
+}
+function drawHUD() {
+  ctx.fillStyle = 'rgba(59,42,32,.88)'; rr(8, 40, VW - 16, 34, 12); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '900 15px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(`☀️ ${S.day}일차`, 18, 57);
+  const p = Math.min(1, D.t / D.len); ctx.fillStyle = 'rgba(255,255,255,.18)'; rr(100, 51, 150, 12, 6); ctx.fill();
+  ctx.fillStyle = p > .85 ? '#ff8a5c' : '#ffd36b'; rr(100, 51, 150 * (1 - p), 12, 6); ctx.fill();
+  icon(IC.coin, 270, 57, 22); ctx.textAlign = 'right'; ctx.fillStyle = '#ffe6a6'; ctx.fillText(D.earned.toLocaleString() + '원', VW - 18, 57);
+}
+function drawCustomers(tm) {
+  D.cust.forEach((c, i) => {
+    if (!c) return;
+    const x = laneX(i), enter = Math.min(1, c.t * 3), lv = c.leaving ? Math.min(1, (c.leaving - 1) * 2.5) : 0;
+    const yb = L.cusY + L.cusH - 4 + (1 - enter) * 40 + lv * 30;
+    ctx.save(); ctx.globalAlpha = enter * (1 - lv);
+    // 몸통 + 얼굴
+    icon(c.face, x, yb - 62 + Math.sin(tm / 400 + i) * 1.5, 118);
+    if (!c.leaving || c.mood) {
+      // 주문 말풍선
+      const bw = 112, bh = 112, bx = x - bw / 2, by = L.cusY + 34;
+      ctx.fillStyle = '#fff'; rr(bx, by, bw, bh, 14); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - 8, by + bh); ctx.lineTo(x, by + bh + 10); ctx.lineTo(x + 8, by + bh); ctx.fill();
+      if (c.leaving) {
+        ctx.font = '900 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(c.mood === 2 ? '😍' : c.mood === 1 ? '😊' : '😠', x, by + bh / 2);
+      } else {
+        ctx.fillStyle = '#3b2a20'; ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(c.m.name, x, by + 7);
+        const ty = drawToast(x, by + 84, 62, c.m.fill, c.sauce, true);
+        if (!c.sauce) { ctx.fillStyle = '#c0392b'; ctx.font = '800 10px sans-serif'; ctx.fillText('소스 빼고!', x, by + 89); }
+        else { ctx.fillStyle = '#9b7b5e'; ctx.font = '700 10px sans-serif'; ctx.fillText(c.m.fill.map(k => ING[k].name).join('·'), x, by + 89); }
+        // 인내심
+        const r = c.left / c.pat; ctx.fillStyle = '#eee3d2'; rr(bx + 10, by + bh - 9, bw - 20, 5, 3); ctx.fill();
+        ctx.fillStyle = r > .5 ? '#6cc06a' : r > .25 ? '#f3b33d' : '#e45b45'; rr(bx + 10, by + bh - 9, (bw - 20) * r, 5, 3); ctx.fill();
+      }
+    }
+    ctx.restore();
+  });
+}
+function drawCounter() {
+  const y = L.grillY - 6;
+  const g = ctx.createLinearGradient(0, y, 0, VH); g.addColorStop(0, '#8a5a3a'); g.addColorStop(1, '#5e3c26'); ctx.fillStyle = g; ctx.fillRect(0, y, VW, VH - y);
+  ctx.fillStyle = '#a7714b'; ctx.fillRect(0, y, VW, 8);
+}
+function drawGrill(tm) {
+  ctx.fillStyle = '#2e2e33'; rr(10, L.grillY, VW - 20, L.grillH, 14); ctx.fill();
+  const g = ctx.createLinearGradient(0, L.grillY + 8, 0, L.grillY + L.grillH - 8); g.addColorStop(0, '#5a5c63'); g.addColorStop(1, '#3d3f45');
+  ctx.fillStyle = g; rr(18, L.grillY + 8, VW - 36, L.grillH - 16, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 8; i++) ctx.fillRect(24 + i * 46, L.grillY + 12, 2, L.grillH - 24);
+  ctx.fillStyle = '#ffd36b'; ctx.font = '800 11px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('🔥 철판', 24, L.grillY + 12);
+  D.grill.forEach((it, i) => {
+    const p = grillPos(i);
+    if (!it) { ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; rr(p.x - 36, p.y - 34, 72, 68, 12); ctx.stroke(); ctx.setLineDash([]); return; }
+    const c = ING[it.k].cook, st = cookState(it), f = Math.min(1, it.t / c), burn = st === 2 ? 1 : st === 1 ? Math.max(0, (it.t - c) / 4.5) : 0;
+    drawGrillItem(it.k, p.x, p.y, f, burn, tm);
+    // 진행 링
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(p.x + 30, p.y - 26, 10, 0, 7); ctx.stroke();
+    ctx.strokeStyle = st === 0 ? '#ffd36b' : st === 1 ? '#6cd06a' : '#555'; ctx.beginPath();
+    ctx.arc(p.x + 30, p.y - 26, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (st === 0 ? f : st === 1 ? 1 - burn : 1)); ctx.stroke();
+    if (st === 1) { ctx.fillStyle = '#6cd06a'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✓', p.x + 30, p.y - 26); }
+    if (st === 1 && burn > .6 && Math.sin(tm / 90) > 0) { ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = 3; rr(p.x - 38, p.y - 36, 76, 72, 12); ctx.stroke(); }
+    if (st === 2) { ctx.fillStyle = '#fff'; ctx.font = '800 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('탔어요 · 눌러서 버리기', p.x, p.y + 40); }
+  });
+}
+function mix(a, b, t) { const pa = a.match(/\w\w/g).map(h => parseInt(h, 16)), pb = b.match(/\w\w/g).map(h => parseInt(h, 16)); return `rgb(${pa.map((v, i) => Math.round(v + (pb[i] - v) * t)).join(',')})`; }
+function cookCol(raw, done, f, burn) { return burn > 0 ? mix(done, '2a1c14', Math.min(1, burn * burn)) : mix(raw, done, f); }
+function drawGrillItem(k, x, y, f, burn, tm) {
+  if (k === 'bread') {
+    for (const dx of [-17, 17]) {
+      ctx.fillStyle = cookCol('f3dcae', 'c98a42', f, burn); rr(x + dx - 15, y - 22, 30, 42, [10, 10, 4, 4]); ctx.fill();
+      ctx.fillStyle = cookCol('fff1d6', 'e9b86c', f, burn); rr(x + dx - 11, y - 17, 22, 33, [8, 8, 3, 3]); ctx.fill();
+    }
+    if (f < 1) icon(IC.butter, x, y + 2, 22, .9 * (1 - f));
+  } else if (k === 'egg') {
+    ctx.fillStyle = cookCol('fff8e6', 'fff1cf', f, burn); ctx.beginPath(); ctx.ellipse(x, y, 34, 26, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = cookCol('ffd23a', 'ffbf2a', f, burn); ctx.beginPath(); ctx.ellipse(x, y, 28, 20, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = cookCol('8fd05a', '6aa83c', f, burn); for (let i = 0; i < 10; i++) ctx.fillRect(x - 22 + (i * 17 % 44), y - 12 + (i * 11 % 24), 6, 3);
+  } else if (k === 'bacon') {
+    for (let j = 0; j < 2; j++) {
+      ctx.fillStyle = cookCol('f08a7a', 'b5462e', f, burn); ctx.beginPath();
+      for (let i = 0; i <= 8; i++) { const xx = x - 32 + i * 8, yy = y - 12 + j * 18 + Math.sin(i * 1.3 + j) * 4; i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+      for (let i = 8; i >= 0; i--) { const xx = x - 32 + i * 8, yy = y - 2 + j * 18 + Math.sin(i * 1.3 + j) * 4; ctx.lineTo(xx, yy); }
+      ctx.fill();
+    }
+  } else if (k === 'hash') {
+    ctx.fillStyle = cookCol('f2deb0', 'd99b3c', f, burn); rr(x - 30, y - 20, 60, 40, 18); ctx.fill();
+    ctx.fillStyle = cookCol('fff1cf', 'f2c46a', f, burn); for (let i = 0; i < 10; i++) ctx.fillRect(x - 24 + (i * 13 % 48), y - 14 + (i * 7 % 26), 5, 3);
+  }
+}
+function drawBoard(tm) {
+  const bx = 132, by = L.boardY + L.boardH - 20; L.bx = bx; L.by = by;
+  ctx.fillStyle = '#d9a86a'; rr(14, L.boardY + 6, 236, L.boardH - 8, 16); ctx.fill();
+  ctx.fillStyle = '#e8bf86'; rr(20, L.boardY + 10, 224, L.boardH - 18, 13); ctx.fill();
+  ctx.fillStyle = '#c9965a'; ctx.beginPath(); ctx.arc(232, L.boardY + 24, 6, 0, 7); ctx.fill();
+  if (!D.board) {
+    ctx.fillStyle = 'rgba(110,70,40,.55)'; ctx.font = '800 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('도마', bx, L.boardY + L.boardH / 2 - 10); ctx.font = '600 11px sans-serif'; ctx.fillText('구운 식빵을 눌러 올려요', bx, L.boardY + L.boardH / 2 + 10);
+  } else {
+    const s = 1 + Math.max(0, D.board.bump) * .25;
+    ctx.save(); ctx.translate(bx, by); ctx.scale(s, 1 / s); drawToast(0, 0, 150, D.board.fill, D.board.sauce); ctx.restore();
+  }
+  // 완성 버튼
+  const fx = 258, fy = L.boardY + 8, fw = VW - 14 - fx, fh = L.boardH - 12;
+  L.fin = { x: fx, y: fy, w: fw, h: fh };
+  const ok = D.board && D.board.fill.length;
+  ctx.fillStyle = ok ? '#b8541f' : '#5e4636'; rr(fx, fy + 4, fw, fh, 16); ctx.fill();
+  ctx.fillStyle = ok ? '#f07a3a' : '#7a6152'; rr(fx, fy, fw, fh, 16); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 20px sans-serif';
+  ctx.fillText('완성!', fx + fw / 2, fy + fh / 2 + 22);
+  ctx.font = '700 11px sans-serif'; ctx.fillText('덮고 포장해서 드리기', fx + fw / 2, fy + fh / 2 + 44);
+  ctx.save(); ctx.translate(fx + fw / 2, fy + fh / 2 - 14); drawToast(0, 18, 64, ['egg', 'ham', 'cheese'], true, true); ctx.restore();
+}
+function binRect(r, c) { const cols = 5, gap = 6, w = (VW - 20 - gap * (cols - 1)) / cols, h = (L.binH - gap) / 2; return { x: 10 + c * (w + gap), y: L.binY + r * (h + gap), w, h }; }
+function drawBins() {
+  BINS().forEach((row, r) => row.forEach((k, c) => {
+    const b = binRect(r, c), on = unlocked(k), g = ING[k];
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; rr(b.x, b.y + 4, b.w, b.h, 14); ctx.fill();
+    ctx.fillStyle = k === 'trash' ? '#6b5546' : on ? (g.cook ? '#fff1dc' : '#f4fbe9') : '#7a6152'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill();
+    if (k === 'trash') { ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🗑️', b.x + b.w / 2, b.y + b.h / 2 - 8); }
+    else icon(g.icon, b.x + b.w / 2, b.y + b.h / 2 - 8, Math.min(b.w, b.h) * .58, on ? 1 : .35);
+    ctx.fillStyle = k === 'trash' ? '#fff' : on ? '#3b2a20' : '#d6c3b0'; ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(on ? g.name : `🔒 ${g.day}일차`, b.x + b.w / 2, b.y + b.h - 8);
+    if (on && g.cook) { ctx.fillStyle = '#f07a3a'; ctx.font = '900 9px sans-serif'; ctx.fillText('굽기', b.x + b.w - 14, b.y + 13); }
+  }));
+}
+function render(tm) {
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
+  ctx.clearRect(0, 0, VW, VH);
+  drawShop(tm); drawCustomers(tm); drawCounter(); drawGrill(tm); drawBoard(tm); drawBins(); drawHUD();
+  for (const f of D.fly) { const t = f.t, x = f.x + (f.tx - f.x) * t, y = f.y + (f.ty - f.y) * t - Math.sin(t * Math.PI) * 80; ctx.save(); ctx.translate(x, y); ctx.scale(1 - t * .5, 1 - t * .5); drawToast(0, 0, 150, f.fill, f.sauce, true); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(-80, -26, 160, 24); ctx.fillStyle = '#f07a3a'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TOAST', 0, -14); ctx.restore(); }
+  for (const p of parts) { ctx.globalAlpha = 1 - p.t; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, 4 + p.t * 6, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
+  for (const p of D.pops) { ctx.globalAlpha = Math.min(1, 1.4 - p.t); ctx.fillStyle = p.col || '#e07b00'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.font = '900 18px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText(p.text, p.x, p.y - p.t * 30); ctx.fillText(p.text, p.x, p.y - p.t * 30); } ctx.globalAlpha = 1;
+  if (D.msg) { ctx.globalAlpha = Math.min(1, D.msg.t * 2); ctx.fillStyle = 'rgba(40,25,15,.88)'; ctx.font = '800 14px sans-serif'; const w = ctx.measureText(D.msg.text).width + 28; rr(VW / 2 - w / 2, L.boardY - 28, w, 30, 15); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(D.msg.text, VW / 2, L.boardY - 13); ctx.globalAlpha = 1; }
+}
+
+// ───────── 입력 ─────────
+cv.addEventListener('pointerdown', e => {
+  if (!D || D.over) return;
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / SC, y = (e.clientY - r.top) / SC;
+  for (let rI = 0; rI < 2; rI++) for (let c = 0; c < 5; c++) { const b = binRect(rI, c); if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return tapBin(BINS()[rI][c]); }
+  for (let i = 0; i < 4; i++) { const p = grillPos(i); if (Math.abs(x - p.x) < p.w / 2 && Math.abs(y - p.y) < L.grillH / 2) return tapGrill(i); }
+  const f = L.fin; if (f && x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) return finish();
+});
+
+// ───────── 하루 시작 · 끝 ─────────
+const $ = id => document.getElementById(id);
+function menuCard(newOnly) {
+  return '<div class="menu">' + menusToday().map(m => `<div class="${m.day === S.day ? 'new' : ''}"><b>${m.day === S.day && S.day > 1 ? 'NEW · ' : ''}${m.name}</b>${m.fill.map(k => ING[k].name).join(' · ')}<br>${m.price.toLocaleString()}원</div>`).join('') + '</div>';
+}
+function startCard() {
+  $('card').innerHTML = `<h2>☀️ ${S.day}일차 아침</h2><p>출근길 손님들이 몰려와요!<br>식빵과 계란을 철판에 굽고, 주문대로 쌓아서 <b>완성!</b></p>${menuCard()}<button class="big" id="go">가게 열기</button>`;
+  $('ov').style.display = 'flex'; $('go').onclick = () => { $('ov').style.display = 'none'; newDay(); };
+}
+function endDay() {
+  D.over = true;
+  $('card').innerHTML = `<h2>🌙 ${S.day}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:20px;color:#e07b00">${D.earned.toLocaleString()}원</b>${D.tips ? ` (팁 ${D.tips.toLocaleString()}원)` : ''}</p><button class="big" id="nx">다음 날</button>`;
+  $('ov').style.display = 'flex'; $('nx').onclick = () => { S.day = Math.min(7, S.day + 1); startCard(); };
+}
+
+// 테스트 훅
+window.__tt = {
+  get D() { return D; }, S, update, newDay, spawn, tapBin, tapGrill, finish,
+  make(i) { const c = D.cust[i]; if (!c) return; D.board = { fill: c.m.fill.slice(), sauce: c.sauce, bump: 0 }; },
+};
+
+let last = performance.now();
+function loop(tm) { const dt = Math.min(.05, (tm - last) / 1000); last = tm; if (D) { update(dt); render(tm); } requestAnimationFrame(loop); }
+resize(); newDay(); D.over = true; render(0); startCard();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
