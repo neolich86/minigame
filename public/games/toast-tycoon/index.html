@@ -26,10 +26,10 @@ canvas{display:block;margin:0 auto}
 <script>
 'use strict';
 // ───────── 그림 (Fluent Emoji, MIT) ─────────
-const IMG = new Image(); IMG.src = 'a/icons.webp';
+const IMG = new Image(); IMG.src = '/games/toast-tycoon/a/icons.webp';
 const IC = { bread: 0, egg: 1, bacon: 2, hash: 3, ham: 4, cheese: 5, lettuce: 6, tomato: 7, sauce: 8, coin: 9, star: 10, fire: 11, sun: 12, butter: 20, rawegg: 21 };
 const FACES = [13, 14, 15, 16, 17, 18, 19];
-function icon(i, x, y, s, a = 1) { if (!IMG.complete) return; ctx.save(); ctx.globalAlpha *= a; ctx.drawImage(IMG, i * 128, 0, 128, 128, x - s / 2, y - s / 2, s, s); ctx.restore(); }
+function icon(i, x, y, s, a = 1) { if (!IMG.complete || !IMG.naturalWidth) return; ctx.save(); ctx.globalAlpha *= a; ctx.drawImage(IMG, i * 128, 0, 128, 128, x - s / 2, y - s / 2, s, s); ctx.restore(); }
 
 // ───────── 재료 · 메뉴 ─────────
 // cook: 철판에 올려 굽는 재료(초) · 나머지는 바로 올림
