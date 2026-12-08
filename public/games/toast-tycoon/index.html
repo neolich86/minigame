@@ -97,6 +97,13 @@ function spawn() {
 
 // ───────── 행동 ─────────
 function flash(text) { D.msg = { text, t: 1.6 }; }
+function focusIdx() { // 지금 만드는 주문 (직접 고르지 않았으면 가장 급한 손님)
+  const ok = i => D.cust[i] && !D.cust[i].leaving;
+  if (D.focus != null && ok(D.focus)) return D.focus;
+  let best = -1; D.cust.forEach((c, i) => { if (ok(i) && (best < 0 || c.left < D.cust[best].left)) best = i; });
+  D.focus = best >= 0 ? best : null; return best;
+}
+const orderList = c => ['bread', ...c.m.fill, 'sauce'];
 function tapBin(k) {
   if (D.over) return;
   if (!unlocked(k)) return flash(`${ING[k].name}은(는) ${ING[k].day}일차부터!`);
@@ -123,8 +130,14 @@ function finish() {
   if (!D.board) return flash('구운 식빵부터 올려요');
   if (!D.board.fill.length) return flash('속재료를 올려 주세요');
   const b = D.board; let best = -1, bl = 1e9;
-  D.cust.forEach((c, i) => { if (c && !c.leaving && sameFill(c.m.fill, b.fill) && c.sauce === b.sauce && c.left < bl) { best = i; bl = c.left; } });
-  if (best < 0) return flash('주문과 맞는 손님이 없어요');
+  const fi0 = focusIdx(), fc = D.cust[fi0];
+  if (fc && sameFill(fc.m.fill, b.fill) && fc.sauce === b.sauce) best = fi0;
+  else D.cust.forEach((c, i) => { if (c && !c.leaving && sameFill(c.m.fill, b.fill) && c.sauce === b.sauce && c.left < bl) { best = i; bl = c.left; } });
+  if (best < 0) {
+    if (fc && fc.sauce !== b.sauce && sameFill(fc.m.fill, b.fill)) return flash(fc.sauce ? '소스를 뿌려 주세요!' : '이 손님은 소스 빼고예요');
+    return flash('주문과 맞는 손님이 없어요');
+  }
+  D.focus = null;
   const c = D.cust[best], ratio = c.left / c.pat, tip = ratio > .66 ? 1000 : ratio > .33 ? 500 : 0, gain = c.m.price + tip;
   D.earned += gain; D.tips += tip; D.served++;
   D.fly.push({ fill: b.fill.slice(), sauce: b.sauce, x: L.bx, y: L.by, tx: laneX(best), ty: L.cusY + 170, t: 0 });
@@ -265,16 +278,24 @@ function drawCustomers(tm) {
     const bob = (Math.floor(tm / 400 + i) % 2) * P, yb = L.cusY + L.cusH + 24 + snap((1 - enter) * 60 + lv * 60);
     ctx.save(); ctx.globalAlpha = enter * (1 - lv);
     spr(FACES[c.fi][0], x, yb - bob, 7);
-    const bw = 114, bh = 115, bx = x - bw / 2, by = L.cusY + 24;
+    const items = [...c.m.fill, 'sauce'], rows = Math.ceil(items.length / 4), pic = rows === 1;
+    const bw = 114, bh = 24 + (pic ? 44 : 0) + rows * 27 + 16, bx = x - bw / 2, by = L.cusY + L.cusH - 98 - bh, focus = i === focusIdx();
     if (c.leaving && c.mood) { spr(c.mood > 0 ? 'heart_emote_bubble' : 'angry_scribble_bubble', x, by + 96, 5); }
     else if (!c.leaving) {
+      if (focus) { R(bx - P * 2, by - P * 2, bw + P * 4, bh + P * 4, '#ffcf33'); text('▼ 만드는 중', x, by - 12, 10, '#ffcf33', 'center', true, '#3b2414'); }
       frame(bx, by, bw, bh, '#fffaf0');
       R(x - 6, by + bh, 12, P * 2, '#3b2414'); R(x - 3, by + bh, 6, P, '#fffaf0'); R(x - 3, by + bh + P * 2, 6, P, '#3b2414');
-      text(c.m.name, x, by + 15, 11, '#3b2414');
-      const big = c.m.fill.length >= 4; toast(x, by + 84, big ? 38 : 26, big ? 2 : 3, c.m.fill, c.sauce, true);
-      if (!c.sauce) text('소스 빼고!', x, by + 94, 10, '#d0402c');
-      else text(c.m.fill.length >= 4 ? `재료 ${c.m.fill.length}가지` : c.m.fill.map(k => ING[k].name).join('·'), x, by + 94, 9, '#8a6a4e', 'center', false);
-      const r = c.left / c.pat; R(bx + 9, by + bh - 15, bw - 18, 9, '#3b2414'); R(bx + 12, by + bh - 12, (bw - 24) * r, 3, r > .5 ? '#6cc04a' : r > .25 ? '#f3b33d' : '#e45b45');
+      text(c.m.name, x, by + 14, 11, '#3b2414');
+      if (pic) toast(x, by + 64, 26, 2, c.m.fill, c.sauce, true);
+      const gy = by + 26 + (pic ? 44 : 0);
+      items.forEach((k, j) => {
+        const per = Math.min(4, items.length - Math.floor(j / 4) * 4), col = j % 4, row = Math.floor(j / 4);
+        const ix = x - per * 13 + col * 26 + 13, iy = gy + row * 27;
+        R(ix - 12, iy, 24, 24, k === 'sauce' ? (c.sauce ? '#ffe2d6' : '#eee') : '#f3ead8');
+        spr(ING[k].icon, ix, iy + 24, 1.5, k === 'sauce' && !c.sauce ? 'grayscale(1) opacity(.5)' : null);
+        if (k === 'sauce' && !c.sauce) { ctx.strokeStyle = '#d0402c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ix - 9, iy + 3); ctx.lineTo(ix + 9, iy + 21); ctx.moveTo(ix + 9, iy + 3); ctx.lineTo(ix - 9, iy + 21); ctx.stroke(); }
+      });
+      const r = c.left / c.pat; R(bx + 9, by + bh - 13, bw - 18, 9, '#3b2414'); R(bx + 12, by + bh - 10, (bw - 24) * r, 3, r > .5 ? '#6cc04a' : r > .25 ? '#f3b33d' : '#e45b45');
     }
     ctx.restore();
   });
@@ -311,8 +332,9 @@ function drawBoard(tm) {
   frame(12, L.boardY + 6, 234, L.boardH - 6, '#d9a86a', '#5a3015');
   R(21, L.boardY + 15, 216, L.boardH - 24, '#e8bf86'); R(21, L.boardY + 15, 216, P, '#f4d4a2');
   R(222, L.boardY + 21, 9, 9, '#5a3015');
-  if (!D.board) { text('도마', bx, L.boardY + 62, 13, '#8a5a32'); text('구운 식빵을 눌러 올려요', bx, L.boardY + 84, 11, '#8a5a32', 'center', false); }
+  if (!D.board) text('구운 식빵을 눌러 올려요', bx, L.boardY + 90, 11, '#8a5a32', 'center', false);
   else { const bump = D.board.bump > 0 ? -P : 0; toast(bx, by + bump, 30, 4, D.board.fill, D.board.sauce, false); }
+  drawChecklist();
   const fx = 252, fy = L.boardY + 6, fw = VW - 9 - fx, fh = L.boardH - 6; L.fin = { x: fx, y: fy, w: fw, h: fh };
   const ok = D.board && D.board.fill.length;
   frame(fx, fy, fw, fh, ok ? '#f07a3a' : '#8a6a56');
@@ -320,6 +342,31 @@ function drawBoard(tm) {
   toast(fx + fw / 2, fy + 66, 22, 3, ['egg', 'ham', 'cheese'], true, true);
   text('완성!', fx + fw / 2, fy + 92, 20, '#fff', 'center', true, '#3b2414');
   text('덮고 포장해서', fx + fw / 2, fy + 116, 10, '#fff', 'center', false); text('드리기', fx + fw / 2, fy + 130, 10, '#fff', 'center', false);
+}
+function drawChecklist() {
+  const fi = focusIdx(), c = D.cust[fi], y0 = L.boardY + 15;
+  R(21, y0, 216, 30, 'rgba(255,248,232,.92)');
+  if (!c) { text('손님을 기다리는 중…', 128, y0 + 15, 11, '#8a5a32', 'center', false); return; }
+  text('주문', 38, y0 + 15, 11, '#3b2414');
+  const have = {}; if (D.board) { have.bread = 1; for (const k of D.board.fill) have[k] = (have[k] || 0) + 1; }
+  const used = {}; const list = orderList(c);
+  list.forEach((k, j) => {
+    const ix = 70 + j * 22, need = k === 'sauce' ? c.sauce : true;
+    let ok;
+    if (k === 'sauce') ok = D.board && D.board.sauce === c.sauce;
+    else { used[k] = (used[k] || 0) + 1; ok = (have[k] || 0) >= used[k]; }
+    R(ix - 10, y0 + 4, 21, 21, ok ? '#c8efb0' : '#fff');
+    spr(ING[k].icon, ix, y0 + 25, 1.25, need ? null : 'grayscale(1) opacity(.5)');
+    if (!need) { ctx.strokeStyle = '#d0402c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ix - 8, y0 + 6); ctx.lineTo(ix + 8, y0 + 22); ctx.moveTo(ix + 8, y0 + 6); ctx.lineTo(ix - 8, y0 + 22); ctx.stroke(); }
+    if (ok) text('✓', ix + 8, y0 + 8, 10, '#2f8a2a', 'center', true, '#fff');
+  });
+  // 주문에 없는 재료가 올라갔으면 표시
+  if (D.board) {
+    const want = {}; for (const k of c.m.fill) want[k] = (want[k] || 0) + 1;
+    const extra = D.board.fill.filter(k => { if (want[k]) { want[k]--; return false; } return true; });
+    const wrongSauce = D.board.sauce && !c.sauce;
+    if (extra.length || wrongSauce) text(`✕ ${[...new Set(extra)].map(k => ING[k].name).join('·')}${wrongSauce ? (extra.length ? '·' : '') + '소스' : ''} 빼야 해요`, 128, y0 + 40, 10, '#d0402c', 'center', true, '#fff');
+  }
 }
 function binRect(r, c) { const gap = 6, w = (VW - 18 - gap * 4) / 5, h = (L.binH - gap) / 2; return { x: 9 + c * (w + gap), y: L.binY + r * (h + gap), w, h }; }
 function drawBins() {
@@ -351,6 +398,7 @@ cv.addEventListener('pointerdown', e => {
   if (!D || D.over) return;
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / SC, y = (e.clientY - r.top) / SC;
   for (let ri = 0; ri < 2; ri++) for (let c = 0; c < 5; c++) { const b = binRect(ri, c); if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return tapBin(BINS[ri][c]); }
+  if (y < L.grillY - 6) { let bi = -1, bd = 1e9; [0, 1, 2].forEach(i => { if (D.cust[i] && !D.cust[i].leaving && Math.abs(x - laneX(i)) < bd) { bd = Math.abs(x - laneX(i)); bi = i; } }); if (bi >= 0) D.focus = bi; return; }
   for (let i = 0; i < 4; i++) { const p = grillPos(i); if (Math.abs(x - p.x) < p.w / 2 && y > L.grillY && y < L.grillY + L.grillH + 6) return tapGrill(i); }
   const f = L.fin; if (f && x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) return finish();
 });
