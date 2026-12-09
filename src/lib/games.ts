@@ -183,6 +183,19 @@ const CATALOG: Game[] = [
     ],
   },
   {
+    id: "toast-tycoon",
+    title: { ko: "아삭 토스트", en: "Asak Toast" },
+    desc: {
+      ko: "출근길 토스트 가게 사장님이 되어 식빵·계란·베이컨을 철판에 굽고, 손님 주문대로 재료를 올려 건네는 타이쿤. 번 돈으로 철판을 넓히고 커피·주스 세트와 가게 꾸미기를 사요",
+      en: "Run a morning street-toast stall — grill bread, eggs and bacon, stack the fillings each customer ordered, and spend your earnings on a bigger griddle, drink sets and shop decorations",
+    },
+    genre: "casual",
+    thumb: "/thumbs/toast-tycoon.jpg",
+    src: "/games/toast-tycoon/index.html",
+    hidden: true, // 구글 플레이 앱 먼저 — 웹 공개는 확인 뒤
+    // playStore: "kr.minigame.toast", // 구글 플레이 출시 승인 뒤 주석 해제
+  },
+  {
     id: "daily-puzzles",
     title: { ko: "데일리 퍼즐", en: "Daily Puzzles" },
     desc: {

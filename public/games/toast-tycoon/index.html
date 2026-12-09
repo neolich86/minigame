@@ -2,9 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>아침 토스트 가게 (샘플)</title>
+<title>아삭 토스트</title>
+<link rel="canonical" href="/play/toast-tycoon">
+<script src="/mgh/bridge.js"></script>
 <style>
 html,body{margin:0;height:100%;background:#3a261a;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
 canvas{display:block;margin:0 auto}
@@ -18,6 +19,7 @@ canvas{display:block;margin:0 auto}
 .menu div{background:#fff;border:2px solid #ecd9bf;border-radius:14px;padding:6px 8px 7px;font-size:11px;color:#7a5a40;display:flex;gap:6px;align-items:center}
 .menu img{width:44px;height:44px;object-fit:contain;flex:none}
 .menu b{display:block;font-size:12px;color:#4a2c18}
+.logo{display:inline-block;margin:2px 0 2px;padding:3px 14px;border-radius:99px;background:#f0702a;color:#fff;font-weight:900;font-size:13px;letter-spacing:.06em}
 .menu .new{border-color:#f0702a;background:#fff4ea}
 .card .sub{display:block;width:100%;border:2px solid #e0b88a;border-radius:16px;padding:11px;font:900 15px inherit;font-family:inherit;background:#fff;color:#a0562a;margin-top:8px}
 .wallet{display:inline-flex;align-items:center;gap:5px;background:#4a2c18;color:#ffe6a6;border-radius:99px;padding:5px 14px;font-weight:900;font-size:15px}
@@ -182,7 +184,7 @@ function spawn() {
   let r = Math.random() * w.reduce((a, b) => a + b), m = ms[0];
   for (let i = 0; i < ms.length; i++) { r -= w[i]; if (r <= 0) { m = ms[i]; break; } }
   const look = buildLook();
-  const pat = (Math.max(26, 42 - S.day * 1.5) + m.fill.length * 3) * (1 + (own('plant') ? .1 : 0) + (own('lights') ? .1 : 0));
+  const pat = (Math.max(33, 42 - S.day * 1.5) + m.fill.length * 3) * (1 + (own('plant') ? .1 : 0) + (own('lights') ? .1 : 0));
   const dr = drinksOwned(), drink = dr.length && Math.random() < .4 ? rnd(dr) : null;
   D.cust[lane] = { m, sauce: m.noSauce ? false : !(S.day >= 2 && Math.random() < .2), drink, look, pat: pat + (drink ? 3 : 0), left: pat + (drink ? 3 : 0), t: 0, mood: 0, leaving: 0 };
 }
@@ -351,8 +353,8 @@ function drawCustomers(tm) {
     ctx.save(); ctx.globalAlpha = enter * (1 - lv);
     const lc = lookCanvas(c.look, moodOf(c)); if (lc) { const dw = 118, dh = dw * 230 / 160; ctx.drawImage(lc, x - dw / 2, top + 30 + (1 - enter) * 30 + lv * 30 + bob - dh, dw, dh); }
     const items = [...c.m.fill, 'sauce', ...(c.drink ? [c.drink] : [])], rows = Math.ceil(items.length / 4);
-    const picH = Math.max(30, Math.min(62, top - 128 - (26 + rows * 28 + 14) - 52));
-    const bw = 116, bh = 26 + picH + rows * 28 + 14, bx = x - bw / 2, by = top - 128 - bh, focus = i === focusIdx();
+    let picH = Math.min(62, top - 128 - (26 + rows * 28 + 14) - 52); if (picH < 26) picH = 0; // 좁은 화면이면 토스트 그림 생략
+    const bw = 116, bh = 26 + picH + rows * 28 + 14, bx = x - bw / 2, by = Math.max(56, top - 128 - bh), focus = i === focusIdx();
     if (c.leaving && c.say) {
       // 손님 반응 말풍선
       const good = c.mood > 0, pop = Math.min(1, (c.leaving - 1) * 6), w = 120;
@@ -374,7 +376,7 @@ function drawCustomers(tm) {
       card(bx, by, bw, bh, 15, '#fffdf8', null, 3);
       ctx.fillStyle = '#fffdf8'; ctx.beginPath(); ctx.moveTo(x - 8, by + bh - 1); ctx.lineTo(x, by + bh + 9); ctx.lineTo(x + 8, by + bh - 1); ctx.fill();
       text(c.m.name, x, by + 14, 11.5, '#4a2c18', 'center', 900);
-      spr(c.m.img || 't_bec', x, by + 24 + picH, picH * 1.18); if (!c.m.img) { fit('star', x + 34, by + 32, 20); }
+      if (picH) { spr(c.m.img || 't_bec', x, by + 24 + picH, picH * 1.18); if (!c.m.img) { fit('star', x + 34, by + 32, 20); } }
       const gy = by + 28 + picH;
       items.forEach((k, j) => {
         const per = Math.min(4, items.length - Math.floor(j / 4) * 4), col = j % 4, row = Math.floor(j / 4);
@@ -484,7 +486,7 @@ function drawBins() {
 }
 function drawHUD() {
   card(8, 6, VW - 16, 34, 14, 'rgba(70,40,20,.9)', null, 0);
-  text(`☀️ ${S.day}일차`, 20, 23, 14, '#fff', 'left', 900);
+  text(`☀️ ${D.dayNo}일차`, 20, 23, 14, '#fff', 'left', 900);
   const p = Math.min(1, D.t / D.len); ctx.fillStyle = 'rgba(255,255,255,.18)'; rr(104, 17, 140, 12, 6); ctx.fill();
   ctx.fillStyle = p > .85 ? '#ff8a5c' : '#ffd34d'; rr(104, 17, 140 * (1 - p), 12, 6); ctx.fill();
   fit('coin', 266, 23, 22); text(D.earned.toLocaleString() + '원', VW - 20, 23, 14, '#ffe6a6', 'right', 900);
@@ -520,7 +522,7 @@ function menuCard() { return '<div class="menu">' + menusToday().map(m => `<div 
 const wallet = () => `<span class="wallet"><img src="${cutURL('coin')}">${SV.money.toLocaleString()}원</span>`;
 function startCard() {
   const dr = drinksOwned();
-  $('card').innerHTML = `<img class="hero" src="${cutURL('t_hamcheese')}"><h2>${S.day}일차 아침</h2>${wallet()}<p>출근길 손님들이 몰려와요!<br>식빵을 철판에 굽고, 주문대로 올려서 <b>완성!</b>${dr.length ? `<br>세트 손님에겐 ${dr.map(k => DRINK[k].name).join('·')}도 함께!` : ''}</p>${menuCard()}<button class="big" id="go">가게 열기</button><button class="sub" id="sh">🛒 상점</button>`;
+  $('card').innerHTML = `<img class="hero" src="${cutURL('t_hamcheese')}"><span class="logo">아삭 토스트</span><h2>${S.day}일차 아침</h2>${wallet()}<p>출근길 손님들이 몰려와요!<br>식빵을 철판에 굽고, 주문대로 올려서 <b>완성!</b>${dr.length ? `<br>세트 손님에겐 ${dr.map(k => DRINK[k].name).join('·')}도 함께!` : ''}</p>${menuCard()}<button class="big" id="go">가게 열기</button><button class="sub" id="sh">🛒 상점</button>`;
   $('ov').style.display = 'flex'; $('go').onclick = () => { $('ov').style.display = 'none'; newDay(); };
   $('sh').onclick = () => shopCard(startCard);
 }
@@ -542,7 +544,7 @@ function shopCard(back) {
   $('bk').onclick = back;
 }
 function endDay() {
-  D.over = true; SV.money += D.earned; S.day = Math.min(6, S.day + 1); save();
+  D.over = true; SV.money += D.earned; S.day = S.day + 1; save();
   $('card').innerHTML = `<img class="hero" src="${cutURL('coin')}" style="width:90px;margin-top:-50px"><h2>${D.dayNo}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.wrong ? `<br>잘못 만든 토스트 ${D.wrong}개` : ''}${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:21px;color:#f06a2a">${D.earned.toLocaleString()}원</b>${D.tips ? `<br>(팁 ${D.tips.toLocaleString()}원)` : ''}</p>${wallet()}<button class="big" id="nx">🛒 상점 들르기</button>`;
   $('ov').style.display = 'flex'; $('nx').onclick = () => shopCard(startCard);
 }

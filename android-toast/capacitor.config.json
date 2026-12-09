@@ -1,0 +1,21 @@
+{
+  "appId": "kr.minigame.toast",
+  "appName": "아삭 토스트",
+  "webDir": "www",
+  "backgroundColor": "#ffcf96",
+  "server": {
+    "url": "https://playwithme.kr/toast-app",
+    "errorPath": "error.html",
+    "cleartext": false,
+    "allowNavigation": [
+      "playwithme.kr",
+      "*.playwithme.kr",
+      "*.kakao.com",
+      "*.kakaocdn.net",
+      "*.supabase.co"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#ffcf96"
+  }
+}
