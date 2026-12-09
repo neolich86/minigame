@@ -19,6 +19,20 @@ canvas{display:block;margin:0 auto}
 .menu img{width:44px;height:44px;object-fit:contain;flex:none}
 .menu b{display:block;font-size:12px;color:#4a2c18}
 .menu .new{border-color:#f0702a;background:#fff4ea}
+.card .sub{display:block;width:100%;border:2px solid #e0b88a;border-radius:16px;padding:11px;font:900 15px inherit;font-family:inherit;background:#fff;color:#a0562a;margin-top:8px}
+.wallet{display:inline-flex;align-items:center;gap:5px;background:#4a2c18;color:#ffe6a6;border-radius:99px;padding:5px 14px;font-weight:900;font-size:15px}
+.wallet img{width:20px;height:20px}
+.shop{max-height:min(52vh,430px);overflow-y:auto;text-align:left;margin:10px -4px 0;padding:0 4px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.shop h3{font-size:13px;margin:12px 2px 6px;color:#a0562a}
+.it{display:flex;align-items:center;gap:9px;background:#fff;border:2px solid #ecd9bf;border-radius:14px;padding:7px 8px;margin-bottom:6px}
+.it .ic{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;font-size:30px}
+.it .ic img{max-width:44px;max-height:44px}
+.it span{flex:1;font-size:11.5px;color:#7a5a40;line-height:1.35}
+.it b{display:block;font-size:13.5px;color:#4a2c18}
+.it button{flex:none;min-width:84px;min-height:44px;border:0;border-radius:12px;font:900 13px inherit;font-family:inherit;background:linear-gradient(#ffb25a,#f07a2a);color:#fff;box-shadow:0 3px 0 #b84e1a}
+.it button:disabled{background:#d9cbbb;box-shadow:0 3px 0 #b5a48f;color:#fff}
+.it.own{background:#f2fbe9;border-color:#bfe3a3}
+.it.own button{background:#7cc456;box-shadow:0 3px 0 #4e9a30}
 </style>
 </head>
 <body>
@@ -102,6 +116,27 @@ const ING = {
 for (const k in ING) ING[k].icon = ING[k].icon || k;
 // 굽는 동안 모습: 생 → 익음 (같은 그림에 색 보정)
 const RAWF = { bread: 'brightness(1.12) saturate(.35)', egg: 'saturate(.15) brightness(1.15)', bacon: 'saturate(.55) brightness(1.3) hue-rotate(-8deg)' };
+// ───────── 상점 ─────────
+const SHOP = [
+  { id: 'grill3', cat: '장비', name: '철판 넓히기 Ⅰ', desc: '철판이 3칸이 돼요', price: 30000, icon: 'bread' },
+  { id: 'grill4', cat: '장비', name: '철판 넓히기 Ⅱ', desc: '철판이 4칸이 돼요', price: 70000, icon: 'bread', need: 'grill3' },
+  { id: 'fire', cat: '장비', name: '센 불', desc: '굽는 시간이 30% 줄어요', price: 40000, emoji: '🔥' },
+  { id: 'warm', cat: '장비', name: '보온판', desc: '다 익은 재료가 훨씬 늦게 타요', price: 25000, icon: 'egg' },
+  { id: 'coffee', cat: '음료', name: '커피 머신', desc: '커피 세트 주문이 생겨요 · +1,500원', price: 35000, icon: 'coffee' },
+  { id: 'juice', cat: '음료', name: '생과일 주스', desc: '주스 세트 주문이 생겨요 · +2,000원', price: 50000, icon: 'juice' },
+  { id: 'sign', cat: '꾸미기', name: '입간판', desc: '손님이 더 자주 와요', price: 20000, icon: 'sign_menu' },
+  { id: 'plant', cat: '꾸미기', name: '화분', desc: '손님이 10% 더 오래 기다려요', price: 15000, icon: 'plant' },
+  { id: 'lights', cat: '꾸미기', name: '줄전구', desc: '손님이 10% 더 오래 기다려요', price: 30000, emoji: '💡' },
+  { id: 'awning', cat: '꾸미기', name: '새 차양', desc: '팁이 50% 늘어요', price: 40000, emoji: '⛱️' },
+];
+const DRINK = { coffee: { name: '커피', price: 1500 }, juice: { name: '주스', price: 2000 } };
+const SAVE_KEY = 'toast_tycoon_v1';
+let SV = { day: 1, money: 0, own: {} };
+try { Object.assign(SV, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) {} };
+const own = id => !!SV.own[id];
+const grillSlots = () => own('grill4') ? 4 : own('grill3') ? 3 : 2;
+const drinksOwned = () => Object.keys(DRINK).filter(own);
 const MENUS = [
   { id: 'butter', name: '버터 토스트', fill: ['butter'], img: 't_butter', price: 2500, day: 1 },
   { id: 'hamcheese', name: '햄치즈 토스트', fill: ['ham', 'cheese'], img: 't_hamcheese', price: 3500, day: 1 },
@@ -132,12 +167,14 @@ addEventListener('resize', resize); if (window.visualViewport) visualViewport.ad
 
 // ───────── 상태 ─────────
 const q = new URLSearchParams(location.search);
-const S = { day: +(q.get('day') || 1) };
+const S = { get day() { return SV.day; }, set day(v) { SV.day = v; } };
+if (q.get('day')) SV.day = +q.get('day');
+if (q.get('money')) SV.money = +q.get('money');
 let D = null;
 const BINS = [['bread', 'egg', 'bacon', 'butter', 'ham', 'cheese'], ['lettuce', 'tomato', 'cream', 'strawberry', 'sauce', 'trash']];
 const unlocked = k => ING[k].day <= S.day;
 const menusToday = () => MENUS.filter(m => m.day <= S.day);
-function newDay() { D = { t: 0, len: 150, earned: 0, served: 0, lost: 0, wrong: 0, tips: 0, cust: [null, null, null], next: 1.2, grill: [null, null, null, null], board: null, fly: [], pops: [], msg: null, over: false, focus: null }; }
+function newDay() { D = { dayNo: S.day, t: 0, len: 150, earned: 0, served: 0, lost: 0, wrong: 0, tips: 0, cust: [null, null, null], next: 1.2, grill: Array(grillSlots()).fill(null), board: null, fly: [], pops: [], msg: null, over: false, focus: null }; }
 function spawn() {
   const lanes = [0, 1, 2].filter(i => !D.cust[i]); if (!lanes.length) return;
   const lane = lanes[Math.floor(Math.random() * lanes.length)];
@@ -145,8 +182,9 @@ function spawn() {
   let r = Math.random() * w.reduce((a, b) => a + b), m = ms[0];
   for (let i = 0; i < ms.length; i++) { r -= w[i]; if (r <= 0) { m = ms[i]; break; } }
   const look = buildLook();
-  const pat = Math.max(26, 42 - S.day * 1.5) + m.fill.length * 3;
-  D.cust[lane] = { m, sauce: m.noSauce ? false : !(S.day >= 2 && Math.random() < .2), look, pat, left: pat, t: 0, mood: 0, leaving: 0 };
+  const pat = (Math.max(26, 42 - S.day * 1.5) + m.fill.length * 3) * (1 + (own('plant') ? .1 : 0) + (own('lights') ? .1 : 0));
+  const dr = drinksOwned(), drink = dr.length && Math.random() < .4 ? rnd(dr) : null;
+  D.cust[lane] = { m, sauce: m.noSauce ? false : !(S.day >= 2 && Math.random() < .2), drink, look, pat: pat + (drink ? 3 : 0), left: pat + (drink ? 3 : 0), t: 0, mood: 0, leaving: 0 };
 }
 
 // ───────── 행동 ─────────
@@ -168,7 +206,13 @@ function tapBin(k) {
   if (D.board.fill.length >= 7) return flash('너무 높아요!');
   D.board.fill.push(k); D.board.bump = .2;
 }
-const cookState = it => { const c = ING[it.k].cook; return it.t < c ? 0 : it.t < c + 4.5 ? 1 : 2; };
+function tapDrink(k) {
+  if (D.over) return;
+  if (!D.board) return flash('구운 식빵부터 올려요');
+  D.board.drink = D.board.drink === k ? null : k; D.board.bump = .15;
+}
+const cookT = k => ING[k].cook * (own('fire') ? .7 : 1), burnT = () => own('warm') ? 11 : 4.5;
+const cookState = it => { const c = cookT(it.k); return it.t < c ? 0 : it.t < c + burnT() ? 1 : 2; };
 function tapGrill(i) {
   const it = D.grill[i]; if (!it) return;
   const st = cookState(it);
@@ -197,22 +241,25 @@ function judge(c, b) {
   if (extra.length) return pick([`${J(ING[extra[0]].name, '은', '는')} 안 시켰는데요!`, `저 ${ING[extra[0]].name} 못 먹어요!`, `왜 ${J(ING[extra[0]].name, '이', '가')} 들어 있죠?`]);
   if (c.sauce && !b.sauce) return pick(['소스는 어디 갔어요?', '소스 없으면 퍽퍽하잖아요!', '소스를 깜빡하셨네요…']);
   if (!c.sauce && b.sauce) return pick(['소스 빼 달라고 했잖아요!', '저 소스 싫다고 했는데…', '으, 소스 범벅이네요']);
+  if (c.drink && !b.drink) return pick([`${J(DRINK[c.drink].name, '은', '는')}요? 세트로 시켰는데!`, `${DRINK[c.drink].name}도 같이 주세요!`]);
+  if (c.drink && b.drink !== c.drink) return pick([`저 ${DRINK[c.drink].name} 시켰는데요!`, `${J(DRINK[b.drink].name, '이', '가')} 아니라 ${DRINK[c.drink].name}요!`]);
+  if (!c.drink && b.drink) return pick(['음료는 안 시켰는데요?', `${J(DRINK[b.drink].name, '은', '는')} 안 시켰어요!`]);
   return null;
 }
 function finish() {
   if (!D.board) return flash('구운 식빵부터 올려요');
   if (!D.board.fill.length) return flash('속재료를 올려 주세요');
-  const b = D.board, perfect = c => c && !c.leaving && sameFill(c.m.fill, b.fill) && c.sauce === b.sauce;
+  const b = D.board, perfect = c => c && !c.leaving && sameFill(c.m.fill, b.fill) && c.sauce === b.sauce && (c.drink || null) === (b.drink || null);
   const f0 = focusIdx(); if (f0 < 0) return flash('기다리는 손님이 없어요');
   // 만드는 중인 손님에게 주되, 그 손님과 다르고 다른 손님 주문과 딱 맞으면 그 손님에게
   let to = f0;
   if (!perfect(D.cust[f0])) { let bl = 1e9; D.cust.forEach((c, i) => { if (perfect(c) && c.left < bl) { to = i; bl = c.left; } }); }
   const c = D.cust[to], bad = judge(c, b);
-  D.fly.push({ img: bad ? null : c.m.img, fill: b.fill.slice(), x: L.bx, y: L.by, tx: laneX(to), ty: L.cusY + L.cusH - 40, t: 0 });
+  D.fly.push({ img: bad ? null : c.m.img, fill: b.fill.slice(), drink: b.drink, x: L.bx, y: L.by, tx: laneX(to), ty: L.cusY + L.cusH - 40, t: 0 });
   c.leaving = 1; D.focus = null; D.board = null;
   if (bad) { c.mood = -1; c.say = bad; D.wrong++; return; }
-  const ratio = c.left / c.pat, tip = ratio > .66 ? 1000 : ratio > .33 ? 500 : 0;
-  D.earned += c.m.price + tip; D.tips += tip; D.served++;
+  const ratio = c.left / c.pat, tip = (ratio > .66 ? 1000 : ratio > .33 ? 500 : 0) * (own('awning') ? 1.5 : 1);
+  D.earned += c.m.price + (c.drink ? DRINK[c.drink].price : 0) + tip; D.tips += tip; D.served++;
   c.mood = tip ? 2 : 1; c.say = pick(ratio > .66 ? PRAISE_FAST : ratio > .33 ? PRAISE : PRAISE_SLOW);
 }
 
@@ -221,7 +268,7 @@ let parts = [];
 function update(dt) {
   if (!D || D.over) return;
   D.t += dt;
-  if (D.t < D.len) { D.next -= dt; if (D.next <= 0) { spawn(); D.next = Math.max(3.5, 8 - S.day * .5) + Math.random() * 3; } }
+  if (D.t < D.len) { D.next -= dt; if (D.next <= 0) { spawn(); D.next = (Math.max(3.5, 8 - S.day * .5) + Math.random() * 3) * (own('sign') ? .85 : 1); } }
   D.cust.forEach((c, i) => {
     if (!c) return; c.t += dt;
     if (c.leaving) { c.leaving += dt; if (c.leaving > 2.6) D.cust[i] = null; return; }
@@ -280,11 +327,21 @@ function drawShop(tm) {
   // 인도
   g = ctx.createLinearGradient(0, top - 56, 0, top); g.addColorStop(0, '#e8d6bd'); g.addColorStop(1, '#d6c0a2'); ctx.fillStyle = g; ctx.fillRect(0, top - 56, VW, 56);
   ctx.fillStyle = 'rgba(150,110,70,.18)'; for (let x = 0; x < VW; x += 44) ctx.fillRect(x, top - 56, 2, 56);
-  spr('sign_menu', 26, top - 6, 46); spr('coffee', 368, top - 8, 30);
+  if (own('sign')) spr('sign_menu', 26, top - 6, 46);
+  if (own('plant')) { spr('plant', 364, top - 6, 42); }
   // 차양
   const aw = 32;
-  for (let i = 0; i * aw < VW + aw; i++) { ctx.fillStyle = i % 2 ? '#fff3e2' : '#e8564a'; ctx.fillRect(i * aw, 0, aw, 26); ctx.beginPath(); ctx.arc(i * aw + aw / 2, 26, aw / 2, 0, Math.PI); ctx.fill(); }
+  const awc = own('awning') ? '#3fae6a' : '#e8564a';
+  for (let i = 0; i * aw < VW + aw; i++) { ctx.fillStyle = i % 2 ? '#fff3e2' : awc; ctx.fillRect(i * aw, 0, aw, 26); ctx.beginPath(); ctx.arc(i * aw + aw / 2, 26, aw / 2, 0, Math.PI); ctx.fill(); }
   ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(0, 0, VW, 4);
+  if (own('lights')) {
+    ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let x = 0; x <= VW; x += 4) { const yy = 50 + Math.abs(Math.sin(x / VW * Math.PI * 4)) * -12; x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); } ctx.stroke();
+    const cols = ['#ffd94a', '#ff8a5c', '#8fd3ff', '#9be07a'];
+    for (let k = 0; k < 16; k++) { const x = 12 + k * 24.5, yy = 52 + Math.abs(Math.sin(x / VW * Math.PI * 4)) * -12, on = (Math.floor(tm / 500) + k) % 3;
+      ctx.fillStyle = cols[k % 4]; ctx.globalAlpha = on ? 1 : .55; ctx.beginPath(); ctx.arc(x, yy + 5, 4.5, 0, 7); ctx.fill();
+      if (on) { ctx.globalAlpha = .25; ctx.beginPath(); ctx.arc(x, yy + 5, 9, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
+  }
 }
 function drawCustomers(tm) {
   D.cust.forEach((c, i) => {
@@ -293,7 +350,7 @@ function drawCustomers(tm) {
     const top = L.cusY + L.cusH, bob = Math.sin(tm / 380 + i * 2) * 2;
     ctx.save(); ctx.globalAlpha = enter * (1 - lv);
     const lc = lookCanvas(c.look, moodOf(c)); if (lc) { const dw = 118, dh = dw * 230 / 160; ctx.drawImage(lc, x - dw / 2, top + 30 + (1 - enter) * 30 + lv * 30 + bob - dh, dw, dh); }
-    const items = [...c.m.fill, 'sauce'], rows = Math.ceil(items.length / 4);
+    const items = [...c.m.fill, 'sauce', ...(c.drink ? [c.drink] : [])], rows = Math.ceil(items.length / 4);
     const picH = Math.max(30, Math.min(62, top - 128 - (26 + rows * 28 + 14) - 52));
     const bw = 116, bh = 26 + picH + rows * 28 + 14, bx = x - bw / 2, by = top - 128 - bh, focus = i === focusIdx();
     if (c.leaving && c.say) {
@@ -323,8 +380,8 @@ function drawCustomers(tm) {
         const per = Math.min(4, items.length - Math.floor(j / 4) * 4), col = j % 4, row = Math.floor(j / 4);
         const ix = x - per * 13.5 + col * 27 + 13.5, iy = gy + row * 28 + 13;
         const no = k === 'sauce' && !c.sauce;
-        ctx.fillStyle = k === 'sauce' ? (no ? '#eee' : '#ffe3d8') : '#f7ecd9'; ctx.beginPath(); ctx.arc(ix, iy, 12.5, 0, 7); ctx.fill();
-        fit(ING[k].icon, ix, iy, 21, no ? 'grayscale(1)' : null, no ? .45 : 1);
+        ctx.fillStyle = k === 'sauce' ? (no ? '#eee' : '#ffe3d8') : DRINK[k] ? '#e3f1ff' : '#f7ecd9'; ctx.beginPath(); ctx.arc(ix, iy, 12.5, 0, 7); ctx.fill();
+        fit(ING[k] ? ING[k].icon : k, ix, iy, 21, no ? 'grayscale(1)' : null, no ? .45 : 1);
         if (no) { ctx.strokeStyle = '#e0402a'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ix - 8, iy - 8); ctx.lineTo(ix + 8, iy + 8); ctx.moveTo(ix + 8, iy - 8); ctx.lineTo(ix - 8, iy + 8); ctx.stroke(); }
       });
       const r = c.left / c.pat; ctx.fillStyle = '#efe3d0'; rr(bx + 12, by + bh - 11, bw - 24, 6, 3); ctx.fill();
@@ -345,10 +402,11 @@ function drawGrill(tm) {
   ctx.fillStyle = g; rr(18, L.grillY + 12, VW - 36, L.grillH - 20, 11); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.07)'; rr(24, L.grillY + 16, VW - 48, 10, 5); ctx.fill();
   text('🔥 철판', 28, L.grillY + 26, 11, '#ffd36b', 'left', 900);
-  D.grill.forEach((it, i) => {
-    const p = grillPos(i);
+  [0, 1, 2, 3].forEach(i => {
+    const it = D.grill[i], p = grillPos(i);
+    if (i >= D.grill.length) { ctx.fillStyle = 'rgba(0,0,0,.22)'; rr(p.x - 36, p.y - 32, 72, 62, 14); ctx.fill(); text('🔒', p.x, p.y - 8, 18, '#fff'); text('상점에서', p.x, p.y + 16, 10, 'rgba(255,255,255,.6)', 'center', 800); return; }
     if (!it) { ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2; rr(p.x - 36, p.y - 32, 72, 62, 14); ctx.stroke(); ctx.setLineDash([]); return; }
-    const c = ING[it.k].cook, st = cookState(it), f = Math.min(1, it.t / c), burn = st === 1 ? Math.max(0, (it.t - c) / 4.5) : st === 2 ? 1 : 0;
+    const c = cookT(it.k), st = cookState(it), f = Math.min(1, it.t / c), burn = st === 1 ? Math.max(0, (it.t - c) / burnT()) : st === 2 ? 1 : 0;
     const blink = st === 1 && burn > .6 && Math.floor(tm / 140) % 2;
     // 생 → 익음 → 탐
     if (st === 2) fit(it.k, p.x, p.y, 72, 'brightness(.28) saturate(.4)');
@@ -361,13 +419,22 @@ function drawGrill(tm) {
   for (const s of parts) { ctx.globalAlpha = (1 - s.t) * .7; ctx.fillStyle = s.burnt ? '#333' : '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y - s.t * 34, 4 + s.t * 6, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
 }
 function drawBoard(tm) {
-  const bx = 128, by = L.boardY + L.boardH - 14; L.bx = bx; L.by = by;
+  const dr = drinksOwned(), bx = dr.length ? 112 : 128, by = L.boardY + L.boardH - 14; L.bx = bx; L.by = by;
   card(12, L.boardY + 4, 234, L.boardH - 4, 20, '#c98c52', null, 4);
   const g = ctx.createLinearGradient(0, L.boardY + 10, 0, L.boardY + L.boardH); g.addColorStop(0, '#f0c48a'); g.addColorStop(1, '#dea468');
   ctx.fillStyle = g; rr(18, L.boardY + 10, 222, L.boardH - 16, 16); ctx.fill();
   ctx.fillStyle = '#b07440'; ctx.beginPath(); ctx.arc(226, L.boardY + 24, 5, 0, 7); ctx.fill();
   if (!D.board) text('구운 식빵을 눌러 올려요', bx, L.boardY + 100, 12, '#9a6a3e', 'center', 700);
   else { const s = D.board.bump > 0 ? 1 + D.board.bump * .4 : 1; ctx.save(); ctx.translate(bx, by); ctx.scale(s, s); pile(0, 0, 124, D.board.fill, D.board.sauce); ctx.restore(); }
+  if (D.board && D.board.drink) { spr(D.board.drink, bx - 72, by - 4, 26); }
+  L.drinks = dr.map((k, j) => ({ k, x: 213, y: L.boardY + (dr.length > 1 ? 82 + j * 46 : 104), r: 21 }));
+  for (const d of L.drinks) {
+    const on = D.board && D.board.drink === d.k;
+    ctx.fillStyle = on ? '#7cc456' : '#fff8ec'; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 7); ctx.fill();
+    ctx.strokeStyle = on ? '#4e9a30' : '#b07440'; ctx.lineWidth = 2.5; ctx.stroke();
+    fit(d.k, d.x, d.y - 2, 30);
+    text(DRINK[d.k].name, d.x, d.y + d.r - 2, 9.5, on ? '#fff' : '#7a4a2a', 'center', 900, on ? '#4e9a30' : '#fff8ec');
+  }
   drawChecklist();
   // 완성 버튼
   const fx = 252, fy = L.boardY + 4, fw = VW - 10 - fx, fh = L.boardH - 4; L.fin = { x: fx, y: fy, w: fw, h: fh };
@@ -384,22 +451,24 @@ function drawChecklist() {
   if (!c) { text('손님을 기다리는 중…', 128, y0 + 16, 12, '#9a6a3e', 'center', 700); return; }
   text('주문', 42, y0 + 16, 12, '#4a2c18', 'center', 900);
   const have = {}; if (D.board) { have.bread = 1; for (const k of D.board.fill) have[k] = (have[k] || 0) + 1; }
-  const used = {}, list = ['bread', ...c.m.fill, 'sauce'], step = Math.min(24, 172 / list.length);
+  const used = {}, list = ['bread', ...c.m.fill, 'sauce', ...(c.drink ? [c.drink] : [])], step = Math.min(24, 172 / list.length);
   list.forEach((k, j) => {
     const ix = 74 + j * step, need = k === 'sauce' ? c.sauce : true;
     let done;
     if (k === 'sauce') done = D.board && D.board.sauce === c.sauce;
+    else if (DRINK[k]) done = D.board && D.board.drink === k;
     else { used[k] = (used[k] || 0) + 1; done = (have[k] || 0) >= used[k]; }
     ctx.fillStyle = done ? '#c6efae' : '#f4ead8'; ctx.beginPath(); ctx.arc(ix, y0 + 16, 11, 0, 7); ctx.fill();
-    fit(ING[k].icon, ix, y0 + 16, 18, need ? null : 'grayscale(1)', need ? 1 : .45);
+    fit(ING[k] ? ING[k].icon : k, ix, y0 + 16, 18, need ? null : 'grayscale(1)', need ? 1 : .45);
     if (!need) { ctx.strokeStyle = '#e0402a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ix - 7, y0 + 9); ctx.lineTo(ix + 7, y0 + 23); ctx.moveTo(ix + 7, y0 + 9); ctx.lineTo(ix - 7, y0 + 23); ctx.stroke(); }
     if (done) { ctx.fillStyle = '#3aa83a'; ctx.beginPath(); ctx.arc(ix + 8, y0 + 7, 6, 0, 7); ctx.fill(); text('✓', ix + 8, y0 + 7.5, 9, '#fff', 'center', 900); }
   });
   if (D.board) {
     const want = {}; for (const k of c.m.fill) want[k] = (want[k] || 0) + 1;
     const extra = D.board.fill.filter(k => { if (want[k]) { want[k]--; return false; } return true; });
-    const wrongSauce = D.board.sauce && !c.sauce;
-    if (extra.length || wrongSauce) text(`✕ ${[...new Set(extra)].map(k => ING[k].name).join('·')}${wrongSauce ? (extra.length ? '·' : '') + '소스' : ''} 빼야 해요`, 128, y0 + 44, 11, '#e0402a', 'center', 900, '#fff');
+    const wrongSauce = D.board.sauce && !c.sauce, wrongDrink = D.board.drink && D.board.drink !== c.drink;
+    const bad = [...new Set(extra)].map(k => ING[k].name).concat(wrongSauce ? ['소스'] : [], wrongDrink ? [DRINK[D.board.drink].name] : []);
+    if (bad.length) text(`✕ ${bad.join('·')} 빼야 해요`, 128, y0 + 44, 11, '#e0402a', 'center', 900, '#fff');
   }
 }
 function binRect(r, c) { const gap = 5, w = (VW - 16 - gap * 5) / 6, h = (L.binH - gap) / 2; return { x: 8 + c * (w + gap), y: L.binY + r * (h + gap), w, h }; }
@@ -427,6 +496,7 @@ function render(tm) {
   for (const f of D.fly) {
     const t = f.t, x = f.x + (f.tx - f.x) * t, y = f.y + (f.ty - f.y) * t - Math.sin(t * Math.PI) * 90, w = 120 * (1 - t * .45);
     if (f.img) spr(f.img, x, y, w); else pile(x, y, w, f.fill, false);
+    if (f.drink) spr(f.drink, x + w * .45, y, w * .3);
   }
   for (const p of D.pops) { ctx.globalAlpha = Math.min(1, 1.4 - p.t); const y = p.y - p.t * 30; if (p.coin) fit('coin', p.x - 52, y, 22); text(p.text, p.x + (p.coin ? 6 : 0), y, 17, p.col, 'center', 900, '#fff'); } ctx.globalAlpha = 1;
   if (D.msg) { ctx.globalAlpha = Math.min(1, D.msg.t * 2); ctx.font = `800 13px ${FONT}`; const w = ctx.measureText(D.msg.text).width + 30; card(VW / 2 - w / 2, L.boardY - 34, w, 30, 15, 'rgba(60,34,18,.92)', null, 0); text(D.msg.text, VW / 2, L.boardY - 19, 13, '#fff'); ctx.globalAlpha = 1; }
@@ -438,7 +508,8 @@ cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / SC, y = (e.clientY - r.top) / SC;
   for (let ri = 0; ri < 2; ri++) for (let c = 0; c < 6; c++) { const b = binRect(ri, c); if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return tapBin(BINS[ri][c]); }
   if (y < L.grillY - 6) { let bi = -1, bd = 1e9; [0, 1, 2].forEach(i => { if (D.cust[i] && !D.cust[i].leaving && Math.abs(x - laneX(i)) < bd) { bd = Math.abs(x - laneX(i)); bi = i; } }); if (bi >= 0) D.focus = bi; return; }
-  for (let i = 0; i < 4; i++) { const p = grillPos(i); if (Math.abs(x - p.x) < p.w / 2 && y > L.grillY && y < L.grillY + L.grillH + 6) return tapGrill(i); }
+  for (let i = 0; i < 4; i++) { const p = grillPos(i); if (i >= D.grill.length && Math.abs(x - p.x) < p.w / 2 && y > L.grillY && y < L.grillY + L.grillH + 6) return flash('상점에서 철판을 넓힐 수 있어요'); if (Math.abs(x - p.x) < p.w / 2 && y > L.grillY && y < L.grillY + L.grillH + 6) return tapGrill(i); }
+  for (const d of L.drinks || []) if (Math.hypot(x - d.x, y - d.y) < d.r + 6) return tapDrink(d.k);
   const f = L.fin; if (f && x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) return finish();
 });
 
@@ -446,21 +517,41 @@ cv.addEventListener('pointerdown', e => {
 const $ = id => document.getElementById(id);
 function cutURL(n) { const f = FR[n]; if (!f) return ''; const c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; c.getContext('2d').drawImage(AT, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); return c.toDataURL(); }
 function menuCard() { return '<div class="menu">' + menusToday().map(m => `<div class="${m.day === S.day && S.day > 1 ? 'new' : ''}"><img src="${cutURL(m.img || 't_bec')}"><span><b>${m.day === S.day && S.day > 1 ? 'NEW · ' : ''}${m.name}</b>${m.fill.map(k => ING[k].name).join('·')}<br>${m.price.toLocaleString()}원</span></div>`).join('') + '</div>'; }
+const wallet = () => `<span class="wallet"><img src="${cutURL('coin')}">${SV.money.toLocaleString()}원</span>`;
 function startCard() {
-  $('card').innerHTML = `<img class="hero" src="${cutURL('t_hamcheese')}"><h2>${S.day}일차 아침</h2><p>출근길 손님들이 몰려와요!<br>식빵을 철판에 굽고, 주문대로 올려서 <b>완성!</b></p>${menuCard()}<button class="big" id="go">가게 열기</button>`;
+  const dr = drinksOwned();
+  $('card').innerHTML = `<img class="hero" src="${cutURL('t_hamcheese')}"><h2>${S.day}일차 아침</h2>${wallet()}<p>출근길 손님들이 몰려와요!<br>식빵을 철판에 굽고, 주문대로 올려서 <b>완성!</b>${dr.length ? `<br>세트 손님에겐 ${dr.map(k => DRINK[k].name).join('·')}도 함께!` : ''}</p>${menuCard()}<button class="big" id="go">가게 열기</button><button class="sub" id="sh">🛒 상점</button>`;
   $('ov').style.display = 'flex'; $('go').onclick = () => { $('ov').style.display = 'none'; newDay(); };
+  $('sh').onclick = () => shopCard(startCard);
+}
+function shopCard(back) {
+  const icon = it => it.emoji ? it.emoji : `<img src="${cutURL(it.icon)}">`;
+  let html = `<h2>🛒 가게 상점</h2>${wallet()}<div class="shop">`, cat = '';
+  for (const it of SHOP) {
+    if (it.cat !== cat) { cat = it.cat; html += `<h3>${cat}</h3>`; }
+    const has = own(it.id), lock = it.need && !own(it.need), can = !has && !lock && SV.money >= it.price;
+    html += `<div class="it${has ? ' own' : ''}"><div class="ic">${icon(it)}</div><span><b>${it.name}</b>${it.desc}</span><button data-id="${it.id}" ${can ? '' : 'disabled'}>${has ? '보유 ✓' : lock ? '🔒 Ⅰ 먼저' : it.price.toLocaleString() + '원'}</button></div>`;
+  }
+  html += `</div><button class="big" id="bk">${back === startCard ? '돌아가기' : '다음 날 시작'}</button>`;
+  $('card').innerHTML = html; $('ov').style.display = 'flex';
+  $('card').querySelectorAll('.it button').forEach(b => b.onclick = () => {
+    const it = SHOP.find(s => s.id === b.dataset.id); if (own(it.id) || SV.money < it.price) return;
+    SV.money -= it.price; SV.own[it.id] = 1; save();
+    const st = $('card').querySelector('.shop').scrollTop; shopCard(back); $('card').querySelector('.shop').scrollTop = st;
+  });
+  $('bk').onclick = back;
 }
 function endDay() {
-  D.over = true;
-  $('card').innerHTML = `<img class="hero" src="${cutURL('coin')}" style="width:90px;margin-top:-50px"><h2>${S.day}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.wrong ? `<br>잘못 만든 토스트 ${D.wrong}개` : ''}${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:21px;color:#f06a2a">${D.earned.toLocaleString()}원</b>${D.tips ? `<br>(팁 ${D.tips.toLocaleString()}원)` : ''}</p><button class="big" id="nx">다음 날</button>`;
-  $('ov').style.display = 'flex'; $('nx').onclick = () => { S.day = Math.min(6, S.day + 1); startCard(); };
+  D.over = true; SV.money += D.earned; S.day = Math.min(6, S.day + 1); save();
+  $('card').innerHTML = `<img class="hero" src="${cutURL('coin')}" style="width:90px;margin-top:-50px"><h2>${D.dayNo}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.wrong ? `<br>잘못 만든 토스트 ${D.wrong}개` : ''}${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:21px;color:#f06a2a">${D.earned.toLocaleString()}원</b>${D.tips ? `<br>(팁 ${D.tips.toLocaleString()}원)` : ''}</p>${wallet()}<button class="big" id="nx">🛒 상점 들르기</button>`;
+  $('ov').style.display = 'flex'; $('nx').onclick = () => shopCard(startCard);
 }
 
-window.__tt = { buildLook, lookCanvas, get D() { return D; }, S, update, newDay, spawn, tapBin, tapGrill, finish, make(i) { const c = D.cust[i]; if (c) D.board = { fill: c.m.fill.slice(), sauce: c.sauce, bump: 0 }; } };
+window.__tt = { SV, save, shopCard, tapDrink, buildLook, lookCanvas, get D() { return D; }, S, update, newDay, spawn, tapBin, tapGrill, finish, make(i) { const c = D.cust[i]; if (c) D.board = { fill: c.m.fill.slice(), sauce: c.sauce, drink: c.drink || null, bump: 0 }; } };
 let last = performance.now();
 function loop(tm) { const dt = Math.min(.05, (tm - last) / 1000); last = tm; if (D) { update(dt); render(tm); } requestAnimationFrame(loop); }
 resize(); newDay(); D.over = true;
-Promise.all([new Promise(r => AT.complete ? r() : (AT.onload = r)), new Promise(r => PP.complete ? r() : (PP.onload = r)), fetch('/games/toast-tycoon/a/toast.json').then(r => r.json()).then(j => FR = j), fetch('/games/toast-tycoon/a/people.json').then(r => r.json()).then(j => PF = j)]).then(() => { startCard(); requestAnimationFrame(loop); });
+Promise.all([new Promise(r => AT.complete ? r() : (AT.onload = r)), new Promise(r => PP.complete ? r() : (PP.onload = r)), fetch('/games/toast-tycoon/a/toast.json').then(r => r.json()).then(j => { FR = j; FR.plant = [217, 1, 50, 61]; }), fetch('/games/toast-tycoon/a/people.json').then(r => r.json()).then(j => PF = j)]).then(() => { startCard(); requestAnimationFrame(loop); });
 </script>
 </body>
 </html>
