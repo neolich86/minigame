@@ -96,7 +96,7 @@ let D = null;
 const BINS = [['bread', 'egg', 'bacon', 'butter', 'ham', 'cheese'], ['lettuce', 'tomato', 'cream', 'strawberry', 'sauce', 'trash']];
 const unlocked = k => ING[k].day <= S.day;
 const menusToday = () => MENUS.filter(m => m.day <= S.day);
-function newDay() { D = { t: 0, len: 150, earned: 0, served: 0, lost: 0, tips: 0, cust: [null, null, null], next: 1.2, grill: [null, null, null, null], board: null, fly: [], pops: [], msg: null, over: false, focus: null }; }
+function newDay() { D = { t: 0, len: 150, earned: 0, served: 0, lost: 0, wrong: 0, tips: 0, cust: [null, null, null], next: 1.2, grill: [null, null, null, null], board: null, fly: [], pops: [], msg: null, over: false, focus: null }; }
 function spawn() {
   const lanes = [0, 1, 2].filter(i => !D.cust[i]); if (!lanes.length) return;
   const lane = lanes[Math.floor(Math.random() * lanes.length)];
@@ -138,23 +138,41 @@ function tapGrill(i) {
   D.grill[i] = null;
 }
 const sameFill = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+const pick = a => a[Math.floor(Math.random() * a.length)];
+// 받침에 맞춰 조사 붙이기: J('치즈','이','가') → 치즈가
+const J = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+const PRAISE_FAST = ['와, 완전 맛있어 보여요!', '역시 여기 토스트가 최고예요!', '빠르고 완벽해요! 단골 할게요', '사장님 손이 금손이네요!', '오늘 하루 힘이 나겠어요!'];
+const PRAISE = ['딱 제가 주문한 거예요!', '고마워요, 잘 먹을게요!', '냄새부터 맛있네요~', '좋아요, 또 올게요!'];
+const PRAISE_SLOW = ['조금 늦었지만 맛있어 보이네요', '기다린 보람이 있네요', '휴, 지각은 면하겠어요!'];
+// 주문과 비교해서 손님 반응 만들기
+function judge(c, b) {
+  const want = {}, have = {};
+  for (const k of c.m.fill) want[k] = (want[k] || 0) + 1;
+  for (const k of b.fill) have[k] = (have[k] || 0) + 1;
+  const missing = Object.keys(want).filter(k => (have[k] || 0) < want[k]);
+  const extra = Object.keys(have).filter(k => (want[k] || 0) < have[k]);
+  if (missing.length && extra.length) return pick(['이거 제가 주문한 거 아닌데요?!', '주문을 제대로 들으신 거예요?', '다른 사람 걸 주신 것 같은데요…']);
+  if (missing.length) return pick([`${J(ING[missing[0]].name, '이', '가')} 빠졌잖아요!`, `제 ${J(ING[missing[0]].name, '은', '는')}요?!`, `${ING[missing[0]].name} 넣어 달라고 했는데요…`]);
+  if (extra.length) return pick([`${J(ING[extra[0]].name, '은', '는')} 안 시켰는데요!`, `저 ${ING[extra[0]].name} 못 먹어요!`, `왜 ${J(ING[extra[0]].name, '이', '가')} 들어 있죠?`]);
+  if (c.sauce && !b.sauce) return pick(['소스는 어디 갔어요?', '소스 없으면 퍽퍽하잖아요!', '소스를 깜빡하셨네요…']);
+  if (!c.sauce && b.sauce) return pick(['소스 빼 달라고 했잖아요!', '저 소스 싫다고 했는데…', '으, 소스 범벅이네요']);
+  return null;
+}
 function finish() {
   if (!D.board) return flash('구운 식빵부터 올려요');
   if (!D.board.fill.length) return flash('속재료를 올려 주세요');
-  const b = D.board; let best = -1, bl = 1e9;
-  const f0 = focusIdx(), fc = D.cust[f0];
-  if (fc && sameFill(fc.m.fill, b.fill) && fc.sauce === b.sauce) best = f0;
-  else D.cust.forEach((c, i) => { if (c && !c.leaving && sameFill(c.m.fill, b.fill) && c.sauce === b.sauce && c.left < bl) { best = i; bl = c.left; } });
-  if (best < 0) {
-    if (fc && fc.sauce !== b.sauce && sameFill(fc.m.fill, b.fill)) return flash(fc.sauce ? '소스를 뿌려 주세요!' : '이 손님은 소스 빼고예요');
-    return flash('주문과 맞는 손님이 없어요');
-  }
-  const c = D.cust[best], ratio = c.left / c.pat, tip = ratio > .66 ? 1000 : ratio > .33 ? 500 : 0, gain = c.m.price + tip;
-  D.earned += gain; D.tips += tip; D.served++; D.focus = null;
-  D.fly.push({ img: c.m.img, fill: b.fill.slice(), x: L.bx, y: L.by, tx: laneX(best), ty: L.cusY + L.cusH - 40, t: 0 });
-  c.leaving = 1; c.mood = tip ? 2 : 1;
-  D.pops.push({ x: laneX(best), y: L.cusY + L.cusH - 120, text: `+${gain.toLocaleString()}원`, t: 0, col: '#ff9a2a', coin: 1 });
-  D.board = null;
+  const b = D.board, perfect = c => c && !c.leaving && sameFill(c.m.fill, b.fill) && c.sauce === b.sauce;
+  const f0 = focusIdx(); if (f0 < 0) return flash('기다리는 손님이 없어요');
+  // 만드는 중인 손님에게 주되, 그 손님과 다르고 다른 손님 주문과 딱 맞으면 그 손님에게
+  let to = f0;
+  if (!perfect(D.cust[f0])) { let bl = 1e9; D.cust.forEach((c, i) => { if (perfect(c) && c.left < bl) { to = i; bl = c.left; } }); }
+  const c = D.cust[to], bad = judge(c, b);
+  D.fly.push({ img: bad ? null : c.m.img, fill: b.fill.slice(), x: L.bx, y: L.by, tx: laneX(to), ty: L.cusY + L.cusH - 40, t: 0 });
+  c.leaving = 1; D.focus = null; D.board = null;
+  if (bad) { c.mood = -1; c.say = bad; D.wrong++; return; }
+  const ratio = c.left / c.pat, tip = ratio > .66 ? 1000 : ratio > .33 ? 500 : 0;
+  D.earned += c.m.price + tip; D.tips += tip; D.served++;
+  c.mood = tip ? 2 : 1; c.say = pick(ratio > .66 ? PRAISE_FAST : ratio > .33 ? PRAISE : PRAISE_SLOW);
 }
 
 // ───────── 갱신 ─────────
@@ -165,9 +183,9 @@ function update(dt) {
   if (D.t < D.len) { D.next -= dt; if (D.next <= 0) { spawn(); D.next = Math.max(3.5, 8 - S.day * .5) + Math.random() * 3; } }
   D.cust.forEach((c, i) => {
     if (!c) return; c.t += dt;
-    if (c.leaving) { c.leaving += dt; if (c.leaving > 1.6) D.cust[i] = null; return; }
+    if (c.leaving) { c.leaving += dt; if (c.leaving > 2.6) D.cust[i] = null; return; }
     c.left -= dt;
-    if (c.left <= 0) { c.leaving = 1; c.mood = -1; D.lost++; D.pops.push({ x: laneX(i), y: L.cusY + L.cusH - 120, text: '흥!', t: 0, col: '#e0503a' }); }
+    if (c.left <= 0) { c.leaving = 1; c.mood = -1; D.lost++; c.say = pick(['너무 오래 기다렸어요…', '늦겠다, 그냥 갈래요!', '흥, 다른 데 갈래요']); }
   });
   D.grill.forEach((it, i) => { if (!it) return; it.t += dt; if (Math.random() < dt * 3.5) { const p = grillPos(i); parts.push({ x: p.x + (Math.random() - .5) * 46, y: p.y - 18, t: 0, burnt: cookState(it) === 2 }); } });
   if (D.board && D.board.bump > 0) D.board.bump -= dt;
@@ -230,14 +248,29 @@ function drawShop(tm) {
 function drawCustomers(tm) {
   D.cust.forEach((c, i) => {
     if (!c) return;
-    const x = laneX(i), enter = Math.min(1, c.t * 3), lv = c.leaving ? Math.min(1, (c.leaving - 1) * 2.5) : 0;
+    const x = laneX(i), enter = Math.min(1, c.t * 3), lv = c.leaving ? Math.max(0, Math.min(1, (c.leaving - 2.1) * 2)) : 0;
     const top = L.cusY + L.cusH, bob = Math.sin(tm / 380 + i * 2) * 2;
     ctx.save(); ctx.globalAlpha = enter * (1 - lv);
     person(FACES[c.fi][0], x, top + 8 + (1 - enter) * 30 + lv * 30 + bob, 104);
     const items = [...c.m.fill, 'sauce'], rows = Math.ceil(items.length / 4);
     const picH = Math.max(30, Math.min(62, top - 98 - (26 + rows * 28 + 14) - 52));
     const bw = 116, bh = 26 + picH + rows * 28 + 14, bx = x - bw / 2, by = top - 98 - bh, focus = i === focusIdx();
-    if (c.leaving && c.mood) { fit(c.mood > 0 ? 'heart' : 'heart', x, top - 120, 42, c.mood > 0 ? null : 'grayscale(1) brightness(.6)'); }
+    if (c.leaving && c.say) {
+      // 손님 반응 말풍선
+      const good = c.mood > 0, pop = Math.min(1, (c.leaving - 1) * 6), w = 120;
+      ctx.font = `900 12.5px ${FONT}`;
+      const lines = []; let cur = '';
+      for (const wd of c.say.split(' ')) { const t = cur ? cur + ' ' + wd : wd; if (ctx.measureText(t).width > w - 16 && cur) { lines.push(cur); cur = wd; } else cur = t; }
+      lines.push(cur);
+      const h = 16 + lines.length * 16, sy = top - 106, bxx = x - w / 2;
+      ctx.save(); ctx.translate(x, sy); ctx.scale(.6 + .4 * pop, .6 + .4 * pop); ctx.translate(-x, -sy);
+      card(bxx, sy - h, w, h, 15, good ? '#fffdf3' : '#fff0ee', good ? '#f3b33d' : '#e0503a', 3);
+      ctx.fillStyle = good ? '#fffdf3' : '#fff0ee'; ctx.beginPath(); ctx.moveTo(x - 8, sy - 2); ctx.lineTo(x, sy + 9); ctx.lineTo(x + 8, sy - 2); ctx.fill();
+      fit('heart', bxx + 6, sy - h + 2, 24, good ? null : 'grayscale(1) brightness(.5)');
+      lines.forEach((ln, k) => text(ln, x, sy - h + 16 + k * 16, 12.5, good ? '#5a3a1a' : '#c0301e', 'center', 900));
+      ctx.restore();
+      if (good && c.mood === 2) { fit('star', x - 40, top - 40 - (c.leaving - 1) * 20, 20); fit('star', x + 40, top - 46 - (c.leaving - 1) * 24, 16); }
+    }
     else if (!c.leaving) {
       if (focus) { ctx.fillStyle = '#ffc93a'; rr(bx - 4, by - 4, bw + 8, bh + 8, 18); ctx.fill(); text('▼ 만드는 중', x, by - 14, 11, '#fff', 'center', 900, '#c8741a'); }
       card(bx, by, bw, bh, 15, '#fffdf8', null, 3);
@@ -378,7 +411,7 @@ function startCard() {
 }
 function endDay() {
   D.over = true;
-  $('card').innerHTML = `<img class="hero" src="${cutURL('coin')}" style="width:90px;margin-top:-50px"><h2>${S.day}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:21px;color:#f06a2a">${D.earned.toLocaleString()}원</b>${D.tips ? `<br>(팁 ${D.tips.toLocaleString()}원)` : ''}</p><button class="big" id="nx">다음 날</button>`;
+  $('card').innerHTML = `<img class="hero" src="${cutURL('coin')}" style="width:90px;margin-top:-50px"><h2>${S.day}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.wrong ? `<br>잘못 만든 토스트 ${D.wrong}개` : ''}${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:21px;color:#f06a2a">${D.earned.toLocaleString()}원</b>${D.tips ? `<br>(팁 ${D.tips.toLocaleString()}원)` : ''}</p><button class="big" id="nx">다음 날</button>`;
   $('ov').style.display = 'flex'; $('nx').onclick = () => { S.day = Math.min(6, S.day + 1); startCard(); };
 }
 
