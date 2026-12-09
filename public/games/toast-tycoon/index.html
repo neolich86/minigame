@@ -41,7 +41,7 @@ function spr(n, cx, by, w, filter, alpha = 1) {
 // 상자 안에 맞춰 가운데
 function fit(n, cx, cy, box, filter, alpha) { const f = FR[n]; if (!f) return; const s = box / Math.max(f[2], f[3]); spr(n, cx, cy + f[3] * s / 2, f[2] * s, filter, alpha); }
 function person(i, cx, by, s) { if (!ok(PPL)) return; ctx.drawImage(PPL, i * 128, 0, 128, 128, cx - s / 2, by - s, s, s); }
-const FACES = [[13, '회사원'], [14, '팀장님'], [15, '대학생'], [16, '여학생'], [17, '할아버지'], [18, '할머니'], [19, '현장 반장님']];
+const FACES = [[13, '회사원'], [14, '팀장님'], [15, '대학생'], [16, '여학생'], [19, '현장 반장님']]; // 할아버지·할머니(17,18)는 얼굴만 있는 그림이라 뺌
 
 // ───────── 재료 · 메뉴 ─────────
 const ING = {
