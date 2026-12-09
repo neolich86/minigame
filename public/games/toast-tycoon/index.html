@@ -80,9 +80,9 @@ const BODIES = [...Array(10).keys()].map(i => 'top' + i).concat([...Array(12).ke
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 function buildLook() {
   const r = Math.random();
-  if (r < .14) return { ex: 'ex' + Math.floor(Math.random() * 9) };
-  if (r < .42) { const hat = rnd(Object.keys(HATS)); return { hat, body: HATS[hat][2] && Math.random() < .8 ? HATS[hat][2] : rnd(BODIES), glasses: Math.random() < .2 }; }
-  const hair = Math.floor(Math.random() * 12); return { hair, body: rnd(BODIES), acc: Math.random() < .3 ? rnd(Object.keys(HAIR_ACC)) : null };
+  if (r < .1) return { ex: rnd(['ex0', 'ex1', 'ex2', 'ex7', 'ex8']) }; // 모자·귀 달린 완성 캐릭터(3~6번)는 뺌
+  // 모자·머리 소품은 쓰지 않음 (제임스웹 요청) — 헤어 + 옷 조합만
+  const hair = Math.floor(Math.random() * 12); return { hair, body: rnd(BODIES) };
 }
 const LOOKCACHE = new Map();
 function lookCanvas(look, mood) {
