@@ -29,7 +29,9 @@ canvas{display:block;margin:0 auto}
 // ───────── 그림: 토스트 에셋 시트(사용자 제공) + 손님 Fluent Emoji(MIT) ─────────
 const AT = new Image(); AT.src = '/games/toast-tycoon/a/toast.webp';
 let FR = {}; fetch('/games/toast-tycoon/a/toast.json').then(r => r.json()).then(j => FR = j);
-const PPL = new Image(); PPL.src = '/games/toast-tycoon/a/icons.webp';
+// 손님 부품 (사용자 제공 캐릭터 부품 시트)
+const PP = new Image(); PP.src = '/games/toast-tycoon/a/people.webp';
+let PF = {};
 const ok = im => im.complete && im.naturalWidth;
 // 가운데-아래 기준, 폭 w (높이는 비율대로)
 function spr(n, cx, by, w, filter, alpha = 1) {
@@ -40,8 +42,47 @@ function spr(n, cx, by, w, filter, alpha = 1) {
 }
 // 상자 안에 맞춰 가운데
 function fit(n, cx, cy, box, filter, alpha) { const f = FR[n]; if (!f) return; const s = box / Math.max(f[2], f[3]); spr(n, cx, cy + f[3] * s / 2, f[2] * s, filter, alpha); }
-function person(i, cx, by, s) { if (!ok(PPL)) return; ctx.drawImage(PPL, i * 128, 0, 128, 128, cx - s / 2, by - s, s, s); }
-const FACES = [[13, '회사원'], [14, '팀장님'], [15, '대학생'], [16, '여학생'], [19, '현장 반장님']]; // 할아버지·할머니(17,18)는 얼굴만 있는 그림이라 뺌
+// ───────── 손님 조합: 헤어(얼굴 포함) 12 / 민머리 얼굴+모자 / 완성 캐릭터 9 × 상의 10·세트 12 × 소품 ─────────
+const CHIN = [100, 100, 98, 100, 98, 96, 104, 104, 100, 104, 96, 90]; // 헤어 그림마다 턱 위치
+const EXPR = { idle: 'face5', smile: 'face0', laugh: 'face1', love: 'face9', angry: 'face6', cry: 'face8', worry: 'face13', dizzy: 'face10' };
+const HATS = { chefhat: [1, .36, 'top9'], helmet: [1.02, .44, 'top8'], police: [1, .4, 'set3'], nurse: [.9, .34, 'top2'], cap: [1.05, .42], bluecap: [1.05, .42], beret: [.95, .3], straw: [1.35, .46] };
+const HAIR_ACC = { catears: [.85, .2], bunny: [.7, .16], crown: [.42, .14], bow: [.36, .12, .3], beret: [.9, .3], cap: [1, .34], bluecap: [1, .34], headphones: [1.14, .8] };
+const BODIES = [...Array(10).keys()].map(i => 'top' + i).concat([...Array(12).keys()].map(i => 'set' + i));
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+function buildLook() {
+  const r = Math.random();
+  if (r < .14) return { ex: 'ex' + Math.floor(Math.random() * 9) };
+  if (r < .42) { const hat = rnd(Object.keys(HATS)); return { hat, body: HATS[hat][2] && Math.random() < .8 ? HATS[hat][2] : rnd(BODIES), glasses: Math.random() < .2 }; }
+  const hair = Math.floor(Math.random() * 12); return { hair, body: rnd(BODIES), acc: Math.random() < .35 ? rnd(Object.keys(HAIR_ACC)) : null };
+}
+const LOOKCACHE = new Map();
+function lookCanvas(look, mood) {
+  const key = JSON.stringify(look) + (look.hat ? mood : ''); if (LOOKCACHE.has(key)) return LOOKCACHE.get(key);
+  if (!PF.top0 || !ok(PP)) return null;
+  const S2 = 2, CW = 160, CH = 230, c = document.createElement('canvas'); c.width = CW * S2; c.height = CH * S2;
+  const g = c.getContext('2d'); g.scale(S2, S2); g.imageSmoothingQuality = 'high';
+  const put = (n, cx, by, w) => { const f = PF[n]; if (!f) return [0, 0]; const h = w * f[3] / f[2]; g.drawImage(PP, f[0], f[1], f[2], f[3], cx - w / 2, by - h, w, h); return [w, h]; };
+  const cx = CW / 2;
+  if (look.ex) { put(look.ex, cx, CH, 196 * PF[look.ex][2] / PF[look.ex][3]); LOOKCACHE.set(key, c); return c; }
+  // 몸
+  const bf = PF[look.body], bw = bf[2] * 1.08, bh = bw * bf[3] / bf[2]; put(look.body, cx, CH, bw);
+  const neck = CH - bh + 12;
+  if (look.hat) {
+    const ff = PF.face5, fw = 100, fh = fw * ff[3] / ff[2], top = neck + fw * .06 - fh * .93;
+    put(EXPR[mood] || 'face5', cx, top + fh, fw);
+    if (look.glasses) put('sunglasses', cx, top + fh * .78, fw * .8);
+    const [hs, hb] = HATS[look.hat]; put(look.hat, cx, top + fh * hb, fw * hs);
+  } else {
+    const hf = PF['hair' + look.hair], hw = hf[2] * 1.02, hh = hw * hf[3] / hf[2], chin = CHIN[look.hair] / hf[3] * hh, top = neck + 4 - chin;
+    put('hair' + look.hair, cx, top + hh, hw);
+    if (look.acc) { const [ws, by, dx = 0] = HAIR_ACC[look.acc]; put(look.acc, cx + dx * hw, top + hh * by + (look.acc === 'headphones' ? hh * .0 : 0) + (look.acc === 'headphones' ? 0 : 0), hw * ws); }
+  }
+  LOOKCACHE.set(key, c); return c;
+}
+function moodOf(c) {
+  if (c.leaving) return c.mood === 2 ? 'love' : c.mood === 1 ? 'laugh' : c.timeout ? 'cry' : 'angry';
+  const r = c.left / c.pat; return r < .25 ? 'worry' : r > .7 ? 'smile' : 'idle';
+}
 
 // ───────── 재료 · 메뉴 ─────────
 const ING = {
@@ -103,9 +144,9 @@ function spawn() {
   const ms = menusToday(), w = ms.map(m => m.day === S.day ? 2.2 : 1);
   let r = Math.random() * w.reduce((a, b) => a + b), m = ms[0];
   for (let i = 0; i < ms.length; i++) { r -= w[i]; if (r <= 0) { m = ms[i]; break; } }
-  const used = D.cust.filter(Boolean).map(c => c.fi); let fi; do fi = Math.floor(Math.random() * FACES.length); while (used.includes(fi) && used.length < FACES.length);
+  const look = buildLook();
   const pat = Math.max(26, 42 - S.day * 1.5) + m.fill.length * 3;
-  D.cust[lane] = { m, sauce: m.noSauce ? false : !(S.day >= 2 && Math.random() < .2), fi, pat, left: pat, t: 0, mood: 0, leaving: 0 };
+  D.cust[lane] = { m, sauce: m.noSauce ? false : !(S.day >= 2 && Math.random() < .2), look, pat, left: pat, t: 0, mood: 0, leaving: 0 };
 }
 
 // ───────── 행동 ─────────
@@ -185,7 +226,7 @@ function update(dt) {
     if (!c) return; c.t += dt;
     if (c.leaving) { c.leaving += dt; if (c.leaving > 2.6) D.cust[i] = null; return; }
     c.left -= dt;
-    if (c.left <= 0) { c.leaving = 1; c.mood = -1; D.lost++; c.say = pick(['너무 오래 기다렸어요…', '늦겠다, 그냥 갈래요!', '흥, 다른 데 갈래요']); }
+    if (c.left <= 0) { c.leaving = 1; c.mood = -1; c.timeout = 1; D.lost++; c.say = pick(['너무 오래 기다렸어요…', '늦겠다, 그냥 갈래요!', '흥, 다른 데 갈래요']); }
   });
   D.grill.forEach((it, i) => { if (!it) return; it.t += dt; if (Math.random() < dt * 3.5) { const p = grillPos(i); parts.push({ x: p.x + (Math.random() - .5) * 46, y: p.y - 18, t: 0, burnt: cookState(it) === 2 }); } });
   if (D.board && D.board.bump > 0) D.board.bump -= dt;
@@ -251,10 +292,10 @@ function drawCustomers(tm) {
     const x = laneX(i), enter = Math.min(1, c.t * 3), lv = c.leaving ? Math.max(0, Math.min(1, (c.leaving - 2.1) * 2)) : 0;
     const top = L.cusY + L.cusH, bob = Math.sin(tm / 380 + i * 2) * 2;
     ctx.save(); ctx.globalAlpha = enter * (1 - lv);
-    person(FACES[c.fi][0], x, top + 8 + (1 - enter) * 30 + lv * 30 + bob, 104);
+    const lc = lookCanvas(c.look, moodOf(c)); if (lc) { const dw = 118, dh = dw * 230 / 160; ctx.drawImage(lc, x - dw / 2, top + 30 + (1 - enter) * 30 + lv * 30 + bob - dh, dw, dh); }
     const items = [...c.m.fill, 'sauce'], rows = Math.ceil(items.length / 4);
-    const picH = Math.max(30, Math.min(62, top - 98 - (26 + rows * 28 + 14) - 52));
-    const bw = 116, bh = 26 + picH + rows * 28 + 14, bx = x - bw / 2, by = top - 98 - bh, focus = i === focusIdx();
+    const picH = Math.max(30, Math.min(62, top - 128 - (26 + rows * 28 + 14) - 52));
+    const bw = 116, bh = 26 + picH + rows * 28 + 14, bx = x - bw / 2, by = top - 128 - bh, focus = i === focusIdx();
     if (c.leaving && c.say) {
       // 손님 반응 말풍선
       const good = c.mood > 0, pop = Math.min(1, (c.leaving - 1) * 6), w = 120;
@@ -262,11 +303,11 @@ function drawCustomers(tm) {
       const lines = []; let cur = '';
       for (const wd of c.say.split(' ')) { const t = cur ? cur + ' ' + wd : wd; if (ctx.measureText(t).width > w - 16 && cur) { lines.push(cur); cur = wd; } else cur = t; }
       lines.push(cur);
-      const h = 16 + lines.length * 16, sy = top - 106, bxx = x - w / 2;
+      const h = 16 + lines.length * 16, sy = top - 136, bxx = x - w / 2;
       ctx.save(); ctx.translate(x, sy); ctx.scale(.6 + .4 * pop, .6 + .4 * pop); ctx.translate(-x, -sy);
       card(bxx, sy - h, w, h, 15, good ? '#fffdf3' : '#fff0ee', good ? '#f3b33d' : '#e0503a', 3);
       ctx.fillStyle = good ? '#fffdf3' : '#fff0ee'; ctx.beginPath(); ctx.moveTo(x - 8, sy - 2); ctx.lineTo(x, sy + 9); ctx.lineTo(x + 8, sy - 2); ctx.fill();
-      fit('heart', bxx + 6, sy - h + 2, 24, good ? null : 'grayscale(1) brightness(.5)');
+      const fF = PF[EXPR[moodOf(c)]]; if (fF && ok(PP)) ctx.drawImage(PP, fF[0], fF[1], fF[2], fF[3], bxx - 10, sy - h - 12, 30, 30 * fF[3] / fF[2]);
       lines.forEach((ln, k) => text(ln, x, sy - h + 16 + k * 16, 12.5, good ? '#5a3a1a' : '#c0301e', 'center', 900));
       ctx.restore();
       if (good && c.mood === 2) { fit('star', x - 40, top - 40 - (c.leaving - 1) * 20, 20); fit('star', x + 40, top - 46 - (c.leaving - 1) * 24, 16); }
@@ -415,11 +456,11 @@ function endDay() {
   $('ov').style.display = 'flex'; $('nx').onclick = () => { S.day = Math.min(6, S.day + 1); startCard(); };
 }
 
-window.__tt = { get D() { return D; }, S, update, newDay, spawn, tapBin, tapGrill, finish, make(i) { const c = D.cust[i]; if (c) D.board = { fill: c.m.fill.slice(), sauce: c.sauce, bump: 0 }; } };
+window.__tt = { buildLook, lookCanvas, get D() { return D; }, S, update, newDay, spawn, tapBin, tapGrill, finish, make(i) { const c = D.cust[i]; if (c) D.board = { fill: c.m.fill.slice(), sauce: c.sauce, bump: 0 }; } };
 let last = performance.now();
 function loop(tm) { const dt = Math.min(.05, (tm - last) / 1000); last = tm; if (D) { update(dt); render(tm); } requestAnimationFrame(loop); }
 resize(); newDay(); D.over = true;
-Promise.all([new Promise(r => AT.complete ? r() : (AT.onload = r)), fetch('/games/toast-tycoon/a/toast.json').then(r => r.json()).then(j => FR = j)]).then(() => { startCard(); requestAnimationFrame(loop); });
+Promise.all([new Promise(r => AT.complete ? r() : (AT.onload = r)), new Promise(r => PP.complete ? r() : (PP.onload = r)), fetch('/games/toast-tycoon/a/toast.json').then(r => r.json()).then(j => FR = j), fetch('/games/toast-tycoon/a/people.json').then(r => r.json()).then(j => PF = j)]).then(() => { startCard(); requestAnimationFrame(loop); });
 </script>
 </body>
 </html>
