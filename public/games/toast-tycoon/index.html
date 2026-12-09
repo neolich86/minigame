@@ -22,6 +22,9 @@ canvas{display:block;margin:0 auto}
 .logo{display:inline-block;margin:2px 0 2px;padding:3px 14px;border-radius:99px;background:#f0702a;color:#fff;font-weight:900;font-size:13px;letter-spacing:.06em}
 .menu .new{border-color:#f0702a;background:#fff4ea}
 .card .sub{display:block;width:100%;border:2px solid #e0b88a;border-radius:16px;padding:11px;font:900 15px inherit;font-family:inherit;background:#fff;color:#a0562a;margin-top:8px}
+.ad{display:block;width:100%;border:0;border-radius:16px;padding:12px;min-height:48px;font:900 15px inherit;font-family:inherit;background:linear-gradient(#7ad0ff,#2a8ad8);color:#fff;margin-top:8px;box-shadow:0 4px 0 #1a5a98}
+.ad:disabled{opacity:.6}
+.buff{background:#e8f6ff;border:2px solid #9bd0f5;border-radius:12px;padding:7px;margin:8px 0 0;font-size:13px;font-weight:800;color:#1a5a98}
 .wallet{display:inline-flex;align-items:center;gap:5px;background:#4a2c18;color:#ffe6a6;border-radius:99px;padding:5px 14px;font-weight:900;font-size:15px}
 .wallet img{width:20px;height:20px}
 .shop{max-height:min(52vh,430px);overflow-y:auto;text-align:left;margin:10px -4px 0;padding:0 4px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
@@ -148,6 +151,34 @@ const MENUS = [
   { id: 'special', name: '사장님 스페셜', fill: ['egg', 'ham', 'bacon', 'cheese', 'lettuce', 'tomato'], img: null, price: 6200, day: 5 },
 ];
 
+// ───────── 보상형 광고 (구글 플레이 앱에서만 버튼이 보임 · ?testads=1 이면 브라우저에서 가짜 광고) ─────────
+const AD_UNIT_REWARD = 'ca-app-pub-9826307769121956/6994424697';
+const AdBridge = (function () {
+  const cap = (function () { try { if (window.Capacitor) return window.Capacitor; } catch (e) {} try { if (window.parent && window.parent !== window) return window.parent.Capacitor; } catch (e) {} return undefined; })();
+  const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform()), fake = !native && /[?&]testads=1/.test(location.search || '');
+  const AM = native && ((cap.Plugins && cap.Plugins.AdMob) || (cap.registerPlugin && cap.registerPlugin('AdMob')));
+  let ready = fake, loading = false, rewarded = false, pending = null, inited = false;
+  const settle = ok => { if (pending) { const r = pending; pending = null; r(ok); } };
+  async function load() { if (!AM || loading || ready) return; loading = true; try { await AM.prepareRewardVideoAd({ adId: AD_UNIT_REWARD }); ready = true; } catch (e) { ready = false; } loading = false; }
+  async function init() { if (!AM || inited) return; inited = true; try {
+    AM.addListener('onRewardedVideoAdReward', () => { rewarded = true; }); AM.addListener('onRewardedVideoAdDismissed', () => { ready = false; settle(rewarded); setTimeout(load, 500); });
+    AM.addListener('onRewardedVideoAdFailedToShow', () => { ready = false; settle(false); setTimeout(load, 3000); }); AM.addListener('onRewardedVideoAdLoaded', () => { ready = true; }); AM.addListener('onRewardedVideoAdFailedToLoad', () => { ready = false; loading = false; setTimeout(load, 15000); });
+    await AM.initialize({}); try { const info = await AM.requestConsentInfo(); if (info && info.isConsentFormAvailable && info.status === 'REQUIRED') await AM.showConsentForm(); } catch (e) {} } catch (e) {} load(); }
+  return { enabled: native || fake, init, available() { return (native || fake) && ready; },
+    show() { return new Promise(res => { if (fake) { setTimeout(() => res(true), 400); return; } if (!AM || !ready) { res(false); return; } rewarded = false; pending = res; AM.showRewardVideoAd().catch(() => settle(false)); setTimeout(() => settle(false), 120000); }); } };
+})();
+AdBridge.init();
+// 오늘의 버프 (장사 전 광고 보상): 하루 한 번
+const BUFFS = [{ id: 'patient', text: '😊 오늘 손님들이 30% 더 오래 기다려 줘요' }, { id: 'tip', text: '💰 오늘 팁이 2배예요' }];
+let buffToday = null;
+// 광고 버튼: 로딩 중이면 잠깐 기다렸다가 다시 확인
+function adButton(id, label, onReward) {
+  const b = $(id); if (!b) return;
+  const refresh = () => { if (!document.body.contains(b) || b.dataset.done) return; b.disabled = !AdBridge.available(); b.textContent = AdBridge.available() ? label : '광고 불러오는 중…'; if (!AdBridge.available()) setTimeout(refresh, 1000); };
+  refresh();
+  b.onclick = async () => { if (b.disabled) return; b.disabled = true; const ok = await AdBridge.show(); if (ok) { b.dataset.done = 1; onReward(); } else { b.disabled = false; refresh(); } };
+}
+
 // ───────── 화면 ─────────
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const VW = 390; let VH = 800, SC = 1, DPR = 1, L = {};
@@ -176,7 +207,7 @@ let D = null;
 const BINS = [['bread', 'egg', 'bacon', 'butter', 'ham', 'cheese'], ['lettuce', 'tomato', 'cream', 'strawberry', 'sauce', 'trash']];
 const unlocked = k => ING[k].day <= S.day;
 const menusToday = () => MENUS.filter(m => m.day <= S.day);
-function newDay() { D = { dayNo: S.day, t: 0, len: 150, earned: 0, served: 0, lost: 0, wrong: 0, tips: 0, cust: [null, null, null], next: 1.2, grill: Array(grillSlots()).fill(null), board: null, fly: [], pops: [], msg: null, over: false, focus: null }; }
+function newDay() { D = { buff: buffToday, dayNo: S.day, t: 0, len: 150, earned: 0, served: 0, lost: 0, wrong: 0, tips: 0, cust: [null, null, null], next: 1.2, grill: Array(grillSlots()).fill(null), board: null, fly: [], pops: [], msg: null, over: false, focus: null }; }
 function spawn() {
   const lanes = [0, 1, 2].filter(i => !D.cust[i]); if (!lanes.length) return;
   const lane = lanes[Math.floor(Math.random() * lanes.length)];
@@ -184,7 +215,7 @@ function spawn() {
   let r = Math.random() * w.reduce((a, b) => a + b), m = ms[0];
   for (let i = 0; i < ms.length; i++) { r -= w[i]; if (r <= 0) { m = ms[i]; break; } }
   const look = buildLook();
-  const pat = (Math.max(33, 42 - S.day * 1.5) + m.fill.length * 3) * (1 + (own('plant') ? .1 : 0) + (own('lights') ? .1 : 0));
+  const pat = (Math.max(33, 42 - S.day * 1.5) + m.fill.length * 3) * (1 + (own('plant') ? .1 : 0) + (own('lights') ? .1 : 0) + (D.buff === 'patient' ? .3 : 0));
   const dr = drinksOwned(), drink = dr.length && Math.random() < .4 ? rnd(dr) : null;
   D.cust[lane] = { m, sauce: m.noSauce ? false : !(S.day >= 2 && Math.random() < .2), drink, look, pat: pat + (drink ? 3 : 0), left: pat + (drink ? 3 : 0), t: 0, mood: 0, leaving: 0 };
 }
@@ -260,7 +291,7 @@ function finish() {
   D.fly.push({ img: bad ? null : c.m.img, fill: b.fill.slice(), drink: b.drink, x: L.bx, y: L.by, tx: laneX(to), ty: L.cusY + L.cusH - 40, t: 0 });
   c.leaving = 1; D.focus = null; D.board = null;
   if (bad) { c.mood = -1; c.say = bad; D.wrong++; return; }
-  const ratio = c.left / c.pat, tip = (ratio > .66 ? 1000 : ratio > .33 ? 500 : 0) * (own('awning') ? 1.5 : 1);
+  const ratio = c.left / c.pat, tip = (ratio > .66 ? 1000 : ratio > .33 ? 500 : 0) * (own('awning') ? 1.5 : 1) * (D.buff === 'tip' ? 2 : 1);
   D.earned += c.m.price + (c.drink ? DRINK[c.drink].price : 0) + tip; D.tips += tip; D.served++;
   c.mood = tip ? 2 : 1; c.say = pick(ratio > .66 ? PRAISE_FAST : ratio > .33 ? PRAISE : PRAISE_SLOW);
 }
@@ -522,8 +553,9 @@ function menuCard() { return '<div class="menu">' + menusToday().map(m => `<div 
 const wallet = () => `<span class="wallet"><img src="${cutURL('coin')}">${SV.money.toLocaleString()}원</span>`;
 function startCard() {
   const dr = drinksOwned();
-  $('card').innerHTML = `<img class="hero" src="${cutURL('t_hamcheese')}"><span class="logo">아삭 토스트</span><h2>${S.day}일차 아침</h2>${wallet()}<p>출근길 손님들이 몰려와요!<br>식빵을 철판에 굽고, 주문대로 올려서 <b>완성!</b>${dr.length ? `<br>세트 손님에겐 ${dr.map(k => DRINK[k].name).join('·')}도 함께!` : ''}</p>${menuCard()}<button class="big" id="go">가게 열기</button><button class="sub" id="sh">🛒 상점</button>`;
-  $('ov').style.display = 'flex'; $('go').onclick = () => { $('ov').style.display = 'none'; newDay(); };
+  $('card').innerHTML = `<img class="hero" src="${cutURL('t_hamcheese')}"><span class="logo">아삭 토스트</span><h2>${S.day}일차 아침</h2>${wallet()}<p>출근길 손님들이 몰려와요!<br>식빵을 철판에 굽고, 주문대로 올려서 <b>완성!</b>${dr.length ? `<br>세트 손님에겐 ${dr.map(k => DRINK[k].name).join('·')}도 함께!` : ''}</p>${menuCard()}${buffToday ? `<div class="buff">${BUFFS.find(x => x.id === buffToday).text}</div>` : AdBridge.enabled ? '<button class="ad" id="adb">📺 광고 보고 오늘의 버프 받기</button>' : ''}<button class="big" id="go">가게 열기</button><button class="sub" id="sh">🛒 상점</button>`;
+  $('ov').style.display = 'flex'; $('go').onclick = () => { $('ov').style.display = 'none'; newDay(); buffToday = null; };
+  if (!buffToday) adButton('adb', '📺 광고 보고 오늘의 버프 받기', () => { buffToday = rnd(BUFFS).id; startCard(); });
   $('sh').onclick = () => shopCard(startCard);
 }
 function shopCard(back) {
@@ -545,11 +577,13 @@ function shopCard(back) {
 }
 function endDay() {
   D.over = true; SV.money += D.earned; S.day = S.day + 1; save();
-  $('card').innerHTML = `<img class="hero" src="${cutURL('coin')}" style="width:90px;margin-top:-50px"><h2>${D.dayNo}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.wrong ? `<br>잘못 만든 토스트 ${D.wrong}개` : ''}${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:21px;color:#f06a2a">${D.earned.toLocaleString()}원</b>${D.tips ? `<br>(팁 ${D.tips.toLocaleString()}원)` : ''}</p>${wallet()}<button class="big" id="nx">🛒 상점 들르기</button>`;
+  $('card').innerHTML = `<img class="hero" src="${cutURL('coin')}" style="width:90px;margin-top:-50px"><h2>${D.dayNo}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.wrong ? `<br>잘못 만든 토스트 ${D.wrong}개` : ''}${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:21px;color:#f06a2a">${D.earned.toLocaleString()}원</b>${D.tips ? `<br>(팁 ${D.tips.toLocaleString()}원)` : ''}</p>${wallet()}${AdBridge.enabled && D.earned > 0 ? `<button class="ad" id="add">📺 광고 보고 매출 2배 (+${D.earned.toLocaleString()}원)</button>` : ''}<button class="big" id="nx">🛒 상점 들르기</button>`;
   $('ov').style.display = 'flex'; $('nx').onclick = () => shopCard(startCard);
+  const earned = D.earned;
+  adButton('add', `📺 광고 보고 매출 2배 (+${earned.toLocaleString()}원)`, () => { SV.money += earned; save(); const b = $('add'); b.textContent = `✓ ${earned.toLocaleString()}원 더 받았어요!`; b.disabled = true; const w = $('card').querySelector('.wallet'); if (w) w.outerHTML = wallet(); });
 }
 
-window.__tt = { SV, save, shopCard, tapDrink, buildLook, lookCanvas, get D() { return D; }, S, update, newDay, spawn, tapBin, tapGrill, finish, make(i) { const c = D.cust[i]; if (c) D.board = { fill: c.m.fill.slice(), sauce: c.sauce, drink: c.drink || null, bump: 0 }; } };
+window.__tt = { AdBridge, get buffToday() { return buffToday; }, SV, save, shopCard, tapDrink, buildLook, lookCanvas, get D() { return D; }, S, update, newDay, spawn, tapBin, tapGrill, finish, make(i) { const c = D.cust[i]; if (c) D.board = { fill: c.m.fill.slice(), sauce: c.sauce, drink: c.drink || null, bump: 0 }; } };
 let last = performance.now();
 function loop(tm) { const dt = Math.min(.05, (tm - last) / 1000); last = tm; if (D) { update(dt); render(tm); } requestAnimationFrame(loop); }
 resize(); newDay(); D.over = true;

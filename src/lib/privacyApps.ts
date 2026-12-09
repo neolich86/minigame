@@ -33,7 +33,7 @@ export const PRIVACY_APPS: PrivacyApp[] = [
   },
   {
     slug: "asak-toast", name: { en: "Asak Toast (아삭 토스트)", ko: "아삭 토스트" }, pkg: "kr.minigame.toast",
-    login: "none", analytics: true, visitCount: true, rankings: false, ads: [], updated: "2026-12-09",
+    login: "none", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-09",
   },
   {
     slug: "bungeo", name: { en: "Street Fish Bread (길거리 붕어빵)", ko: "길거리 붕어빵" }, pkg: "kr.minigame.bungeo",
