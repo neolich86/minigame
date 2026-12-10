@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>냉장고 이사 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#2b2230;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// ───────── 냉장고 이사 — 엘리베이터 없는 30층 아파트에 냉장고를 지고 올라가기 ─────────
+// 조작: 마우스 → 좌우로 움직여 몸 기울이기, 클릭/스페이스 → 한 칸 오르기
+//       터치 → 왼쪽 아래 막대를 끌어 몸 기울이기, 오른쪽 아래 버튼 → 한 칸 오르기
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+let VW = 390, VH = 760, DPR = 1, SC = 1;
+function resize() {
+  DPR = Math.min(2.5, window.devicePixelRatio || 1);
+  cv.width = innerWidth * DPR; cv.height = innerHeight * DPR;
+  SC = Math.min(innerWidth / 390, innerHeight / 700); VW = innerWidth / SC; VH = innerHeight / SC;
+}
+addEventListener('resize', resize); resize();
+
+// 계단 모양: 한 층 = 계단 12칸 + 층계참 3걸음
+const FLOORS = 30, STEPS = 12, LAND = 3, PER = STEPS + LAND, SW = 34, SH = 22, LW = 30, FX = STEPS * SW + LAND * LW, FY = STEPS * SH;
+const TOP = FLOORS * PER;
+function pos(s) { // s(걸음 수, 소수 가능) → 발 위치 (월드 좌표, y 위가 -)
+  s = Math.max(0, Math.min(TOP, s));
+  const f = Math.floor(s / PER), i = s - f * PER;
+  if (i <= STEPS) return { x: f * FX + i * SW, y: -(f * FY + i * SH), flat: false };
+  return { x: f * FX + STEPS * SW + (i - STEPS) * LW, y: -(f * FY + FY), flat: true };
+}
+const floorOf = s => Math.floor(s / PER) + 1;
+
+// 층마다 방해 요소 (고정된 씨앗으로 매번 같은 건물)
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(20261210), EVENTS = [];
+for (let f = 2; f < FLOORS; f++) {
+  const n = f < 6 ? 1 : f < 15 ? 2 : 3;
+  for (let j = 0; j < n; j++) {
+    const kind = ['cat', 'wind', 'oil', 'box'][Math.floor(R() * (f < 4 ? 2 : 4))];
+    EVENTS.push({ s: f * PER + 2 + Math.floor(R() * (STEPS - 3)), kind, dir: R() < .5 ? -1 : 1, done: false });
+  }
+}
+const NEIGH = ['어머, 냉장고를 지고요?', '엘리베이터 점검 중이래요~', '몇 층 가요? 힘내요!', '우리 집 냉장고보다 크네…', '조심해요! 어제 칠했어요', '택배 아저씨인 줄 알았네', '그거 양문형이에요?', '허리 조심하세요~'];
+const FALL_BACK = ['중력은 오늘도 성실하네요.', '냉장고는 무사합니다. 아마도.', '계단은 내려갈 때가 더 빠르죠.', '다시 올라가면 되죠. 냉장고랑 같이.', '이웃들이 다 봤어요.', '그래도 문은 안 열렸어요!'];
+const FALL_FWD = ['앞으로 넘어졌어요. 이번 층 처음부터!', '계단에 코 박았어요.', '냉장고가 먼저 올라가고 싶었나 봐요.'];
+
+// 상태
+const SAVE = 'fridge_move_v1';
+let best = 0; try { best = +(JSON.parse(localStorage.getItem(SAVE) || '{}').best || 0); } catch (e) {}
+const G = {
+  s: 0, sAnim: 0, phi: 0, dphi: 0, lean: 0, leanTarget: 0, lastStep: -9, state: 'play', fall: null, msg: null, falls: 0, t: 0,
+  wind: 0, oil: 0, bubble: null, started: false, win: false,
+};
+if (q.get('floor')) G.s = G.sAnim = (+q.get('floor') - 1) * PER;
+function say(text, sec = 2.4, color = '#fff') { G.msg = { text, t: sec, color }; }
+function saveBest() { best = Math.max(best, floorOf(G.s)); try { localStorage.setItem(SAVE, JSON.stringify({ best })); } catch (e) {} }
+
+// 입력
+const input = { mouse: false, touchLean: null };
+function stepUp() {
+  if (G.state !== 'play') return;
+  if (!G.started) { G.started = true; }
+  if (G.s >= TOP) return;
+  if (G.sAnim < G.s - .35) return; // 아직 다리가 올라가는 중
+  const flat = pos(G.s + .5).flat, now = G.t, fast = now - G.lastStep < .32;
+  G.lastStep = now; G.s += 1;
+  if (!flat) {
+    let kick = .55 + Math.random() * .5 - .2;
+    if (fast) kick *= 1.8;
+    if (G.oil > 0) { kick *= 2.2; G.oil--; say('미끌!', 1, '#ffd36a'); }
+    if (Math.abs(G.phi) > .45) { kick += .8 * Math.sign(G.phi); say('휘청!', .8, '#ffb0a0'); }
+    G.dphi += kick * (Math.random() < .25 ? -.6 : 1);
+  }
+  // 방해 요소
+  for (const e of EVENTS) if (!e.done && G.s >= e.s && G.s < e.s + 1.5) {
+    e.done = true;
+    if (e.kind === 'cat') { G.dphi += 1.3 * e.dir; say('야옹! 고양이가 뛰어나갔어요', 1.6, '#ffd36a'); }
+    if (e.kind === 'wind') { G.wind = 2.6 * e.dir; say(e.dir > 0 ? '복도 창문 바람 →' : '← 복도 창문 바람', 2, '#a8e1ff'); }
+    if (e.kind === 'oil') { G.oil = 2; say('누가 바닥에 기름을…', 1.6, '#ffd36a'); }
+    if (e.kind === 'box') { G.dphi += .9 * e.dir; say('택배 상자에 걸렸어요!', 1.6, '#ffd36a'); }
+  }
+  const p = pos(G.s);
+  if (p.flat && Math.floor(G.s) % PER === STEPS + 1) {
+    const f = floorOf(G.s); saveBest();
+    if (Math.random() < .55) G.bubble = { text: NEIGH[(f * 7) % NEIGH.length], t: 2.6, f };
+  }
+  if (G.s >= TOP) { G.state = 'win'; G.win = true; saveBest(); }
+}
+function setLeanFromX(x) { G.leanTarget = Math.max(-1, Math.min(1, (x / VW - .5) * 2.4)); }
+cv.addEventListener('pointerdown', e => {
+  const x = e.clientX / SC, y = e.clientY / SC;
+  if (G.state === 'win') { restart(); return; }
+  if (e.pointerType === 'mouse') { input.mouse = true; setLeanFromX(x); stepUp(); return; }
+  input.mouse = false;
+  if (x > VW * .58 && y > VH - 170) { stepUp(); BTN.press = .15; return; }
+  input.touchLean = e.pointerId; setLeanFromSlider(x);
+});
+cv.addEventListener('pointermove', e => {
+  const x = e.clientX / SC;
+  if (e.pointerType === 'mouse') { input.mouse = true; setLeanFromX(x); }
+  else if (input.touchLean === e.pointerId) setLeanFromSlider(x);
+});
+const endTouch = e => { if (input.touchLean === e.pointerId) input.touchLean = null; };
+cv.addEventListener('pointerup', endTouch); cv.addEventListener('pointercancel', endTouch);
+addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); if (G.state === 'win') restart(); else stepUp(); } if (e.code === 'ArrowLeft' || e.code === 'KeyA') G.leanTarget = Math.max(-1, G.leanTarget - .25); if (e.code === 'ArrowRight' || e.code === 'KeyD') G.leanTarget = Math.min(1, G.leanTarget + .25); });
+const SL = { x0: 22, w: 0, y: 0 }, BTN = { press: 0 };
+function setLeanFromSlider(x) { G.leanTarget = Math.max(-1, Math.min(1, ((x - SL.x0) / SL.w - .5) * 2)); }
+function restart() { G.s = G.sAnim = 0; G.phi = G.dphi = 0; G.state = 'play'; G.win = false; G.falls = 0; G.t = 0; EVENTS.forEach(e => e.done = false); }
+
+// 물리: 냉장고는 거꾸로 선 진자. 몸을 냉장고 쪽으로 기울여 받쳐야 함
+function update(dt) {
+  G.t += dt;
+  if (G.msg) { G.msg.t -= dt; if (G.msg.t <= 0) G.msg = null; }
+  if (G.bubble) { G.bubble.t -= dt; if (G.bubble.t <= 0) G.bubble = null; }
+  BTN.press = Math.max(0, BTN.press - dt);
+  G.lean += (G.leanTarget - G.lean) * Math.min(1, dt * 10);
+  if (G.state === 'play' && !G.started) { G.phi = G.dphi = 0; }
+  else if (G.state === 'play') {
+    G.sAnim += (G.s - G.sAnim) * Math.min(1, dt * 12);
+    G.wind *= Math.pow(.6, dt);
+    const ddphi = 7.5 * Math.sin(G.phi) + 6.2 * G.lean * Math.cos(G.phi) * .9 - 1.6 * G.dphi + G.wind * .9 + (G.started ? Math.sin(G.t * 1.7) * .25 : 0);
+    G.dphi += ddphi * dt; G.phi += G.dphi * dt;
+    if (Math.abs(G.phi) > 1.05) startFall();
+  } else if (G.state === 'fall') {
+    const F = G.fall; F.t += dt;
+    const k = Math.min(1, F.t / F.dur), e = 1 - Math.pow(1 - k, 2);
+    G.sAnim = F.from + (F.to - F.from) * e; G.s = Math.round(G.sAnim);
+    F.spin += dt * F.spinV * (1 - k * .7);
+    if (k >= 1) { G.state = 'getup'; F.t = 0; G.s = G.sAnim = F.to; }
+  } else if (G.state === 'getup') {
+    const F = G.fall; F.t += dt;
+    if (F.t > .9) { G.state = 'play'; G.phi = 0; G.dphi = 0; G.lean = G.leanTarget = 0; G.fall = null; }
+  }
+}
+function startFall() {
+  G.falls++;
+  const back = G.phi < 0, f = Math.floor(G.s / PER);
+  let to;
+  if (back) { const drop = Math.random() < .5 ? 1 : Math.random() < .7 ? 2 : 3; to = Math.max(0, (f - drop + 1) * PER - LAND + (f - drop + 1 <= 0 ? LAND : 0)); if (f - drop + 1 <= 0) to = 0; }
+  else to = f * PER;
+  to = Math.min(to, G.s);
+  const dist = G.s - to;
+  G.fall = { from: G.s, to, t: 0, dur: .5 + Math.sqrt(dist) * .22, spin: 0, spinV: (back ? -1 : 1) * (6 + dist * .15), back };
+  G.state = 'fall';
+  const lost = floorOf(G.s) - floorOf(to);
+  say(back ? (lost > 0 ? `${lost}층 아래로… ` : '') + FALL_BACK[G.falls % FALL_BACK.length] : FALL_FWD[G.falls % FALL_FWD.length], 3, '#ffe1a0');
+}
+
+// ───────── 그리기 ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) {
+  ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+let cam = { x: 0, y: 0 };
+function drawWorld() {
+  const p = pos(G.sAnim);
+  const tx = p.x - VW * .42, ty = p.y - VH * .58;
+  if (Math.hypot(tx - cam.x, ty - cam.y) > 400) { cam.x = tx; cam.y = ty; } cam.x += (tx - cam.x) * .12; cam.y += (ty - cam.y) * .12;
+  // 벽
+  const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#efe6d8'); g.addColorStop(1, '#e2d4bf');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  ctx.save(); ctx.translate(-cam.x, -cam.y);
+  const f0 = Math.max(0, floorOf(G.sAnim) - 3), f1 = Math.min(FLOORS, floorOf(G.sAnim) + 2);
+  for (let f = f0; f < f1; f++) {
+    const bx = f * FX, by = -f * FY;
+    // 층계참 벽: 현관문 + 층 번호
+    const lx = bx + STEPS * SW, ly = by - FY;
+    ctx.fillStyle = '#d8c7ad'; ctx.fillRect(lx - 4, ly - 230, LAND * LW + 8, 230);
+    ctx.fillStyle = '#7d5a3c'; rr(lx + 18, ly - 128, 56, 128, 4); ctx.fill();
+    ctx.fillStyle = '#9b7350'; rr(lx + 23, ly - 122, 46, 116, 3); ctx.fill();
+    ctx.fillStyle = '#e9c46a'; ctx.beginPath(); ctx.arc(lx + 64, ly - 62, 3.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3b6ea5'; rr(lx + 24, ly - 168, 44, 26, 6); ctx.fill();
+    text(`${f + 1}F`, lx + 46, ly - 155, 15, '#fff', 'center', 900);
+    text(`${f + 1}0${1 + (f % 4)}호`, lx + 46, ly - 112, 10, '#ffe9c8', 'center', 800);
+    // 창문
+    ctx.fillStyle = '#bfe3f7'; rr(bx + 120, by - 250, 80, 60, 6); ctx.fill(); ctx.strokeStyle = '#a78d6c'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx + 160, by - 250); ctx.lineTo(bx + 160, by - 190); ctx.stroke();
+    // 계단
+    for (let i = 0; i < STEPS; i++) {
+      const x = bx + i * SW, y = by - (i + 1) * SH;
+      ctx.fillStyle = '#b9a58a'; ctx.fillRect(x, y, SW, (i + 1) * SH + 30);
+      ctx.fillStyle = '#cdbb9f'; ctx.fillRect(x, y, SW, 5);
+      ctx.fillStyle = '#a08a6d'; ctx.fillRect(x, y + 5, 2, SH - 5);
+    }
+    ctx.fillStyle = '#b9a58a'; ctx.fillRect(lx, ly, LAND * LW, FY + 30);
+    ctx.fillStyle = '#cdbb9f'; ctx.fillRect(lx, ly, LAND * LW, 5);
+    // 난간
+    ctx.strokeStyle = '#6d5642'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx, by - 62); ctx.lineTo(bx + STEPS * SW, by - FY - 62); ctx.lineTo(lx + LAND * LW, ly - 62); ctx.stroke();
+    ctx.lineWidth = 2; for (let i = 0; i < STEPS; i += 2) { const x = bx + i * SW + 17, y = by - (i + 1) * SH; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 62 + 11); ctx.stroke(); }
+    // 방해 요소 표시
+    for (const e of EVENTS) if (Math.floor(e.s / PER) === f && !e.done) {
+      const ep = pos(e.s);
+      if (e.kind === 'cat') drawCat(ep.x + 12, ep.y);
+      if (e.kind === 'box') { ctx.fillStyle = '#c8955a'; rr(ep.x + 4, ep.y - 20, 26, 20, 3); ctx.fill(); ctx.fillStyle = '#e8c48c'; ctx.fillRect(ep.x + 15, ep.y - 20, 4, 20); }
+      if (e.kind === 'oil') { ctx.fillStyle = 'rgba(240,200,60,.6)'; ctx.beginPath(); ctx.ellipse(ep.x + 17, ep.y - 1, 15, 3, 0, 0, 7); ctx.fill(); }
+      if (e.kind === 'wind') { text(e.dir > 0 ? '🌬️→' : '←🌬️', ep.x + 17, ep.y - 120, 18, '#6aa8d0'); }
+    }
+  }
+  drawMover(p);
+  ctx.restore();
+}
+function drawCat(x, y) {
+  ctx.fillStyle = '#4a4a4a'; ctx.beginPath(); ctx.ellipse(x, y - 9, 11, 8, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 9, y - 18, 7, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + 4, y - 23); ctx.lineTo(x + 6, y - 30); ctx.lineTo(x + 9, y - 24); ctx.moveTo(x + 10, y - 24); ctx.lineTo(x + 14, y - 30); ctx.lineTo(x + 15, y - 21); ctx.fill();
+  ctx.strokeStyle = '#4a4a4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 10, y - 9); ctx.quadraticCurveTo(x - 20, y - 22, x - 14, y - 28); ctx.stroke();
+  ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(x + 7, y - 19, 1.6, 0, 7); ctx.arc(x + 12, y - 19, 1.6, 0, 7); ctx.fill();
+}
+function drawMover(p) {
+  const falling = G.state === 'fall', getup = G.state === 'getup';
+  const slope = p.flat ? 0 : Math.atan2(SH, SW);
+  ctx.save(); ctx.translate(p.x, p.y);
+  if (falling) { ctx.translate(0, -30 - Math.abs(Math.sin(G.fall.t * 9)) * 18); ctx.rotate(G.fall.spin); ctx.translate(0, 30); }
+  else if (getup) { ctx.rotate((G.fall.back ? -1 : 1) * (1.4 * Math.max(0, 1 - G.fall.t / .6))); }
+  const lean = falling || getup ? 0 : G.lean * .35, step = G.s - G.sAnim;
+  // 다리
+  const lift = Math.max(0, step) * 26, odd = Math.floor(G.s) % 2;
+  ctx.strokeStyle = '#2f3e64'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  const hipX = Math.sin(lean) * 4, hipY = -36;
+  ctx.beginPath(); ctx.moveTo(hipX - 3, hipY); ctx.lineTo(-4 + (odd ? 8 : 0), odd ? -lift * .5 - 2 : -2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hipX + 3, hipY); ctx.lineTo(8 + (odd ? 0 : 8) - 4, odd ? -2 - (p.flat ? 0 : 6) : -lift * .5 - 2 - (p.flat ? 0 : 6)); ctx.stroke();
+  ctx.fillStyle = '#3a3a3a'; ctx.beginPath(); ctx.ellipse(-2 + (odd ? 8 : 0), odd ? -lift * .5 : 0, 7, 3.5, 0, 0, 7); ctx.ellipse(8 + (odd ? 0 : 8) - 4, odd ? -(p.flat ? 0 : 6) : -lift * .5 - (p.flat ? 0 : 6), 7, 3.5, 0, 0, 7); ctx.fill();
+  // 몸 (기울기)
+  ctx.save(); ctx.translate(hipX, hipY); ctx.rotate(lean);
+  // 냉장고: 허리 뒤쪽 받침점 기준으로 phi 만큼 기울어짐
+  ctx.save(); ctx.translate(-12, 4); ctx.rotate(falling || getup ? 0 : G.phi - lean);
+  const fw = 46, fh = 96;
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; rr(-fw - 1, -fh + 2, fw + 4, fh, 6); ctx.fill();
+  ctx.fillStyle = '#f4f7f9'; rr(-fw, -fh, fw, fh, 6); ctx.fill(); ctx.strokeStyle = '#b8c4cc'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-fw, -fh * .62); ctx.lineTo(0, -fh * .62); ctx.stroke();
+  ctx.fillStyle = '#9fb0bb'; rr(-fw + 5, -fh * .62 - 26, 4, 20, 2); ctx.fill(); rr(-fw + 5, -fh * .62 + 8, 4, 26, 2); ctx.fill();
+  ctx.fillStyle = '#ff7a7a'; ctx.beginPath(); ctx.arc(-fw * .5, -fh * .8, 4, 0, 7); ctx.fill(); ctx.fillStyle = '#7ac0ff'; rr(-fw * .5 + 6, -fh * .45, 8, 6, 1); ctx.fill(); ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(-fw * .3, -fh * .3, 3.5, 0, 7); ctx.fill();
+  ctx.restore();
+  // 멜빵
+  ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-12, -30); ctx.lineTo(2, -38); ctx.moveTo(-12, 0); ctx.lineTo(2, -6); ctx.stroke();
+  // 상체
+  ctx.fillStyle = '#ff9f43'; rr(-10, -40, 22, 42, 8); ctx.fill();
+  ctx.fillStyle = '#ffd7b0'; ctx.beginPath(); ctx.arc(2, -52, 12, 0, 7); ctx.fill();
+  ctx.fillStyle = '#4a3428'; ctx.beginPath(); ctx.arc(1, -56, 12, Math.PI * 1.05, Math.PI * 2.05); ctx.fill();
+  ctx.fillStyle = '#3a6fd8'; rr(-11, -66, 26, 7, 3); ctx.fill(); // 머리띠 수건
+  const strain = Math.abs(G.phi) > .5;
+  ctx.fillStyle = '#2b2b2b'; ctx.beginPath(); ctx.arc(8, -53, 1.8, 0, 7); ctx.fill();
+  if (strain || falling) { ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(6, -46); ctx.lineTo(12, -45); ctx.stroke(); text('💦', 18, -66, 12, '#fff'); }
+  else { ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(9, -47, 3, .2, 2.4); ctx.stroke(); }
+  // 팔: 멜빵 잡기
+  ctx.strokeStyle = '#ffd7b0'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(4, -34); ctx.lineTo(10, -20); ctx.lineTo(2, -36); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+function drawHUD() {
+  const f = floorOf(G.s);
+  ctx.fillStyle = 'rgba(40,28,20,.78)'; rr(12, 12, VW - 24, 46, 23); ctx.fill();
+  text(`🏢 ${Math.min(FLOORS, f)} / ${FLOORS}층`, 30, 35, 17, '#fff', 'left', 900);
+  text(`최고 ${best}층 · 넘어짐 ${G.falls}`, VW - 30, 35, 12.5, '#ffdcae', 'right', 800);
+  // 균형 게이지
+  const gw = VW - 60, gx = 30, gy = 72;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; rr(gx, gy, gw, 14, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,90,70,.35)'; rr(gx, gy, gw * .18, 14, 7); ctx.fill(); rr(gx + gw * .82, gy, gw * .18, 14, 7); ctx.fill();
+  const ph = Math.max(-1, Math.min(1, G.phi / 1.05));
+  ctx.fillStyle = Math.abs(ph) > .64 ? '#ff5a46' : Math.abs(ph) > .4 ? '#ffb347' : '#5ccf6a';
+  ctx.beginPath(); ctx.arc(gx + gw / 2 + ph * gw / 2, gy + 7, 9, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  text('냉장고 균형', gx + gw / 2, gy + 26, 11, '#7a5a40', 'center', 800);
+  if (G.msg) text(G.msg.text, VW / 2, 128, 17, G.msg.color, 'center', 900, 'rgba(40,25,15,.85)');
+  if (G.bubble) {
+    const w = 190; ctx.fillStyle = '#fff'; rr(VW - w - 16, 150, w, 40, 14); ctx.fill();
+    text('🧑‍🦱 ' + G.bubble.text, VW - w / 2 - 16, 170, 12.5, '#4a2c18', 'center', 800);
+  }
+  // 조작 안내 / 터치 조작부
+  if (!input.mouse) {
+    SL.w = VW * .5; SL.y = VH - 78;
+    ctx.fillStyle = 'rgba(40,28,20,.55)'; rr(SL.x0 - 8, SL.y - 34, SL.w + 16, 68, 22); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; rr(SL.x0, SL.y - 4, SL.w, 8, 4); ctx.fill();
+    const kx = SL.x0 + (G.leanTarget / 2 + .5) * SL.w;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(kx, SL.y, 18, 0, 7); ctx.fill();
+    text('⇆', kx, SL.y, 16, '#7a4a2a', 'center', 900);
+    text('몸 기울이기', SL.x0 + SL.w / 2, SL.y - 24, 11, '#ffe6c8', 'center', 800);
+    const bx = VW - 92, by = VH - 80, pr = BTN.press > 0 ? 4 : 0;
+    ctx.fillStyle = '#b84e1a'; ctx.beginPath(); ctx.arc(bx, by + 5, 52, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff8a3a'; ctx.beginPath(); ctx.arc(bx, by + pr, 52, 0, 7); ctx.fill();
+    text('한 칸', bx, by - 10 + pr, 17, '#fff', 'center', 900); text('오르기 ▲', bx, by + 13 + pr, 15, '#fff', 'center', 900);
+  } else if (G.t < 12 && !G.started) {
+    text('마우스 좌우 = 몸 기울이기 · 클릭(스페이스) = 한 칸 오르기', VW / 2, VH - 40, 13, '#7a5a40', 'center', 800);
+  }
+  if (!G.started) {
+    ctx.fillStyle = 'rgba(40,28,20,.82)'; rr(28, VH * .2, VW - 56, 170, 22); ctx.fill();
+    text('🧊 냉장고 이사', VW / 2, VH * .2 + 36, 26, '#fff', 'center', 900);
+    text('엘리베이터 점검 중. 30층까지 걸어서!', VW / 2, VH * .2 + 72, 14, '#ffe0b8', 'center', 800);
+    text('냉장고가 기울면 반대쪽으로 몸을 기울여 받쳐요', VW / 2, VH * .2 + 100, 13, '#ffe0b8', 'center', 700);
+    text('뒤로 넘어지면 몇 층 아래로 굴러가요', VW / 2, VH * .2 + 124, 13, '#ffb0a0', 'center', 700);
+    text(input.mouse ? '클릭해서 시작' : '오르기 버튼을 눌러 시작', VW / 2, VH * .2 + 150, 13, '#fff', 'center', 900);
+  }
+  if (G.state === 'win') {
+    ctx.fillStyle = 'rgba(40,28,20,.85)'; rr(28, VH * .3, VW - 56, 150, 22); ctx.fill();
+    text('🎉 30층 도착!', VW / 2, VH * .3 + 40, 26, '#fff', 'center', 900);
+    text('…방금 엘리베이터 점검 끝났대요.', VW / 2, VH * .3 + 78, 14, '#ffe0b8', 'center', 800);
+    text(`넘어진 횟수 ${G.falls}번 · ${Math.round(G.t)}초`, VW / 2, VH * .3 + 106, 13, '#ffdcae', 'center', 800);
+    text('누르면 처음부터', VW / 2, VH * .3 + 132, 12, '#fff', 'center', 800);
+  }
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!window.__fmPause) update(dt);
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
+  drawWorld(); drawHUD();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (q.has('test')) window.__fm = { G, update, stepUp, pos, startFall, EVENTS, PER, input };
+</script>
+</body>
+</html>

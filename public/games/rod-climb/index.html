@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>낚싯대 등산 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#9fd3f0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// ───────── 낚싯대 등산 — 낚싯대 하나로 고리에 바늘을 걸어 300m 절벽 오르기 ─────────
+// 조작 (마우스·터치 같음)
+//  · 누르고 있으면 힘이 모이고, 떼면 누른 곳을 향해 바늘을 던져요
+//  · 고리에 걸리면 줄이 저절로 감겨 올라가요. 매달린 채로 다음 고리에 던지면 갈아타요
+//  · 나뭇가지는 3초 뒤 부러지고, 얼음 고리는 2초 뒤 미끄러져요 → 빨리, 정확히!
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+let VW = 390, VH = 760, DPR = 1, SC = 1;
+function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; SC = Math.min(innerWidth / 390, innerHeight / 700); VW = innerWidth / SC; VH = innerHeight / SC; }
+addEventListener('resize', resize); resize();
+
+const W = 400, TOPY = -3000, GRAV = 1000, ROPE_MAX = 270, REEL = 230, PR = 11; // 10단위 = 1m
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// 지형: 바닥 + 쉬는 바위턱(rect) / 고리(anchor)
+const RECTS = [{ x: -200, y: 0, w: 800, h: 400 }], ANCH = [], DECOR = [];
+(function build() {
+  const R = rng(777); let y = -150, side = 1;
+  while (y > TOPY + 60) {
+    const h = -y / -TOPY; // 0 → 1 (높을수록 어려움)
+    const gap = Math.min(190, 105 + h * 75 + R() * 30);
+    side = R() < .65 ? -side : side;
+    const x = W / 2 + side * (25 + R() * (45 + h * 70));
+    let ax = Math.max(40, Math.min(W - 40, x)); const pv = ANCH[ANCH.length - 1];
+    if (pv) { const dy = pv.y + 26 - y, maxDx = Math.sqrt(Math.max(0, 225 * 225 - dy * dy)); ax = Math.max(pv.x - maxDx, Math.min(pv.x + maxDx, ax)); } // 매달린 자리에서 줄이 닿게
+    const r = R(); ANCH.push({ x: ax, y, kind: r < .25 + h * .4 ? 'branch' : r < .25 + h * .4 + h * .3 ? 'ice' : 'bolt', broken: 0 });
+    if (R() < .35 - h * .2) { const lw = 70 + R() * 50, lx = Math.max(0, Math.min(W - lw, x - lw / 2 + (R() - .5) * 60)); RECTS.push({ x: lx, y: y + 70 + R() * 30, w: lw, h: 18 }); }
+    y -= gap;
+  }
+  RECTS.push({ x: 90, y: TOPY, w: 220, h: 18, top: true });
+  { const pv = ANCH[ANCH.length - 1]; ANCH.push({ x: Math.max(pv.x - 120, Math.min(pv.x + 120, 200)), y: TOPY - 50, kind: 'bolt', broken: 0, summit: true }); }
+  for (let i = 0; i < 60; i++) DECOR.push({ x: R() * W, y: -R() * 3000, s: .6 + R() * .8 });
+})();
+const SAVE = 'rod_climb_v1';
+let best = 0; try { best = +(JSON.parse(localStorage.getItem(SAVE) || '{}').best || 0); } catch (e) {}
+const P = { x: W / 2, y: -PR, vx: 0, vy: 0, ground: true, face: 1 };
+const H = { a: null, L: 0, t0: 0 }; // 지금 매달린 고리
+const F = { state: 'idle', x: 0, y: 0, vx: 0, vy: 0 }; // 날아가는 바늘: idle | fly | back
+const G = { t: 0, started: false, msg: null, maxH: 0, falls: 0, win: false, fallFrom: 0, shake: 0 };
+const press = { on: false, t0: 0, x: 0, y: 0, sx: 0, sy: 0, moved: 0, charge: 0 };
+const heightM = y => Math.max(0, Math.round(-y / 10));
+function say(text, sec = 2.4, color = '#fff') { G.msg = { text, t: sec, color }; }
+const FALL_LINES = ['낚시는 기다림이죠. 다시 던져요.', '오늘의 조과: 나 자신.', '바늘보다 내가 먼저 떨어졌네요.', '줄이 긴 게 아니라 산이 높은 거예요.', '방금 그건 연습이었어요.', '물고기 기분을 알 것 같아요.'];
+
+// 입력
+let Z = 1; // 절벽 전체 폭 + 양옆 하늘이 보이게 축소
+const toWorld = (sx, sy) => ({ x: (sx - VW / 2) / Z + W / 2, y: sy / Z + cam.y });
+const toScreen = (x, y) => ({ x: (x - W / 2) * Z + VW / 2, y: (y - cam.y) * Z });
+cv.addEventListener('pointerdown', e => {
+  const sx = e.clientX / SC, sy = e.clientY / SC;
+  if (G.win) { restart(); return; }
+  G.started = true; cv.setPointerCapture(e.pointerId);
+  Object.assign(press, { on: true, t0: G.t, x: sx, y: sy, sx, sy, moved: 0, charge: 0 });
+});
+cv.addEventListener('pointermove', e => { if (!press.on) return; const sx = e.clientX / SC, sy = e.clientY / SC; press.moved += Math.hypot(sx - press.x, sy - press.y); press.x = sx; press.y = sy; });
+function release() {
+  if (!press.on) return; press.on = false;
+  const dur = G.t - press.t0;
+  if (F.state === 'idle') cast();
+}
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', () => { press.on = false; });
+function cast() {
+  const w = toWorld(press.x, press.y), dx = w.x - P.x, dy = w.y - P.y, d = Math.hypot(dx, dy) || 1;
+  const pw = .45 + .55 * press.charge, sp = 420 + 620 * pw;
+  Object.assign(F, { state: 'fly', x: P.x + P.face * 22, y: P.y - 32, vx: dx / d * sp + P.vx * .5, vy: dy / d * sp + P.vy * .5 });
+  P.face = dx >= 0 ? 1 : -1;
+}
+function unhook() { H.a = null; }
+function restart() { Object.assign(P, { x: W / 2, y: -PR, vx: 0, vy: 0 }); H.a = null; F.state = 'idle'; G.falls = 0; ANCH.forEach(a => a.broken = 0); G.t = 0; G.win = false; G.maxH = 0; }
+
+function collide(o, r) {
+  let ground = false;
+  for (const R of RECTS) {
+    if (R.h <= 20 && (o.vy < 0 || o.y > R.y + 2)) continue; // 바위턱은 아래에서 통과, 위에서만 밟힘
+    const cx = Math.max(R.x, Math.min(o.x, R.x + R.w)), cy = Math.max(R.y, Math.min(o.y, R.y + R.h));
+    const dx = o.x - cx, dy = o.y - cy, d = Math.hypot(dx, dy);
+    if (d < r) {
+      const nx = d ? dx / d : 0, ny = d ? dy / d : -1, pen = r - d;
+      o.x += nx * pen; o.y += ny * pen;
+      const vn = o.vx * nx + o.vy * ny; if (vn < 0) { o.vx -= vn * nx * 1.05; o.vy -= vn * ny * 1.05; }
+      if (ny < -.6) ground = true;
+    }
+  }
+  if (o.x < r) { o.x = r; o.vx = Math.abs(o.vx) * .3; } if (o.x > W - r) { o.x = W - r; o.vx = -Math.abs(o.vx) * .3; }
+  return ground;
+}
+function update(dt) {
+  G.t += dt; if (G.msg) { G.msg.t -= dt; if (G.msg.t <= 0) G.msg = null; } G.shake = Math.max(0, G.shake - dt * 3);
+  if (press.on && F.state === 'idle') press.charge = Math.min(1, (G.t - press.t0) / .7);
+  // 사람
+  P.vy += GRAV * dt;
+  if (H.a) {
+    H.L = Math.max(26, H.L - REEL * dt); // 저절로 감기
+    const held = G.t - H.t0;
+    if (H.a.kind === 'branch' && held > 3) { H.a.broken = G.t; unhook(); say('뚝! 나뭇가지가 부러졌어요', 1.6, '#ffd0a0'); }
+    else if (H.a.kind === 'ice' && held > 2) { unhook(); say('얼음이라 바늘이 미끄러졌어요!', 1.6, '#bfe8ff'); }
+  }
+  P.x += P.vx * dt; P.y += P.vy * dt;
+  if (H.a) {
+    const dx = P.x - H.a.x, dy = P.y - H.a.y, d = Math.hypot(dx, dy);
+    if (d > H.L) { const nx = dx / d, ny = dy / d; P.x = H.a.x + nx * H.L; P.y = H.a.y + ny * H.L; const vn = P.vx * nx + P.vy * ny; if (vn > 0) { P.vx -= vn * nx; P.vy -= vn * ny; } }
+  }
+  const wasGround = P.ground; P.ground = collide(P, PR);
+  if (P.ground) { P.vx *= Math.pow(.004, dt); if (!wasGround) landed(); }
+  P.vx *= Math.pow(.92, dt);
+  // 바늘
+  for (const a of ANCH) if (a.broken && G.t - a.broken > 8) a.broken = 0; // 가지는 다시 자라요
+  if (F.state === 'fly') {
+    F.vy += GRAV * .55 * dt; F.x += F.vx * dt; F.y += F.vy * dt;
+    for (const a of ANCH) if (a !== H.a && !a.broken && Math.hypot(F.x - a.x, F.y - a.y) < 17) {
+      const d = Math.hypot(P.x - a.x, P.y - a.y);
+      if (d <= ROPE_MAX) { Object.assign(H, { a, L: d, t0: G.t }); F.state = 'idle'; say(a.kind === 'branch' ? '나뭇가지! 3초 안에 다음으로' : a.kind === 'ice' ? '얼음 고리! 2초 안에 다음으로' : '고리에 걸렸다!', 1, a.kind === 'bolt' ? '#fff' : '#ffe08a'); G.fallFrom = 0; }
+      break;
+    }
+    const d = Math.hypot(F.x - P.x, F.y - P.y);
+    if (F.state === 'fly' && (d > ROPE_MAX || RECTS.some(R => R.h > 20 && F.x > R.x && F.x < R.x + R.w && F.y > R.y && F.y < R.y + R.h) || F.x < 0 || F.x > W)) F.state = 'back';
+  }
+  if (F.state === 'back') { const dx = P.x - F.x, dy = P.y - F.y, d = Math.hypot(dx, dy); if (d < 24) F.state = 'idle'; else { F.x += dx / d * 1100 * dt; F.y += dy / d * 1100 * dt; } }
+  // 기록
+  const h = heightM(P.y); if (h > G.maxH) G.maxH = h; if (h > best) { best = h; try { localStorage.setItem(SAVE, JSON.stringify({ best })); } catch (e) {} }
+  if (!P.ground && P.vy > 0 && !G.fallFrom) G.fallFrom = P.y;
+  if (P.y <= TOPY && !G.win) { G.win = true; say('정상!', 5, '#ffe36a'); }
+}
+function landed() {
+  if (G.fallFrom && P.y - G.fallFrom > 150) { const m = Math.round((P.y - G.fallFrom) / 10); G.falls++; G.shake = 1; say(`${m}m 추락… ${FALL_LINES[G.falls % FALL_LINES.length]}`, 3, '#ffe1a0'); }
+  G.fallFrom = 0;
+}
+
+// ───────── 그리기 ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) {
+  ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+const cam = { x: 0, y: -VH * .6 };
+function mix(a, b, k) { return a.map((v, i) => Math.round(v + (b[i] - v) * k)); }
+function draw() {
+  const k = Math.min(1, -P.y / -TOPY);
+  const sky1 = mix([159, 211, 240], [40, 40, 90], k), sky2 = mix([230, 245, 255], [250, 160, 120], k);
+  const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, `rgb(${sky1})`); g.addColorStop(1, `rgb(${sky2})`); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  Z = Math.min(1, VW / (W + 56)); const VHW = VH / Z;
+  const ty = P.y - VHW * .6; cam.y += (ty - cam.y) * .14;
+  const sh = G.shake ? (Math.random() - .5) * 8 * G.shake : 0;
+  // 먼 산 실루엣 (양옆 하늘)
+  ctx.fillStyle = `rgba(${mix([90, 120, 150], [70, 60, 110], k)},.5)`; ctx.beginPath(); ctx.moveTo(0, VH);
+  for (let x = 0; x <= VW; x += 20) ctx.lineTo(x, VH * .55 + Math.sin(x * .02 + cam.y * .0005) * 40 + Math.sin(x * .05) * 15); ctx.lineTo(VW, VH); ctx.fill();
+  ctx.save(); ctx.translate(VW / 2 + sh, 0); ctx.scale(Z, Z); ctx.translate(-W / 2, -cam.y);
+  // 먼 산·구름
+  for (const d of DECOR) { const yy = d.y * .6 + cam.y * .4; if (-d.y > 200) continue; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(d.x, yy, 28 * d.s, 10 * d.s, 0, 0, 7); ctx.ellipse(d.x + 18 * d.s, yy - 6 * d.s, 20 * d.s, 10 * d.s, 0, 0, 7); ctx.fill(); }
+  // 절벽 벽
+  // 절벽: 높이에 따라 흙빛 → 회색 바위 → 눈 덮인 바위, 돌 블록 무늬
+  const rock = y => { const h = Math.min(1, Math.max(0, -y / 3000)); return h < .5 ? mix([150, 122, 96], [128, 128, 132], h * 2) : mix([128, 128, 132], [170, 182, 200], (h - .5) * 2); };
+  ctx.fillStyle = `rgb(${rock(cam.y + VHW / 2).map(c => c - 18)})`; ctx.fillRect(-6, cam.y - 10, W + 12, VHW + 20);
+  ctx.save(); ctx.beginPath(); ctx.rect(-6, cam.y - 10, W + 12, VHW + 20); ctx.clip();
+  const hash = (a, b) => { const n = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return n - Math.floor(n); };
+  const CW = 78, CH = 64;
+  for (let gy = Math.floor(cam.y / CH) - 1; gy * CH < cam.y + VHW + CH; gy++) for (let gx = -1; gx * CW < W + CW; gx++) {
+    const v = hash(gx, gy), cx = gx * CW + CW / 2 + (hash(gy, gx) - .5) * 30, cy = gy * CH + CH / 2 + (v - .5) * 20;
+    const c = rock(cy).map(ch => ch - 12 + v * 20);
+    ctx.fillStyle = `rgb(${c})`; ctx.beginPath();
+    for (let k = 0; k < 7; k++) { const an = k / 7 * Math.PI * 2 + v, r = 40 + hash(gx * 7 + k, gy * 3) * 16; const px = cx + Math.cos(an) * r * 1.1, py = cy + Math.sin(an) * r * .8; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(40,30,25,.12)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.beginPath(); ctx.ellipse(cx - 6, cy - 14, 22, 7, -.2, 0, 7); ctx.fill();
+    if (-cy > 2100 && v > .5) { ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.beginPath(); ctx.ellipse(cx - 4, cy - 26, 20 + v * 10, 6, -.1, 0, 7); ctx.fill(); }
+    if (-cy < 900 && v < .22) { ctx.fillStyle = 'rgba(105,155,70,.75)'; ctx.beginPath(); ctx.ellipse(cx + 8, cy + 22, 16, 6, 0, 0, 7); ctx.fill(); }
+    if (v > .8) { ctx.strokeStyle = 'rgba(30,20,15,.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - 10, cy - 8); ctx.lineTo(cx, cy + 4); ctx.lineTo(cx - 4, cy + 16); ctx.stroke(); }
+  }
+  ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(-4, cam.y - 10, 10, VHW + 20); ctx.fillRect(W - 6, cam.y - 10, 10, VHW + 20);
+  // 높이 눈금
+  for (let m = Math.ceil(-(cam.y + VHW) / 500) * 50; m <= -cam.y / 10; m += 50) { const y = -m * 10; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(0, y, 14, 2); text(`${m}m`, 18, y, 10, 'rgba(255,255,255,.7)', 'left', 800); }
+  // 바위턱
+  for (const R of RECTS) {
+    if (R.y > cam.y + VHW + 40 || R.y + R.h < cam.y - 40) continue;
+    if (R.top) { ctx.fillStyle = '#e8f0f8'; rr(R.x, R.y, R.w, R.h, 8); ctx.fill(); ctx.fillStyle = '#d33'; ctx.fillRect(R.x + R.w / 2, R.y - 60, 3, 60); ctx.fillStyle = '#ff5a46'; ctx.beginPath(); ctx.moveTo(R.x + R.w / 2 + 3, R.y - 60); ctx.lineTo(R.x + R.w / 2 + 40, R.y - 50); ctx.lineTo(R.x + R.w / 2 + 3, R.y - 40); ctx.fill(); text('정상 300m', R.x + R.w / 2, R.y + 15, 11, '#556', 'center', 900); continue; }
+    if (R.y >= 0) { ctx.fillStyle = '#6aa84f'; ctx.fillRect(R.x, R.y, R.w, 10); ctx.fillStyle = '#7a5f45'; ctx.fillRect(R.x, R.y + 10, R.w, R.h); continue; }
+    ctx.fillStyle = '#5e4c3c'; rr(R.x, R.y + 4, R.w, R.h, 6); ctx.fill(); ctx.fillStyle = '#7d6a56'; rr(R.x, R.y, R.w, R.h - 2, 6); ctx.fill(); ctx.fillStyle = '#8fb86a'; rr(R.x + 6, R.y - 3, R.w - 12, 6, 3); ctx.fill();
+  }
+  // 고리
+  for (const a of ANCH) {
+    if (a.y < cam.y - 30 || a.y > cam.y + VHW + 30) continue;
+    const near = Math.hypot(a.x - P.x, a.y - P.y) <= ROPE_MAX;
+    const held = a === H.a ? G.t - H.t0 : 0;
+    if (a.kind === 'branch') {
+      const s = a.x < W / 2 ? -1 : 1, shake = held > 2 ? Math.sin(G.t * 40) * 2 : 0; ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      if (a.broken) { ctx.beginPath(); ctx.moveTo(s < 0 ? 0 : W, a.y + 12); ctx.lineTo(s < 0 ? 26 : W - 26, a.y + 11); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.moveTo(s < 0 ? 0 : W, a.y + 12); ctx.quadraticCurveTo(a.x - s * 30, a.y + 10 + shake, a.x, a.y + shake); ctx.stroke();
+        ctx.fillStyle = '#6fb04a'; ctx.beginPath(); ctx.arc(a.x + 6, a.y - 6 + shake, 8, 0, 7); ctx.arc(a.x - 6, a.y - 4 + shake, 6, 0, 7); ctx.fill(); }
+    } else {
+      ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(a.x, a.y + 6, 5, 0, 7); ctx.fill();
+      ctx.strokeStyle = a.kind === 'ice' ? '#bfe9ff' : '#c9ced6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(a.x, a.y, 9, 0, 7); ctx.stroke();
+      if (a.kind === 'ice') { ctx.fillStyle = 'rgba(220,245,255,.85)'; ctx.beginPath(); ctx.moveTo(a.x - 6, a.y + 9); ctx.lineTo(a.x - 3, a.y + 20); ctx.lineTo(a.x, a.y + 9); ctx.moveTo(a.x + 2, a.y + 9); ctx.lineTo(a.x + 5, a.y + 16); ctx.lineTo(a.x + 8, a.y + 8); ctx.fill(); }
+    }
+    if (held && a.kind !== 'bolt') { const lim = a.kind === 'branch' ? 3 : 2, k = Math.min(1, held / lim); ctx.strokeStyle = k > .7 ? '#ff5a46' : '#ffd34a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(a.x, a.y, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - k)); ctx.stroke(); }
+    if (near && a !== H.a && !a.broken) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(a.x, a.y, 15 + Math.sin(G.t * 5) * 2, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // 조준 미리보기
+  if (press.on && F.state === 'idle') {
+    const w = toWorld(press.x, press.y), dx = w.x - P.x, dy = w.y - P.y, d = Math.hypot(dx, dy) || 1, pw = .45 + .55 * press.charge, sp = 420 + 620 * pw;
+    let x = P.x, y = P.y - 6, vx = dx / d * sp + P.vx * .5, vy = dy / d * sp + P.vy * .5;
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    for (let i = 0; i < 16; i++) { for (let j = 0; j < 3; j++) { vy += GRAV * .55 / 60; x += vx / 60; y += vy / 60; } if (Math.hypot(x - P.x, y - P.y) > ROPE_MAX) break; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); }
+  }
+  // 낚싯대·줄
+  const hx = P.x, hy = P.y - 4, tipX = hx + P.face * 24, tipY = hy - 30;
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tipX, tipY); ctx.stroke();
+  const line = (ex, ey, taut) => { const d = Math.hypot(ex - tipX, ey - tipY), sag = taut ? 0 : Math.min(40, d * .2);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo((tipX + ex) / 2, (tipY + ey) / 2 + sag, ex, ey); ctx.stroke();
+    ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ex, ey + 4, 4, -.3, Math.PI); ctx.stroke(); };
+  if (H.a) line(H.a.x, H.a.y, Math.hypot(P.x - H.a.x, P.y - H.a.y) > H.L - 2);
+  if (F.state !== 'idle') line(F.x, F.y, false);
+  drawClimber();
+  ctx.restore();
+}
+function drawClimber() {
+  const f = P.face, hang = !!H.a && !P.ground;
+  ctx.save(); ctx.translate(P.x, P.y);
+  ctx.fillStyle = 'rgba(0,0,0,.15)'; if (P.ground) { ctx.beginPath(); ctx.ellipse(0, PR, 12, 3, 0, 0, 7); ctx.fill(); }
+  // 배낭
+  ctx.fillStyle = '#c0392b'; rr(-f * 14 - 6, -12, 12, 18, 4); ctx.fill();
+  // 다리
+  ctx.strokeStyle = '#34495e'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  const kick = hang ? Math.sin(G.t * 6) * 4 : 0;
+  ctx.beginPath(); ctx.moveTo(-3, 4); ctx.lineTo(-4 - kick, PR); ctx.moveTo(3, 4); ctx.lineTo(4 + kick, PR); ctx.stroke();
+  ctx.fillStyle = '#2ecc71'; rr(-8, -12, 16, 18, 6); ctx.fill();
+  ctx.fillStyle = '#ffd7b0'; ctx.beginPath(); ctx.arc(0, -19, 8, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(0, -21, 8.5, Math.PI, 0); ctx.fill(); ctx.fillRect(f > 0 ? 0 : -12, -22, 12, 2.5);
+  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(f * 4, -18, 1.4, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#ffd7b0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(f * 6, -6); ctx.stroke();
+  ctx.restore();
+}
+function drawHUD() {
+  ctx.fillStyle = 'rgba(30,40,60,.7)'; rr(12, 12, VW - 24, 46, 23); ctx.fill();
+  text(`⛰️ ${heightM(P.y)}m / 300m`, 30, 35, 17, '#fff', 'left', 900);
+  text(`최고 ${best}m · 추락 ${G.falls}`, VW - 30, 35, 12.5, '#cfe6ff', 'right', 800);
+  // 높이 막대
+  const bx = VW - 22, by0 = 80, bh = VH - 200; ctx.fillStyle = 'rgba(0,0,0,.2)'; rr(bx, by0, 8, bh, 4); ctx.fill();
+  ctx.fillStyle = '#ffd34a'; const k = Math.min(1, heightM(P.y) / 300); ctx.beginPath(); ctx.arc(bx + 4, by0 + bh * (1 - k), 7, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(bx - 2, by0 + bh * (1 - best / 300) - 1, 12, 2);
+  if (press.on && F.state === 'idle') { ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(VW / 2 - 60, VH - 60, 120, 12, 6); ctx.fill(); ctx.fillStyle = '#ffb347'; rr(VW / 2 - 60, VH - 60, 120 * (.45 + .55 * press.charge), 12, 6); ctx.fill(); text('던질 힘', VW / 2, VH - 74, 11, '#fff', 'center', 800, 'rgba(0,0,0,.4)'); }
+  if (G.msg) text(G.msg.text, VW / 2, 86, 16, G.msg.color, 'center', 900, 'rgba(20,30,50,.8)');
+  if (!G.started) {
+    ctx.fillStyle = 'rgba(20,30,50,.8)'; rr(26, VH * .22, VW - 52, 196, 22); ctx.fill();
+    text('🎣 낚싯대 등산', VW / 2, VH * .22 + 36, 26, '#fff', 'center', 900);
+    text('낚싯대 하나로 300m 절벽 꼭대기까지!', VW / 2, VH * .22 + 70, 14, '#cfe6ff', 'center', 800);
+    text('꾹 눌렀다 떼면 → 그쪽으로 바늘 던지기', VW / 2, VH * .22 + 100, 13, '#fff', 'center', 700);
+    text('고리에 걸리면 줄이 감기고, 매달린 채 다음 고리로!', VW / 2, VH * .22 + 124, 13, '#fff', 'center', 700);
+    text('🌿 가지는 3초 뒤 뚝 · 🧊 얼음 고리는 2초 뒤 미끌', VW / 2, VH * .22 + 148, 13, '#ffe08a', 'center', 700);
+    text('떨어지면… 아래까지 떨어져요', VW / 2, VH * .22 + 174, 13, '#ffb0a0', 'center', 800);
+  }
+  if (G.win) {
+    ctx.fillStyle = 'rgba(20,30,50,.85)'; rr(28, VH * .3, VW - 56, 140, 22); ctx.fill();
+    text('🏁 정상 도착!', VW / 2, VH * .3 + 40, 26, '#fff', 'center', 900);
+    text(`추락 ${G.falls}번 · ${Math.floor(G.t / 60)}분 ${Math.round(G.t % 60)}초`, VW / 2, VH * .3 + 78, 14, '#cfe6ff', 'center', 800);
+    text('누르면 처음부터', VW / 2, VH * .3 + 108, 12, '#fff', 'center', 800);
+  }
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  if (!window.__rcPause) { update(dt / 2); update(dt / 2); }
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); draw(); drawHUD();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (q.has('test')) window.__rc = { toScreen, F, P, H, G, ANCH, RECTS, press, update, cast, cam, release };
+</script>
+</body>
+</html>
