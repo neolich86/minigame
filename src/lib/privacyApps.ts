@@ -33,12 +33,12 @@ export const PRIVACY_APPS: PrivacyApp[] = [
   },
   {
     slug: "snip-and-tie", name: { en: "Snip & Tie (싹둑! 전선 정리)", ko: "싹둑! 전선 정리" }, pkg: "kr.minigame.snipntie",
-    login: "none", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-13",
+    login: "optional", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-14",
     extra: [{ en: "Multiplayer (optional): when you join a room by invite link, a random nickname, your in-game truck position and your in-game actions are sent in real time to the other players in that room through our realtime server (Supabase). Nothing is stored after you leave.", ko: "멀티플레이(선택): 초대 링크로 방에 들어가면 무작위 닉네임과 게임 속 트럭 위치·작업 내용이 실시간 서버(Supabase)를 거쳐 같은 방 참가자에게만 전달돼요. 방을 나가면 남지 않아요." }],
   },
   {
     slug: "asak-toast", name: { en: "Asak Toast (아삭 토스트)", ko: "아삭 토스트" }, pkg: "kr.minigame.toast",
-    login: "none", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-09",
+    login: "optional", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-14",
   },
   {
     slug: "bungeo", name: { en: "Street Fish Bread (길거리 붕어빵)", ko: "길거리 붕어빵" }, pkg: "kr.minigame.bungeo",

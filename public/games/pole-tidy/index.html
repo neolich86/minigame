@@ -78,12 +78,16 @@ const q = new URLSearchParams(location.search);
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const ROOM = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 const hashStr = t => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
-const SEED = ROOM ? hashStr(ROOM) : +(q.get('seed') || 1 + Math.floor(Math.random() * 1e9));
+// 하던 골목(혼자 할 때만): 같은 씨앗으로 같은 골목을 다시 만들고, 했던 작업을 되감아 이어서
+const MID_KEY = 'pole_tidy_mid';
+const MID0 = ROOM || q.get('seed') ? null : (() => { try { return JSON.parse(localStorage.getItem(MID_KEY) || 'null'); } catch (e) { return null; } })();
+const SEED = ROOM ? hashStr(ROOM) : +(q.get('seed') || (MID0 && MID0.seed) || 1 + Math.floor(Math.random() * 1e9));
 const R = rng(SEED);
 // ───────── 저장: 수당·골목 단계·업그레이드 ─────────
 const SAVE = 'pole_tidy_v1';
 const SV = Object.assign({ money: 0, lv: 1, up: {} }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || '{}'); } catch (e) { return {}; } })());
-const saveSV = () => { try { localStorage.setItem(SAVE, JSON.stringify(SV)); } catch (e) {} };
+let cloudHook = null;
+const saveSV = () => { try { localStorage.setItem(SAVE, JSON.stringify(SV)); } catch (e) {} if (cloudHook) cloudHook(); };
 const UPS = [
   { id: 'scan', icon: '🔍', name: '고감도 검전기', desc: ['검사 0.7초', '검사 0.45초', '검사 0.25초', '검사 0.12초'], cost: [1500, 4000, 8000] },
   { id: 'wide', icon: '📡', name: '광역 검전기', desc: ['없음', '검사하면 근처 선 2가닥도 같이 표시'], cost: [6000] },
@@ -96,6 +100,13 @@ const up = id => SV.up[id] || 0;
 // 골목 단계: 방은 링크의 lv, 혼자면 내 진행 단계
 const LV = Math.max(1, Math.min(12, +(q.get('lv') || (ROOM ? 1 : SV.lv))));
 const NPOLE = 3 + Math.min(LV, 5), HALF = 5 * (NPOLE - 1);
+const MID = MID0 && MID0.lv === LV && MID0.seed === SEED && Array.isArray(MID0.acts) ? MID0 : { seed: SEED, lv: LV, acts: [] };
+let REPLAY = false, MID_DONE = false;
+function midSave() { if (ROOM || MID_DONE || !MID.acts.length) return; MID.sec = startWall ? (Date.now() - startWall) / 1000 : (MID.sec || 0); MID.combo = combo; MID.earned = earned; MID.fined = fined; MID.safeLeft = safeLeft; try { localStorage.setItem(MID_KEY, JSON.stringify(MID)); } catch (e) {} }
+function midRec(a) { if (ROOM || REPLAY || MID_DONE) return; MID.acts.push(a); midSave(); }
+setInterval(() => { if (started) midSave(); }, 4000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) midSave(); });
+addEventListener('pagehide', midSave);
 import { GLTFLoader } from '/games/wizard/vendor/jsm/GLTFLoader.js';
 const gltf = new GLTFLoader();
 const loadGLB = url => new Promise((res, rej) => gltf.load(url, g => res(g), undefined, rej));
@@ -226,7 +237,7 @@ document.querySelectorAll('.tool').forEach(b => b.addEventListener('pointerdown'
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Digit1') setTool('test'); if (e.code === 'Digit2') setTool('cut'); if (e.code === 'Digit3') setTool('tie'); if (e.code === 'KeyQ') setTool(tool === 'test' ? 'cut' : tool === 'cut' ? 'tie' : 'test'); if (e.code === 'KeyE' && !e.repeat) actDown(); });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') actUp(); });
 const cvs = $('gl');
-function begin() { $('start').style.display = 'none'; started = true; if (!startWall) startWall = Date.now(); if (!isTouch) cvs.requestPointerLock?.(); else { $('joy').style.display = 'block'; $('act').style.display = 'flex'; } }
+function begin() { $('start').style.display = 'none'; started = true; if (!startWall) startWall = Date.now() - (MID.sec || 0) * 1000; if (!isTouch) cvs.requestPointerLock?.(); else { $('joy').style.display = 'block'; $('act').style.display = 'flex'; } }
 $('go').onclick = () => { if (ROOM) NET.join().then(begin); else begin(); };
 $('mk').onclick = () => { const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''); location.search = '?room=' + code + '&lv=' + SV.lv; };
 cvs.addEventListener('mousedown', e => { if (!started || isTouch) return; if (document.pointerLockElement !== cvs) { cvs.requestPointerLock?.(); return; } actDown(); });
@@ -244,7 +255,7 @@ $('act').addEventListener('pointerdown', e => { e.stopPropagation(); actDown(); 
 const ray = new THREE.Raycaster(); ray.far = 3.6 + up('boom') * .8;
 let aim = null, holding = false, holdT = 0, holdTarget = null;
 const HOLD = { test: [.7, .45, .25, .12][up('scan')], cut: .35, tie: .5 };
-function toast(t, color = '#fff', sec = 1.8) { const el = $('toast'); el.textContent = t; el.style.color = color; clearTimeout(toast.t); toast.t = setTimeout(() => el.textContent = '', sec * 1000); }
+function toast(t, color = '#fff', sec = 1.8) { if (REPLAY) return; const el = $('toast'); el.textContent = t; el.style.color = color; clearTimeout(toast.t); toast.t = setTimeout(() => el.textContent = '', sec * 1000); }
 function updateAim() {
   ray.setFromCamera(new THREE.Vector2(0, 0), camera);
   const objs = wires.filter(w => w.state === 'mess').map(w => w.pick), h = ray.intersectObjects(objs, false)[0];
@@ -261,7 +272,7 @@ function actDown() { if (!started || !aim) return; holding = true; holdT = 0; ho
 function actUp() { holding = false; holdT = 0; holdTarget = null; $('hold').style.display = 'none'; }
 let safeLeft = up('safe'), combo = 0, earned = 0, fined = 0;
 function useTool(w) {
-  if (tool === 'cut' && w.live && safeLeft > 0 && w.state === 'mess') { safeLeft--; w.tested = true; spark(holdPoint || w.pts[20]); flash = .1; toast(`🧤 찌릿! 산 선이에요 — 안전 절단기가 멈췄어요 (남은 ${safeLeft}번)`, '#ffd34a', 2.4); return; }
+  if (tool === 'cut' && w.live && safeLeft > 0 && w.state === 'mess') { safeLeft--; w.tested = true; midRec([wires.indexOf(w), 'test']); spark(holdPoint || w.pts[20]); flash = .1; toast(`🧤 찌릿! 산 선이에요 — 안전 절단기가 멈췄어요 (남은 ${safeLeft}번)`, '#ffd34a', 2.4); return; }
   const list = [w];
   if (tool === 'test' && up('wide')) { const c = holdPoint || w.pts[20]; wires.filter(o => o !== w && o.state === 'mess' && !o.tested).map(o => [o, Math.min(...o.pts.map(p => p.distanceTo(c)))]).filter(x => x[1] < 1.6).sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(x => list.push(x[0])); }
   if (tool === 'tie' && w.live && up('auto')) wires.filter(o => o !== w && o.state === 'mess' && o.tested && o.live && o.kind === w.kind && o.a.x === w.a.x && (o.b.x === w.b.x || o.kind === 'drop')).slice(0, up('auto')).forEach(o => list.push(o));
@@ -270,6 +281,7 @@ function useTool(w) {
 }
 // 수당: 자르기 100, 묶기 150, 검사 후 처리하면 +30%, 연속 성공 콤보 ×1.1씩 (최대 ×2)
 function pay(w, good) {
+  if (REPLAY) return;
   if (!good) { combo = 0; fined += 500; SV.money = Math.max(0, SV.money - 500); saveSV(); popMoney('-500', '#ff8a7a'); return; }
   combo++; const base = tool === 'tie' ? 150 : 100, amt = Math.round(base * (w.tested ? 1.3 : 1) * Math.min(2, 1 + (combo - 1) * .1));
   earned += amt; SV.money += amt; saveSV(); popMoney(`+${amt}${combo > 1 ? ` ×${Math.min(2, 1 + (combo - 1) * .1).toFixed(1)}` : ''}`, '#ffd34a');
@@ -277,6 +289,7 @@ function pay(w, good) {
 function popMoney(t, c) { const el = document.createElement('div'); el.textContent = t; el.style.cssText = `position:fixed;left:50%;top:44%;transform:translateX(-50%);font:900 20px sans-serif;color:${c};text-shadow:0 2px 6px #000;pointer-events:none;transition:all .9s ease-out;z-index:9`; document.body.appendChild(el); requestAnimationFrame(() => { el.style.top = '36%'; el.style.opacity = '0'; }); setTimeout(() => el.remove(), 1000); }
 function applyAct(w, tool, who, mine) {
   if (w.state !== 'mess' && tool !== 'test') return; const st = NET.stat(who);
+  if (mine) midRec([wires.indexOf(w), tool]);
   const by = mine ? '' : `${who}: `;
   if (tool === 'test') { w.tested = true; st.test++; if (mine) { tests++; toast(w.live ? '⚡ 삐삐삐! 살아 있는 선' : '…조용해요. 죽은 선', w.live ? '#ffd34a' : '#c9d1d9'); } return; }
   if (tool === 'cut') {
@@ -307,7 +320,7 @@ const tieMeshes = [];
 function addTies(a, b, ymid) { for (const t of [.3, .5, .7]) { const p = a.clone().lerp(b, t); p.y -= .35 * 4 * t * (1 - t); const m = new THREE.Mesh(new THREE.TorusGeometry(.09, .018, 6, 14), new THREE.MeshStandardMaterial({ color: 0xffffff })); m.position.copy(p); m.rotation.y = Math.PI / 2; scene.add(m); tieMeshes.push(m); } }
 // 불꽃
 const sparks = [];
-function spark(p) { for (let k = 0; k < 40; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.03, 4, 3), new THREE.MeshBasicMaterial({ color: k % 3 ? 0xffd34a : 0xffffff })); m.position.copy(p); m.userData.v = V((Math.random() - .5) * 5, Math.random() * 4, (Math.random() - .5) * 5); m.userData.t = .8; scene.add(m); sparks.push(m); } flash = .35; }
+function spark(p) { if (REPLAY) return; for (let k = 0; k < 40; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.03, 4, 3), new THREE.MeshBasicMaterial({ color: k % 3 ? 0xffd34a : 0xffffff })); m.position.copy(p); m.userData.v = V((Math.random() - .5) * 5, Math.random() * 4, (Math.random() - .5) * 5); m.userData.t = .8; scene.add(m); sparks.push(m); } flash = .35; }
 let flash = 0;
 function progress() {
   const done = wires.filter(w => w.state !== 'mess').length, pct = done / TOTAL * 100;
@@ -328,13 +341,14 @@ const AdBridge = (function () {
     show: () => new Promise(res => { if (fake) { setTimeout(() => res(true), 500); return; } if (!AM || !ready) return res(false); rewarded = false; pending = res; AM.showRewardVideoAd().catch(() => settle(false)); setTimeout(() => settle(false), 120000); }) };
 })();
 // 광고 ① 실수 복구: 산 선을 자르면 6초 동안 '광고 보고 복구' 버튼 (벌금 환불 + 가게 인터넷 복구)
+function fixHouse(w) { if (w.house) { w.house.lines++; w.house.alive = true; w.house.wifi.material.map = w.house.wt; w.house.wifi.material.needsUpdate = true; } }
 function offerFix(w) {
-  if (!AdBridge.enabled) return;
+  if (REPLAY || !AdBridge.enabled) return;
   let el = $('fix'); if (!el) { el = document.createElement('button'); el.id = 'fix'; el.style.cssText = 'position:fixed;left:50%;top:27%;transform:translateX(-50%);border:0;border-radius:14px;padding:12px 18px;font:900 15px sans-serif;background:#2f81f7;color:#fff;box-shadow:0 4px 0 #1a4f9a;z-index:8'; document.body.appendChild(el); }
   el.textContent = '📺 광고 보고 복구 (벌금 환불)'; el.style.display = 'block'; clearTimeout(offerFix.t); offerFix.t = setTimeout(() => el.style.display = 'none', 6000);
   el.onclick = async () => { if (!AdBridge.available()) return toast('광고를 불러오는 중이에요', '#ffb347'); document.exitPointerLock?.(); el.style.display = 'none'; const ok = await AdBridge.show(); if (!ok) return;
-    SV.money += 500; fined = Math.max(0, fined - 500); mistakes = Math.max(0, mistakes - 1); saveSV();
-    if (w.house) { w.house.lines++; w.house.alive = true; w.house.wifi.material.map = w.house.wt; w.house.wifi.material.needsUpdate = true; }
+    if (!REPLAY) { SV.money += 500; fined = Math.max(0, fined - 500); } mistakes = Math.max(0, mistakes - 1); saveSV(); midRec([wires.indexOf(w), 'fix']);
+    fixHouse(w);
     toast('🔧 복구 완료! 벌금도 돌려받았어요', '#9be9a8'); };
 }
 function shopCard() {
@@ -348,6 +362,7 @@ function shopCard() {
   $('start').style.display = 'flex';
 }
 function win() {
+  MID_DONE = true; try { localStorage.removeItem(MID_KEY); } catch (e) {}
   const sec = Math.round((Date.now() - startWall) / 1000), off = houses.filter(h => h.lines !== undefined && !h.alive).length;
   const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1, bonus = stars * 500 + Math.max(0, 600 - sec) * 2;
   const fx = $('fix'); if (fx) fx.style.display = 'none'; clearTimeout(offerFix.t);
@@ -459,6 +474,30 @@ function frame(now) {
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+if (!ROOM && MID.acts.length) {
+  REPLAY = true;
+  for (const [i, t] of MID.acts) { const w = wires[i]; if (!w) continue; if (t === 'fix') { mistakes = Math.max(0, mistakes - 1); fixHouse(w); } else if (t === 'test' && w.state !== 'mess') w.tested = true; else applyAct(w, t, NET.myName, true); }
+  REPLAY = false; combo = MID.combo || 0; earned = MID.earned || 0; fined = MID.fined || 0; if (MID.safeLeft != null) safeLeft = MID.safeLeft;
+  const done = wires.filter(w => w.state !== 'mess').length;
+  $('go').textContent = `이어서 출동! (${done}/${TOTAL}가닥)`;
+  $('lvinfo').textContent += ` · 하던 골목 ${Math.round(done / TOTAL * 100)}% 정리됨`;
+}
+// 계정 저장: 로그인하면 수당·단계·업그레이드를 계정에도 (다른 폰·앱 다시 설치해도 이어서)
+const MG = window.MGH || null; let owner = null, cloudAt = null;
+const progOf = v => (v.lv || 1) * 1e9 + (v.money || 0) + Object.values(v.up || {}).reduce((a, b) => a + b, 0) * 1e7;
+function cloudStore() { if (!owner || !MG || !MG.save) return; MG.save.store({ v: 1, s: SV, owner }, cloudAt || undefined).then(r => { if (r && r.conflict) { cloudAt = r.updatedAt; return MG.save.store({ v: 1, s: SV, owner }, cloudAt); } return r; }).then(r => { if (r && r.updatedAt) cloudAt = r.updatedAt; }).catch(() => {}); }
+let cloudT = 0; const cloudSoon = () => { clearTimeout(cloudT); cloudT = setTimeout(cloudStore, 1500); };
+cloudHook = cloudSoon;
+if (MG && MG.save && MG.embedded) {
+  const lb = document.createElement('button'); lb.id = 'lg'; lb.className = 'sub'; lb.textContent = '🔐 로그인하고 계정에 저장'; lb.onclick = () => MG.save.login(); $('go').parentNode.appendChild(lb);
+  MG.save.onAuth(async u => {
+    owner = u ? u.id : null; lb.style.display = u ? 'none' : ''; if (!u) return;
+    try { const r = await MG.save.load();
+      if (r && r.data && r.data.s && progOf(r.data.s) > progOf(SV)) { const lvUp = (r.data.s.lv || 1) !== SV.lv; Object.assign(SV, r.data.s); cloudAt = r.updatedAt || null; try { localStorage.setItem(SAVE, JSON.stringify(SV)); } catch (e) {} if (lvUp && !started && !ROOM && !q.get('lv')) location.reload(); else $('lvinfo').textContent = `${LV}단계 골목 · 전봇대 ${NPOLE}개 · 보유 수당 ${SV.money.toLocaleString()}원`; }
+      else { cloudAt = r && r.updatedAt || null; cloudStore(); }
+    } catch (e) {}
+  });
+}
 if (q.has('test')) window.__pt = { SV, shopCard, win, B, P, wires, houses, setTool, useTool, applyAct, NET, camera, start() { $('start').style.display = 'none'; started = true; startWall = Date.now(); }, get aim() { return aim; } };
 </script>
 </body>

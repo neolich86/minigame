@@ -152,7 +152,29 @@ const DRINK = { coffee: { name: '커피', price: 1500 }, juice: { name: '주스'
 const SAVE_KEY = 'toast_tycoon_v1';
 let SV = { day: 1, money: 0, own: {} };
 try { Object.assign(SV, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
-const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) {} };
+// 저장: 폰(localStorage) + 로그인하면 계정에도 (다른 폰·앱 다시 설치해도 이어서)
+const MG = window.MGH || null; let owner = null, cloudAt = null;
+const progOf = v => (v.day || 1) * 1e9 + (v.money || 0) + Object.keys(v.own || {}).length * 1e7;
+const save = () => {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) {}
+  if (owner && MG && MG.save) MG.save.store({ v: 1, s: SV, owner }, cloudAt || undefined).then(r => { if (r && r.conflict) { cloudAt = r.updatedAt; return MG.save.store({ v: 1, s: SV, owner }, cloudAt); } return r; }).then(r => { if (r && r.updatedAt) cloudAt = r.updatedAt; }).catch(() => {});
+};
+if (MG && MG.save && MG.embedded) MG.save.onAuth(async u => {
+  owner = u ? u.id : null; const lb = document.getElementById('lg'); if (lb) lb.style.display = u ? 'none' : '';
+  if (!u) return;
+  try { const r = await MG.save.load();
+    if (r && r.data && r.data.s && progOf(r.data.s) > progOf(SV)) { Object.assign(SV, r.data.s); cloudAt = r.updatedAt || null; try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) {} if (D && D.over && $('ov').style.display !== 'none' && typeof startCard === 'function' && $('go')) startCard(); }
+    else { cloudAt = r && r.updatedAt || null; save(); }
+  } catch (e) {}
+});
+// 하던 날 저장: 앱이 꺼지거나 백그라운드로 가도 그날 장사를 이어서
+const MID_KEY = 'toast_tycoon_mid';
+const midSave = () => { if (!D || D.over || D.t < 1) return; try { localStorage.setItem(MID_KEY, JSON.stringify({ day: D.dayNo, buff: D.buff, t: D.t, earned: D.earned, served: D.served, lost: D.lost, wrong: D.wrong, tips: D.tips, next: D.next, grill: D.grill, board: D.board })); } catch (e) {} };
+const midClear = () => { try { localStorage.removeItem(MID_KEY); } catch (e) {} };
+const midLoad = () => { try { const m = JSON.parse(localStorage.getItem(MID_KEY) || 'null'); return m && m.day === SV.day ? m : null; } catch (e) { return null; } };
+setInterval(midSave, 3000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) midSave(); });
+addEventListener('pagehide', midSave);
 const own = id => !!SV.own[id];
 const grillSlots = () => own('grill4') ? 4 : own('grill3') ? 3 : 2;
 const drinksOwned = () => Object.keys(DRINK).filter(own);
@@ -566,9 +588,11 @@ function cutURL(n) { const f = FR[n]; if (!f) return ''; const c = document.crea
 function menuCard() { return '<div class="menu">' + menusToday().map(m => `<div class="${m.day === S.day && S.day > 1 ? 'new' : ''}"><img src="${cutURL(m.img || 't_bec')}"><span><b>${m.day === S.day && S.day > 1 ? 'NEW · ' : ''}${m.name}</b>${m.fill.map(k => ING[k].name).join('·')}<br>${m.price.toLocaleString()}원</span></div>`).join('') + '</div>'; }
 const wallet = () => `<span class="wallet"><img src="${cutURL('coin')}">${SV.money.toLocaleString()}원</span>`;
 function startCard() {
+  const mid = midLoad();
   const dr = drinksOwned();
-  $('card').innerHTML = `<img class="hero" src="${cutURL('t_hamcheese')}"><span class="logo">아삭 토스트</span><h2>${S.day}일차 아침</h2>${wallet()}<p>출근길 손님들이 몰려와요!<br>식빵을 철판에 굽고, 주문대로 올려서 <b>완성!</b>${dr.length ? `<br>세트 손님에겐 ${dr.map(k => DRINK[k].name).join('·')}도 함께!` : ''}</p>${menuCard()}${buffToday ? `<div class="buff">${BUFFS.find(x => x.id === buffToday).text}</div>` : AdBridge.enabled ? '<button class="ad" id="adb">📺 광고 보고 오늘의 버프 받기</button>' : ''}<button class="big" id="go">가게 열기</button><button class="sub" id="sh">🛒 상점</button>`;
-  $('ov').style.display = 'flex'; $('go').onclick = () => { $('ov').style.display = 'none'; newDay(); buffToday = null; };
+  $('card').innerHTML = `<img class="hero" src="${cutURL('t_hamcheese')}"><span class="logo">아삭 토스트</span><h2>${S.day}일차 아침</h2>${wallet()}<p>출근길 손님들이 몰려와요!<br>식빵을 철판에 굽고, 주문대로 올려서 <b>완성!</b>${dr.length ? `<br>세트 손님에겐 ${dr.map(k => DRINK[k].name).join('·')}도 함께!` : ''}</p>${menuCard()}${buffToday ? `<div class="buff">${BUFFS.find(x => x.id === buffToday).text}</div>` : AdBridge.enabled ? '<button class="ad" id="adb">📺 광고 보고 오늘의 버프 받기</button>' : ''}<button class="big" id="go">${mid ? `이어서 장사하기 (남은 ${Math.max(0, Math.ceil(150 - mid.t))}초)` : '가게 열기'}</button><button class="sub" id="sh">🛒 상점</button>${MG && MG.save && MG.embedded ? `<button class="sub" id="lg" style="${owner ? 'display:none' : ''}">🔐 로그인하고 계정에 저장</button>` : ''}`;
+  $('ov').style.display = 'flex'; $('go').onclick = () => { $('ov').style.display = 'none'; newDay(); if (mid) { const { day, grill, ...rest } = mid; Object.assign(D, rest); (grill || []).forEach((g, i) => { if (i < D.grill.length) D.grill[i] = g; }); } buffToday = null; };
+  if ($('lg')) $('lg').onclick = () => MG.save.login();
   if (!buffToday) adButton('adb', '📺 광고 보고 오늘의 버프 받기', () => { buffToday = rnd(BUFFS).id; startCard(); });
   $('sh').onclick = () => shopCard(startCard);
 }
@@ -590,7 +614,7 @@ function shopCard(back) {
   $('bk').onclick = back;
 }
 function endDay() {
-  D.over = true; SV.money += D.earned; S.day = S.day + 1; save();
+  D.over = true; midClear(); SV.money += D.earned; S.day = S.day + 1; save();
   $('card').innerHTML = `<img class="hero" src="${cutURL('coin')}" style="width:90px;margin-top:-50px"><h2>${D.dayNo}일차 마감</h2><p>손님 <b>${D.served}명</b>에게 팔았어요${D.wrong ? `<br>잘못 만든 토스트 ${D.wrong}개` : ''}${D.lost ? ` · 그냥 간 손님 ${D.lost}명` : ''}<br>오늘 매출 <b style="font-size:21px;color:#f06a2a">${D.earned.toLocaleString()}원</b>${D.tips ? `<br>(팁 ${D.tips.toLocaleString()}원)` : ''}</p>${wallet()}${AdBridge.enabled && D.earned > 0 ? `<button class="ad" id="add">📺 광고 보고 매출 2배 (+${D.earned.toLocaleString()}원)</button>` : ''}<button class="big" id="nx">🛒 상점 들르기</button>`;
   $('ov').style.display = 'flex'; $('nx').onclick = () => shopCard(startCard);
   const earned = D.earned;

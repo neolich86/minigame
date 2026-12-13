@@ -192,6 +192,7 @@ const CATALOG: Game[] = [
     genre: "casual",
     thumb: "/thumbs/pole-tidy.jpg",
     src: "/games/pole-tidy/index.html",
+    saves: true, // 로그인하면 진행상황을 계정에 저장
     hidden: true, // 구글 플레이 앱 먼저 — 웹 공개는 확인 뒤
     // playStore: "kr.minigame.snipntie", // 구글 플레이 출시 승인 뒤 주석 해제
   },
@@ -205,6 +206,7 @@ const CATALOG: Game[] = [
     genre: "casual",
     thumb: "/thumbs/toast-tycoon.jpg",
     src: "/games/toast-tycoon/index.html",
+    saves: true, // 로그인하면 진행상황을 계정에 저장
     hidden: true, // 구글 플레이 앱 먼저 — 웹 공개는 확인 뒤
     // playStore: "kr.minigame.toast", // 구글 플레이 출시 승인 뒤 주석 해제
   },
