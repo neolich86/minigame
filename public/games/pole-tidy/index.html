@@ -25,6 +25,12 @@ canvas{display:block;width:100%;height:100%}
 #start .in{background:#141b24;border-radius:18px;padding:22px 26px;max-width:370px;text-align:center;border:1px solid #2c3a4a}
 #start h1{margin:0 0 8px;font-size:25px}#start p{color:#c0cfdd;font-size:13.5px;line-height:1.6;margin:6px 0}
 #start button{margin-top:12px;border:0;border-radius:12px;padding:12px 26px;font:900 16px inherit;font-family:inherit;background:#f0883e;color:#fff;cursor:pointer}
+#room{position:fixed;left:12px;top:12px;background:rgba(20,26,34,.78);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:800;display:none;align-items:center;gap:8px}
+#room button{border:0;border-radius:8px;padding:6px 10px;font:800 12px inherit;font-family:inherit;background:#2f81f7;color:#fff;cursor:pointer}
+#start .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#start .sub{background:#2f81f7}
+#start .link{background:#0b1118;border:1px dashed #3c5168;border-radius:10px;padding:8px;font-size:12px;color:#9fc3e6;word-break:break-all;margin-top:8px}
+.who{font-size:11px;font-weight:800;color:#9fb3c8}
 #joy{position:fixed;left:22px;bottom:110px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.35);display:none;pointer-events:none}
 #joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}
 #act{position:fixed;right:22px;bottom:118px;width:84px;height:84px;border-radius:50%;background:rgba(240,136,62,.88);border:3px solid rgba(255,255,255,.6);display:none;font-weight:900;font-size:15px;align-items:center;justify-content:center}
@@ -44,6 +50,7 @@ canvas{display:block;width:100%;height:100%}
   <button class="tool" data-t="cut"><span>✂️</span>절단기<small>2</small></button>
   <button class="tool" data-t="tie"><span>🎗️</span>타이<small>3</small></button>
 </div>
+<div id="room"><span id="roomtxt"></span><button id="inv">🔗 초대</button></div>
 <div id="joy"><i id="knob"></i></div>
 <div id="act">사용</div>
 <div id="start"><div class="in"><h1>⚡ 전봇대 정리반</h1>
@@ -51,13 +58,19 @@ canvas{display:block;width:100%;height:100%}
 <p>🔍 <b>검전기</b>로 꾹 대 보면 산 선인지 죽은 선인지 알 수 있어요.<br>✂️ 죽은 선은 <b>잘라서</b> 걷어내고<br>🎗️ 산 선은 <b>케이블 타이</b>로 묶어 정리해요.</p>
 <p style="color:#ffb0a0">산 선을 자르면 불꽃이 튀고 그 집 인터넷이 끊겨요!</p>
 <p style="color:#8ea2b6;font-size:12.5px">PC: A/D 차 이동 · W/S 버킷 올리고 내리기 · 마우스 시점 · 클릭(꾹) 사용 · 1/2/3 도구<br>폰: 왼쪽 스틱(좌우=이동, 위아래=높이) · 화면 끌어 시점 · 주황 버튼</p>
-<button id="go">출동!</button></div></div>
+<div class="row"><button id="go">출동!</button><button id="mk" class="sub">👥 친구와 같이</button></div><div id="lob"></div></div></div>
 <script type="module">
 import * as THREE from 'three';
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const R = rng(+(q.get('seed') || 7));
+const ROOM = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+const hashStr = t => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+const SEED = ROOM ? hashStr(ROOM) : +(q.get('seed') || 1 + Math.floor(Math.random() * 1e9));
+const R = rng(SEED);
+import { GLTFLoader } from '/games/wizard/vendor/jsm/GLTFLoader.js';
+const gltf = new GLTFLoader();
+const loadGLB = url => new Promise((res, rej) => gltf.load(url, g => res(g), undefined, rej));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ───────── 장면: 골목 ─────────
@@ -78,22 +91,24 @@ for (const z of [-3.6, 5.6]) { const sw = new THREE.Mesh(new THREE.BoxGeometry(8
 const SIGNS = ['세탁소', '분식', '약국', '철물점', '미용실', 'PC방', '슈퍼', '부동산', '치킨', '꽃집', '빵집', '문구'];
 const HOUSE_COL = ['#e9d8c4', '#d9c3a5', '#c9d6dc', '#e6cfc9', '#d7dcc4', '#efe3cf', '#cdbfb0'];
 const houses = [];
-function makeHouse(x, side, w, floors, k) {
-  const h = floors * 3, d = 6, zFront = side < 0 ? -4.8 : 6.8;
-  const col = HOUSE_COL[k % HOUSE_COL.length], sign = SIGNS[k % SIGNS.length];
-  const ft = tex(256, 256 * h / w, (g, W, H) => { g.fillStyle = col; g.fillRect(0, 0, W, H); const fh = H / floors;
-    for (let f = 0; f < floors; f++) { const y = f * fh; if (f === floors - 1) { g.fillStyle = '#3a4b5c'; g.fillRect(W * .1, y + fh * .25, W * .5, fh * .6); g.fillStyle = ['#d94f3d', '#2f6fb3', '#3e8e4f', '#e0912f'][k % 4]; g.fillRect(W * .08, y + fh * .02, W * .84, fh * .2); g.fillStyle = '#fff'; g.font = `900 ${fh * .15}px sans-serif`; g.textAlign = 'center'; g.fillText(sign, W / 2, y + fh * .17); }
-      else for (const wx of [.15, .6]) { g.fillStyle = '#5c7891'; g.fillRect(W * wx, y + fh * .25, W * .25, fh * .45); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(W * wx, y + fh * .25, W * .25, fh * .08); } } });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [new THREE.MeshStandardMaterial({ color: col }), new THREE.MeshStandardMaterial({ color: col }), new THREE.MeshStandardMaterial({ color: '#8a7f73' }), new THREE.MeshStandardMaterial({ color: col }), side < 0 ? new THREE.MeshStandardMaterial({ map: ft }) : new THREE.MeshStandardMaterial({ color: col }), side > 0 ? new THREE.MeshStandardMaterial({ map: ft }) : new THREE.MeshStandardMaterial({ color: col })]);
-  m.position.set(x, h / 2, zFront + side * d / 2); scene.add(m);
+// 상가 건물 (Kenney City Kit Commercial, CC0) — 크기는 모델 실제 치수 × BS
+const BLD = [['a', .88, 1.29, .94], ['b', .97, 1.29, .94], ['c', .88, .89, 1.09], ['d', .84, 1.29, .9], ['e', 1.64, .89, 1.01], ['f', .84, 1.69, 1.03], ['g', .97, 1.69, .92], ['h', .88, 1.29, 1.01], ['k', 2.08, 1.47, .94]];
+const BS = 5.2;
+function makeHouse(x, side, bm, k) {
+  const h = bm[2] * BS, d = bm[3] * BS, w = bm[1] * BS, zFront = side < 0 ? -4.8 : 6.8, sign = SIGNS[k % SIGNS.length];
+  loadGLB(`assets/com/building-${bm[0]}.glb`).then(g => { const m = g.scene; m.scale.setScalar(BS); m.position.set(x, 0, zFront + side * d / 2); m.rotation.y = side < 0 ? 0 : Math.PI; scene.add(m); });
+  // 세로 간판 (한글)
+  const st = tex(64, 200, (g2, W2, H2) => { g2.fillStyle = ['#d94f3d', '#2f6fb3', '#3e8e4f', '#e0912f', '#7a4fc9'][k % 5]; g2.fillRect(0, 0, W2, H2); g2.strokeStyle = '#fff'; g2.lineWidth = 4; g2.strokeRect(4, 4, W2 - 8, H2 - 8); g2.fillStyle = '#fff'; g2.font = '900 34px sans-serif'; g2.textAlign = 'center'; [...sign].forEach((ch, i) => g2.fillText(ch, W2 / 2, 48 + i * 46)); });
+  const sp2 = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.6, .12), new THREE.MeshStandardMaterial({ map: st })); sp2.position.set(x - w / 2 + .5, Math.min(h - 1, 3.6), zFront - side * .45); scene.add(sp2);
   const hs = { x, side, h, zFront, name: sign, wifi: null, alive: true, k };
-  // 인터넷 표시 (와이파이 말풍선)
   const wt = tex(128, 128, (g, W, H) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.strokeStyle = '#2f9e44'; g.lineWidth = 9; g.lineCap = 'round'; for (const r of [16, 30, 44]) { g.beginPath(); g.arc(64, 84, r, Math.PI * 1.25, Math.PI * 1.75); g.stroke(); } g.fillStyle = '#2f9e44'; g.beginPath(); g.arc(64, 84, 6, 0, 7); g.fill(); });
   const xt = tex(128, 128, (g, W, H) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.strokeStyle = '#d63a2f'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(40, 40); g.lineTo(88, 88); g.moveTo(88, 40); g.lineTo(40, 88); g.stroke(); });
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: wt, depthTest: false })); sp.scale.set(.7, .7, 1); sp.position.set(x, h + .6, zFront); sp.renderOrder = 5; scene.add(sp); hs.wifi = sp; hs.wt = wt; hs.xt = xt; sp.visible = false;
   houses.push(hs); return hs;
 }
-let hk = 0; for (const side of [-1, 1]) for (let x = -24; x < 24;) { const w = 5 + R() * 3; makeHouse(x + w / 2, side, w - .2, 2 + Math.floor(R() * 2), hk++); x += w; }
+let hk = 0; for (const side of [-1, 1]) for (let x = -28; x < 26;) { const bm = BLD[Math.floor(R() * BLD.length)], w = bm[1] * BS; makeHouse(x + w / 2, side, bm, hk++); x += w + .25; }
+// 길가 주차된 차 (Kenney Car Kit, CC0)
+for (const [m, x] of [['sedan', -17], ['van', -8.5], ['taxi', 9], ['sedan', 17.5]]) loadGLB(`assets/car/${m}.glb`).then(g => { const o = g.scene; o.scale.setScalar(1.6); o.rotation.y = Math.PI / 2; o.position.set(x, .05, 3.7); scene.add(o); });
 // 전봇대
 const POLES = [-15, -5, 5, 15].map(x => ({ x, z: -3.1 }));
 const poleM = new THREE.MeshStandardMaterial({ color: 0x9b9a95, roughness: .9 });
@@ -137,7 +152,7 @@ for (let k = 0; k < POLES.length - 1; k++) for (let n = 0; n < 9; n++) {
 const served = houses.filter(h => Math.abs(h.x) < 19);
 for (const h of served.concat(served.filter(() => R() < .6))) {
   const p = POLES.reduce((b, p) => Math.abs(p.x - h.x) < Math.abs(b.x - h.x) ? p : b, POLES[0]);
-  const live = R() < .62, end = V(h.x + (R() - .5) * 2, h.h - .6 - R() * .8, h.zFront + (h.side < 0 ? .02 : -.02));
+  const live = R() < .62, end = V(h.x + (R() - .5) * 2, Math.min(h.h - .6, 6.6) - R() * .8, h.zFront + (h.side < 0 ? .02 : -.02));
   const w = addWire(attach(p, 6.4 + R() * 2, (R() - .5) * 1.2), end, 'drop', live, live ? h : null);
   if (live) { h.lines = (h.lines || 0) + 1; h.wifi.visible = true; }
 }
@@ -145,20 +160,37 @@ for (const h of served.concat(served.filter(() => R() < .6))) {
 for (let n = 0; n < 6; n++) { const p = POLES[Math.floor(R() * POLES.length)], a = attach(p, 6.8 + R() * 1.6, (R() - .5) * 1.4); const b = V(p.x + (R() - .5) * 5, 2.6 + R() * 1.5, p.z + (R() - .5) * 2); addWire(a, b, 'dangle', false); }
 const TOTAL = wires.length;
 
-// ───────── 고소작업차 ─────────
-const truck = new THREE.Group(); scene.add(truck);
-const tBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.6, 2.2), new THREE.MeshStandardMaterial({ color: 0xf2f2ee })); tBody.position.set(0, 1.25, 0); truck.add(tBody);
-const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 2.2), new THREE.MeshStandardMaterial({ color: 0xf0883e })); cab.position.set(2.9, 1.45, 0); truck.add(cab);
-for (const [x, z] of [[-1.7, 1.1], [-1.7, -1.1], [2.4, 1.1], [2.4, -1.1]]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .3, 16), new THREE.MeshStandardMaterial({ color: 0x222 })); wh.rotation.x = Math.PI / 2; wh.position.set(x, .42, z); truck.add(wh); }
-const boomM = new THREE.MeshStandardMaterial({ color: 0xffd34a }); const boom = new THREE.Mesh(new THREE.BoxGeometry(.25, .25, 1), boomM); scene.add(boom);
-const bucket = new THREE.Group(); scene.add(bucket);
-const bkt = new THREE.Mesh(new THREE.BoxGeometry(1.1, .9, 1.1), new THREE.MeshStandardMaterial({ color: 0xf0f0ec, side: THREE.DoubleSide })); bkt.position.y = .45; bucket.add(bkt);
-const rail = new THREE.Mesh(new THREE.TorusGeometry(.55, .03, 6, 4), new THREE.MeshStandardMaterial({ color: 0xffd34a })); rail.rotation.x = Math.PI / 2; rail.rotation.z = Math.PI / 4; rail.position.y = .95; bucket.add(rail);
-const B = { x: 3, h: 1.4, z: -1.1 };
-
+// ───────── 고소작업차 (트럭: Kenney Car Kit) ─────────
+const CHARS = ['male-a', 'female-b', 'male-c', 'female-d'];
+const RIG_COL = [0xffd34a, 0x58a6ff, 0xff7eb6, 0x7ee787];
+function makeRig(idx, avatar, name) {
+  const r = { x: 3, h: 1.4, z: -1.1, yaw: 1.3, pitch: .34, tx: 3, th: 1.4, tyaw: 1.3, tpitch: .34 };
+  r.truck = new THREE.Group(); scene.add(r.truck);
+  loadGLB('assets/car/truck.glb').then(g => { const o = g.scene; o.scale.setScalar(1.75); o.rotation.y = -Math.PI / 2; r.truck.add(o); });
+  const col = RIG_COL[idx % RIG_COL.length];
+  r.boom = new THREE.Mesh(new THREE.BoxGeometry(.25, .25, 1), new THREE.MeshStandardMaterial({ color: col })); scene.add(r.boom);
+  r.bucket = new THREE.Group(); scene.add(r.bucket);
+  const bkt = new THREE.Mesh(new THREE.BoxGeometry(1.1, .9, 1.1), new THREE.MeshStandardMaterial({ color: 0xf0f0ec, side: THREE.DoubleSide })); bkt.position.y = .45; r.bucket.add(bkt);
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(.55, .03, 6, 4), new THREE.MeshStandardMaterial({ color: col })); rail.rotation.x = Math.PI / 2; rail.rotation.z = Math.PI / 4; rail.position.y = .95; r.bucket.add(rail);
+  if (avatar) {
+    loadGLB(`assets/ch/${CHARS[idx % CHARS.length]}.glb`).then(g => { const o = g.scene; o.scale.setScalar(2.1); o.position.y = .15; r.bucket.add(o); r.avatar = o;
+      r.mixer = new THREE.AnimationMixer(o); const clip = g.animations.find(a => a.name === 'idle'); if (clip) r.mixer.clipAction(clip).play(); });
+    const lt = tex(256, 64, (g2, W2, H2) => { g2.fillStyle = 'rgba(20,26,34,.85)'; g2.beginPath(); g2.roundRect(4, 4, W2 - 8, H2 - 8, 26); g2.fill(); g2.fillStyle = '#' + col.toString(16).padStart(6, '0'); g2.font = '900 30px sans-serif'; g2.textAlign = 'center'; g2.fillText(name, W2 / 2, 43); });
+    r.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: lt, depthTest: false })); r.label.scale.set(1.6, .4, 1); r.label.position.y = 2.6; r.label.renderOrder = 6; r.bucket.add(r.label);
+  }
+  return r;
+}
+function placeRig(r) {
+  r.truck.position.set(r.x + 2.4, 0, .9);
+  r.bucket.position.set(r.x, r.h, r.z); r.bucket.rotation.y = r.yaw + Math.PI;
+  const base = V(r.x + 1.0, 2.0, .9), tip = V(r.x, r.h + .2, r.z), mid = base.clone().add(tip).multiplyScalar(.5);
+  r.boom.position.copy(mid); r.boom.scale.set(1, 1, base.distanceTo(tip)); r.boom.lookAt(tip);
+}
+const me = makeRig(0, false, '');
+const B = me;
 // ───────── 플레이어 · 입력 ─────────
 const P = { yaw: 1.3, pitch: .34 };
-let tool = 'test', started = false, t0 = 0, mistakes = 0, cutLive = 0, tests = 0;
+let tool = 'test', started = false, t0 = 0, mistakes = 0, cutLive = 0, tests = 0, startWall = 0;
 const keys = {};
 const isTouch = matchMedia('(pointer:coarse)').matches;
 function setTool(t) { tool = t; document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $('act').textContent = { test: '검사', cut: '자르기', tie: '묶기' }[t]; }
@@ -166,7 +198,9 @@ document.querySelectorAll('.tool').forEach(b => b.addEventListener('pointerdown'
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Digit1') setTool('test'); if (e.code === 'Digit2') setTool('cut'); if (e.code === 'Digit3') setTool('tie'); if (e.code === 'KeyQ') setTool(tool === 'test' ? 'cut' : tool === 'cut' ? 'tie' : 'test'); if (e.code === 'KeyE' && !e.repeat) actDown(); });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') actUp(); });
 const cvs = $('gl');
-$('go').onclick = () => { $('start').style.display = 'none'; started = true; t0 = performance.now(); if (!isTouch) cvs.requestPointerLock?.(); else { $('joy').style.display = 'block'; $('act').style.display = 'flex'; } };
+function begin() { $('start').style.display = 'none'; started = true; if (!startWall) startWall = Date.now(); if (!isTouch) cvs.requestPointerLock?.(); else { $('joy').style.display = 'block'; $('act').style.display = 'flex'; } }
+$('go').onclick = () => { if (ROOM) NET.join().then(begin); else begin(); };
+$('mk').onclick = () => { const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''); location.search = '?room=' + code; };
 cvs.addEventListener('mousedown', e => { if (!started || isTouch) return; if (document.pointerLockElement !== cvs) { cvs.requestPointerLock?.(); return; } actDown(); });
 addEventListener('mouseup', () => { if (!isTouch) actUp(); });
 addEventListener('wheel', e => { if (started) setTool(['test', 'cut', 'tie'][(['test', 'cut', 'tie'].indexOf(tool) + (e.deltaY > 0 ? 1 : 2)) % 3]); });
@@ -197,17 +231,20 @@ function updateAim() {
 }
 function actDown() { if (!started || !aim) return; holding = true; holdT = 0; holdTarget = aim; }
 function actUp() { holding = false; holdT = 0; holdTarget = null; $('hold').style.display = 'none'; }
-function useTool(w) {
-  if (tool === 'test') { w.tested = true; tests++; toast(w.live ? '⚡ 삐삐삐! 살아 있는 선' : '…조용해요. 죽은 선', w.live ? '#ffd34a' : '#c9d1d9'); return; }
+function useTool(w) { const wi = wires.indexOf(w); NET.send('act', { w: wi, t: tool }); applyAct(w, tool, NET.myName, true); }
+function applyAct(w, tool, who, mine) {
+  if (w.state !== 'mess' && tool !== 'test') return; const st = NET.stat(who);
+  const by = mine ? '' : `${who}: `;
+  if (tool === 'test') { w.tested = true; st.test++; if (mine) { tests++; toast(w.live ? '⚡ 삐삐삐! 살아 있는 선' : '…조용해요. 죽은 선', w.live ? '#ffd34a' : '#c9d1d9'); } return; }
   if (tool === 'cut') {
-    w.state = 'cut'; w.fall = .001; w.pick.visible = false; scene.remove(w.pick);
-    if (w.live) { mistakes++; cutLive++; spark(holdPoint || w.pts[20]); if (w.house) { w.house.lines--; if (w.house.lines <= 0) { w.house.alive = false; w.house.wifi.material.map = w.house.xt; w.house.wifi.material.needsUpdate = true; } toast(`💥 ${w.house.name} 인터넷이 끊겼어요! "사장님, 와이파이 안 돼요!"`, '#ff8a7a', 2.6); } else toast('💥 파지직! 산 선이었어요', '#ff8a7a'); }
-    else toast('✂️ 싹둑! 죽은 선을 걷어냈어요', '#9be9a8');
+    w.state = 'cut'; w.fall = .001; w.pick.visible = false; scene.remove(w.pick); st.cut++;
+    if (w.live) { st.miss++; if (mine) { mistakes++; cutLive++; } spark(mine && holdPoint || w.pts[20]); if (w.house) { w.house.lines--; if (w.house.lines <= 0) { w.house.alive = false; w.house.wifi.material.map = w.house.xt; w.house.wifi.material.needsUpdate = true; } toast(`💥 ${by}${w.house.name} 인터넷이 끊겼어요! "사장님, 와이파이 안 돼요!"`, '#ff8a7a', 2.6); } else toast(`💥 ${by}파지직! 산 선이었어요`, '#ff8a7a'); }
+    else if (mine) toast('✂️ 싹둑! 죽은 선을 걷어냈어요', '#9be9a8');
     progress(); return;
   }
   if (tool === 'tie') {
-    if (!w.live) { mistakes++; toast('죽은 선을 묶어 버렸어요… (안 쓰는 선은 잘라야 해요)', '#ffb347', 2.2); }
-    else toast('🎗️ 깔끔하게 묶었어요', '#9be9a8');
+    st.tie++; if (!w.live) { st.miss++; if (mine) { mistakes++; toast('죽은 선을 묶어 버렸어요… (안 쓰는 선은 잘라야 해요)', '#ffb347', 2.2); } }
+    else if (mine) toast('🎗️ 깔끔하게 묶었어요', '#9be9a8');
     tieWire(w); progress();
   }
 }
@@ -231,13 +268,61 @@ let flash = 0;
 function progress() {
   const done = wires.filter(w => w.state !== 'mess').length, pct = done / TOTAL * 100;
   $('fill').style.width = pct + '%'; $('mt').textContent = `골목 정리 ${Math.round(pct)}%`;
-  if (done === TOTAL) setTimeout(win, 900);
+  if (done === TOTAL && !progress.won) { progress.won = true; setTimeout(win, 900); }
 }
 function win() {
-  const sec = Math.round((performance.now() - t0) / 1000), off = houses.filter(h => h.lines !== undefined && !h.alive).length;
+  const sec = Math.round((Date.now() - startWall) / 1000), off = houses.filter(h => h.lines !== undefined && !h.alive).length;
   const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
   document.exitPointerLock?.();
-  $('start').style.display = 'flex'; $('start').querySelector('.in').innerHTML = `<h1>✨ 골목 정리 완료!</h1><div style="font-size:30px;color:#ffd34a">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초 · 검전기 ${tests}번<br>실수 ${mistakes}번 · 인터넷 끊긴 가게 ${off}곳</p><button onclick="location.reload()">다른 골목</button>`;
+  $('start').style.display = 'flex'; $('start').querySelector('.in').innerHTML = `<h1>✨ 골목 정리 완료!</h1><div style="font-size:30px;color:#ffd34a">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초 · 검전기 ${tests}번<br>실수 ${mistakes}번 · 인터넷 끊긴 가게 ${off}곳</p>${NET.table()}<button onclick="location.href=location.pathname${ROOM ? "+'?room='+ROOM" : ''}">${ROOM ? '같은 방에서 다시' : '다른 골목'}</button>`;
+}
+
+// ───────── 멀티플레이 (Supabase Realtime 방송 채널) ─────────
+// 방 코드가 같으면 같은 골목(같은 씨앗)이 만들어지고, 행동(검사·자르기·묶기)과 버킷 위치를 주고받는다.
+const NICK = ['번개', '전봇대', '타이왕', '검전왕', '싹둑', '깔끔', '골목대장', '와이파이'];
+const NET = {
+  me: Math.random().toString(36).slice(2, 10), myName: `${NICK[Math.floor(Math.random() * NICK.length)]}${Math.floor(Math.random() * 90 + 10)}`,
+  ch: null, peers: {}, stats: {}, lastPos: 0, joinT: Date.now(), synced: !ROOM,
+  stat(who) { return this.stats[who] || (this.stats[who] = { cut: 0, tie: 0, test: 0, miss: 0 }); },
+  send(ev, payload) { if (this.ch) this.ch.send({ type: 'broadcast', event: ev, payload: { ...payload, id: this.me, n: this.myName } }); },
+  table() { const rows = Object.entries(this.stats); if (rows.length < 2) return ''; return '<table style="margin:8px auto;font-size:13px;color:#c0cfdd;border-spacing:10px 2px"><tr><th></th><th>✂️</th><th>🎗️</th><th>🔍</th><th>실수</th></tr>' + rows.map(([n, s]) => `<tr><td style="text-align:left">${n === this.myName ? '⭐ ' : ''}${n}</td><td>${s.cut}</td><td>${s.tie}</td><td>${s.test}</td><td>${s.miss}</td></tr>`).join('') + '</table>'; },
+  async client() {
+    const cfg = await (await fetch('/api/public-config')).json(); if (!cfg.supabaseUrl) throw new Error('no-cloud');
+    if (!window.supabase) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '/games/guild-ping/vendor/supabase.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+    return window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  },
+  async join() {
+    if (this.ch) return;
+    let sb; try { sb = await this.client(); } catch (e) { toast('온라인 연결이 안 돼서 혼자 시작해요', '#ffb347', 3); return; }
+    const ch = this.ch = sb.channel('pole-tidy:' + ROOM, { config: { presence: { key: this.me }, broadcast: { self: false } } });
+    ch.on('presence', { event: 'sync' }, () => this.onPresence(ch.presenceState()))
+      .on('broadcast', { event: 'pos' }, ({ payload: m }) => { const r = this.peers[m.id]; if (r) { r.tx = m.x; r.th = m.h; r.tyaw = m.y; } })
+      .on('broadcast', { event: 'act' }, ({ payload: m }) => { const w = wires[m.w]; if (w) { applyAct(w, m.t, m.n, false); if (m.t !== 'test') progress(); } })
+      .on('broadcast', { event: 'hello' }, ({ payload: m }) => { if (this.isHost()) this.send('state', { to: m.id, sw: startWall || Date.now(), ws: wires.map(w => [w.state === 'cut' ? 1 : w.state === 'tied' ? 2 : 0, w.tested ? 1 : 0]), st: this.stats }); })
+      .on('broadcast', { event: 'state' }, ({ payload: m }) => { if (m.to !== this.me || this.synced) return; this.synced = true; startWall = m.sw;
+        m.ws.forEach(([st2, te], i) => { const w = wires[i]; if (te) w.tested = true; if (st2 === 1 && w.state === 'mess') { w.state = 'cut'; w.fall = 2; w.mesh.visible = false; scene.remove(w.pick); if (w.live && w.house) { w.house.lines--; if (w.house.lines <= 0) { w.house.alive = false; w.house.wifi.material.map = w.house.xt; w.house.wifi.material.needsUpdate = true; } } } if (st2 === 2 && w.state === 'mess') tieWire(w); });
+        Object.assign(this.stats, m.st); progress(); });
+    await new Promise(res => ch.subscribe(st => { if (st === 'SUBSCRIBED') { ch.track({ n: this.myName, t: this.joinT }); res(); } }));
+    setTimeout(() => this.send('hello', {}), 400);
+    $('room').style.display = 'flex';
+  },
+  members: [],
+  isHost() { const list = this.members.slice().sort((a, b) => a.t - b.t); return list[0] && list[0].id === this.me; },
+  onPresence(state) {
+    this.members = Object.entries(state).map(([id, v]) => ({ id, n: v[0].n, t: v[0].t }));
+    const order = this.members.slice().sort((a, b) => a.t - b.t);
+    order.forEach((m, i) => { if (m.id !== this.me && !this.peers[m.id]) { const r = makeRig(i, true, m.n); r.x = r.tx = 3 + i * 1.5; this.peers[m.id] = r; toast(`👋 ${m.n} 님이 들어왔어요`, '#9fd4ff'); } });
+    for (const id of Object.keys(this.peers)) if (!state[id]) { const r = this.peers[id]; for (const o of [r.truck, r.boom, r.bucket]) scene.remove(o); delete this.peers[id]; }
+    $('roomtxt').textContent = `방 ${ROOM} · 👥 ${this.members.length}명`;
+  },
+  tick(now) { if (this.ch && now - this.lastPos > 100) { this.lastPos = now; this.send('pos', { x: +B.x.toFixed(2), h: +B.h.toFixed(2), y: +P.yaw.toFixed(2) }); } },
+};
+const inviteUrl = () => location.origin + location.pathname + '?room=' + ROOM;
+$('inv').onclick = async () => { const url = inviteUrl(); try { if (navigator.share) await navigator.share({ title: '전봇대 정리반', text: '같이 골목 전선 정리해요! ⚡', url }); else { await navigator.clipboard.writeText(url); toast('초대 링크를 복사했어요', '#9fd4ff'); } } catch (e) {} };
+if (ROOM) {
+  $('mk').style.display = 'none'; $('go').textContent = '참가하고 출동!';
+  $('lob').innerHTML = `<p style="margin-top:10px">👥 <b>방 ${ROOM}</b> — 이 링크를 보내면 친구가 같은 골목에 들어와요<br><span class="who">내 이름: ${NET.myName}</span></p><div class="link">${inviteUrl()}</div><div class="row" style="margin-top:8px"><button class="sub" id="inv2">🔗 링크 보내기</button></div>`;
+  $('inv2').onclick = () => $('inv').onclick();
 }
 
 // ───────── 반복 ─────────
@@ -251,10 +336,9 @@ function frame(now) {
   const dirX = Math.cos(P.yaw) >= 0 ? 1 : -1; // 길 건너편을 보면 좌우가 뒤집히게
   B.x = Math.max(-19, Math.min(19, B.x + mx * 3.2 * dt * dirX));
   B.h = Math.max(1.2, Math.min(8.2, B.h + my * 2.2 * dt));
-  truck.position.set(B.x + 2.2, 0, .9);
-  bucket.position.set(B.x, B.h, B.z);
-  const base = V(B.x + 1.2, 2.2, .9), tip = V(B.x, B.h + .2, B.z), mid = base.clone().add(tip).multiplyScalar(.5);
-  boom.position.copy(mid); boom.scale.set(1, 1, base.distanceTo(tip)); boom.lookAt(tip);
+  B.yaw = P.yaw; B.pitch = P.pitch; placeRig(B);
+  for (const r of Object.values(NET.peers)) { r.x += (r.tx - r.x) * Math.min(1, dt * 8); r.h += (r.th - r.h) * Math.min(1, dt * 8); r.yaw = r.tyaw; placeRig(r); r.mixer?.update(dt); }
+  NET.tick(now);
   camera.position.set(B.x, B.h + 1.55, B.z + .15); camera.rotation.set(P.pitch, P.yaw, 0);
   if (started) updateAim();
   // 꾹 누르기
@@ -264,11 +348,11 @@ function frame(now) {
   for (let k = sparks.length - 1; k >= 0; k--) { const s = sparks[k]; s.userData.t -= dt; s.userData.v.y -= 9 * dt; s.position.addScaledVector(s.userData.v, dt); if (s.userData.t <= 0) { scene.remove(s); sparks.splice(k, 1); } }
   flash = Math.max(0, flash - dt); renderer.toneMappingExposure = 1 + flash * 3;
   for (const h of houses) if (h.wifi.visible) h.wifi.position.y = h.h + .6 + Math.sin(now / 400 + h.k) * .06;
-  if (started) { const sec = Math.floor((now - t0) / 1000); $('stat').innerHTML = `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}<br>남은 선 ${wires.filter(w => w.state === 'mess').length}<br><span style="color:${mistakes ? '#ff8a7a' : '#9be9a8'}">실수 ${mistakes}</span>`; }
+  if (started) { const sec = Math.floor((Date.now() - startWall) / 1000); $('stat').innerHTML = `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}<br>남은 선 ${wires.filter(w => w.state === 'mess').length}<br><span style="color:${mistakes ? '#ff8a7a' : '#9be9a8'}">실수 ${mistakes}</span>`; }
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-if (q.has('test')) window.__pt = { B, P, wires, houses, setTool, useTool, camera, start() { $('start').style.display = 'none'; started = true; t0 = performance.now(); }, get aim() { return aim; } };
+if (q.has('test')) window.__pt = { B, P, wires, houses, setTool, useTool, applyAct, NET, camera, start() { $('start').style.display = 'none'; started = true; startWall = Date.now(); }, get aim() { return aim; } };
 </script>
 </body>
 </html>
