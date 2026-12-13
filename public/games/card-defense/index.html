@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>카드팩 디펜스 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#1b1530;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// ───────── 카드팩 디펜스 ─────────
+// 골드로 카드팩을 열면 병력 카드가 나와 가운데 칸에 소환. 적은 네모 길을 따라 빙빙 돈다.
+// 필드 위 몬스터가 60마리를 넘으면 패배.
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+let VW = 390, VH = 760, DPR = 1, SC = 1, OX = 0;
+function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; SC = Math.min(innerWidth / 390, innerHeight / 720); VH = innerHeight / SC; OX = (innerWidth / SC - VW) / 2; }
+addEventListener('resize', resize); resize();
+const IMG = new Image(); IMG.src = '/games/card-defense/a/units.webp'; let FR = null;
+fetch('/games/card-defense/a/units.json').then(r => r.json()).then(j => FR = j);
+
+// ───────── 데이터 ─────────
+const RAR = [
+  { id: 'N', name: '일반', col: '#9aa4b2', glow: '#c9d1d9', p: .62, mult: 1, sell: 25 },
+  { id: 'R', name: '희귀', col: '#3b82f6', glow: '#7cc0ff', p: .27, mult: 2.4, sell: 60 },
+  { id: 'SR', name: '영웅', col: '#a855f7', glow: '#e3b6ff', p: .09, mult: 6, sell: 0 },
+  { id: 'SSR', name: '전설', col: '#f5b301', glow: '#fff1a6', p: .02, mult: 15, sell: 0 },
+];
+// 종족·유닛 (공격력 dmg, 공격 간격 cd, 사거리 range, 특수 효과)
+const UNITS = {
+  knight: { name: '기사', race: '인간형', dmg: 15, cd: .8, range: 105, fx: 'slash', splash: 28, desc: '근접 베기 · 주변 작은 범위' },
+  mage: { name: '마법사', race: '인간형', dmg: 11, cd: 1.15, range: 140, fx: 'orb', splash: 48, desc: '마법 구슬 · 넓은 범위 피해' },
+  archer: { name: '궁수', race: '인간형', dmg: 9, cd: .55, range: 175, fx: 'arrow', desc: '긴 사거리 · 빠른 화살' },
+  wolf: { name: '늑대 전사', race: '동물형', dmg: 11, cd: .42, range: 100, fx: 'slash', desc: '아주 빠른 연속 베기' },
+  bear: { name: '곰 전사', race: '동물형', dmg: 34, cd: 1.6, range: 100, fx: 'slash', splash: 36, stun: .5, desc: '묵직한 한 방 · 잠깐 기절' },
+  dragon: { name: '용족 마법사', race: '동물형', dmg: 12, cd: 1.3, range: 150, fx: 'fire', splash: 52, burn: 1, desc: '불덩이 · 범위 화상' },
+  bee: { name: '벌 전사', race: '곤충형', dmg: 6, cd: .28, range: 115, fx: 'sting', desc: '창으로 쉴 새 없이 찌르기' },
+  spider: { name: '거미 궁수', race: '곤충형', dmg: 8, cd: .9, range: 165, fx: 'web', slow: .45, desc: '독화살 · 적 이동 느려짐' },
+};
+const UNIT_IDS = Object.keys(UNITS);
+const RACE_COL = { '인간형': '#5fa8ff', '동물형': '#ff9f43', '곤충형': '#7ee787' };
+const ENEMY = {
+  slime: { name: '슬라임', hp: 40, sp: 42, face: 1, size: 38, gold: 3 },
+  goblin: { name: '고블린', hp: 55, sp: 55, face: -1, size: 44, gold: 3 },
+  bat: { name: '박쥐', hp: 38, sp: 72, face: 1, size: 44, gold: 3, fly: 1 },
+  zombie: { name: '좀비', hp: 90, sp: 34, face: 1, size: 46, gold: 4 },
+  skeleton: { name: '스켈레톤', hp: 75, sp: 48, face: -1, size: 46, gold: 4 },
+  orc: { name: '오크', hp: 140, sp: 38, face: 1, size: 50, gold: 5 },
+  devil: { name: '악마', hp: 120, sp: 58, face: 1, size: 52, gold: 6 },
+  golem: { name: '골렘', hp: 320, sp: 26, face: 1, size: 58, gold: 8 },
+  slimeking: { name: '슬라임킹', hp: 1800, sp: 28, face: 1, size: 70, gold: 60, boss: 1 },
+  demonknight: { name: '데몬 나이트', hp: 4200, sp: 32, face: 1, size: 74, gold: 120, boss: 1 },
+};
+const WAVES = [['slime'], ['slime', 'goblin'], ['goblin', 'bat'], ['zombie', 'skeleton'], ['slimeking'], ['orc', 'goblin'], ['bat', 'devil'], ['skeleton', 'orc'], ['golem', 'zombie'], ['demonknight']];
+const CAP = 60, WAVE_T = 22;
+
+// ───────── 판 ─────────
+const PATH = { x0: 30, y0: 92, x1: 360, y1: 422 }, PW = 34; // 사각형 길 (가운데 선 기준)
+const LOOP = 2 * (PATH.x1 - PATH.x0) + 2 * (PATH.y1 - PATH.y0);
+function pathPos(d) { // 길 위 거리 → 좌표 (시계 방향)
+  const w = PATH.x1 - PATH.x0, h = PATH.y1 - PATH.y0; d = ((d % LOOP) + LOOP) % LOOP;
+  if (d < w) return { x: PATH.x0 + d, y: PATH.y0, dir: 1 };
+  if (d < w + h) return { x: PATH.x1, y: PATH.y0 + d - w, dir: 1 };
+  if (d < 2 * w + h) return { x: PATH.x1 - (d - w - h), y: PATH.y1, dir: -1 };
+  return { x: PATH.x0, y: PATH.y1 - (d - 2 * w - h), dir: -1 };
+}
+const GRID = 4, CELL = 62, GX = 195 - GRID * CELL / 2, GY = 257 - GRID * CELL / 2;
+const cellPos = i => ({ x: GX + (i % GRID + .5) * CELL, y: GY + (Math.floor(i / GRID) + .5) * CELL });
+
+// ───────── 상태 ─────────
+let G;
+const best = +(localStorage.getItem('card_def_best') || 0);
+function newGame() {
+  G = { gold: 160, packs: 0, wave: 0, waveT: 3, spawnQ: [], spawnT: 0, enemies: [], slots: Array(GRID * GRID).fill(null), shots: [], fx: [], nums: [], sel: -1, over: false, t: 0, open: null, shake: 0, kills: 0, best: Math.max(best, 0), speed: 1, pity: 0 };
+}
+newGame();
+const packCost = () => 50 + G.packs * 5;
+function rollRarity() {
+  G.pity++;
+  if (G.pity >= 40) { G.pity = 0; return 3; } // 40팩 안에 전설 보장
+  let r = Math.random(), acc = 0;
+  for (let i = RAR.length - 1; i >= 0; i--) { acc += RAR[i].p; if (r < acc) { if (i === 3) G.pity = 0; return i; } }
+  return 0;
+}
+// 카드팩 개봉 → 연출 → 소환
+function openPack() {
+  if (G.over || G.open) return;
+  const empty = G.slots.findIndex(s => !s); if (empty < 0) return toast('자리가 꽉 찼어요! 낮은 등급을 팔아 보세요', '#ffb3a8');
+  if (G.gold < packCost()) return toast('골드가 모자라요', '#ffb3a8');
+  G.gold -= packCost(); G.packs++;
+  const r = +(q.get('force') ?? -1) >= 0 && G.packs === 1 ? +q.get('force') : rollRarity();
+  const u = UNIT_IDS[Math.floor(Math.random() * UNIT_IDS.length)];
+  G.open = { t: 0, r, u, slot: empty, dur: [1.0, 1.3, 2.2, 3.2][r] };
+}
+function summon(o) {
+  const U = UNITS[o.u], R = RAR[o.r];
+  G.slots[o.slot] = { u: o.u, r: o.r, dmg: U.dmg * R.mult, cd: U.cd * (o.r >= 2 ? .85 : 1), range: U.range * (1 + o.r * .06), t: Math.random() * U.cd, atk: 0, face: 1, born: G.t };
+  const p = cellPos(o.slot); burst(p.x, p.y, R.glow, 14 + o.r * 10);
+  if (o.r >= 2) G.shake = o.r === 3 ? .6 : .3;
+}
+function sell(i) { const s = G.slots[i]; if (!s || RAR[s.r].sell <= 0) return; G.gold += RAR[s.r].sell; const p = cellPos(i); popNum(p.x, p.y, `+${RAR[s.r].sell}G`, '#ffd34a'); G.slots[i] = null; G.sel = -1; }
+
+// 웨이브
+function nextWave() {
+  G.wave++; const types = WAVES[(G.wave - 1) % WAVES.length], boss = types.length === 1 && ENEMY[types[0]].boss;
+  const n = boss ? 1 : 10 + Math.min(10, Math.floor(G.wave / 2)), hpMul = Math.pow(1.15, G.wave - 1);
+  for (let k = 0; k < n; k++) G.spawnQ.push({ type: types[k % types.length], hpMul });
+  G.waveT = WAVE_T; toast(boss ? `⚠️ 보스 등장: ${ENEMY[types[0]].name}!` : `웨이브 ${G.wave}`, boss ? '#ff7b72' : '#fff', 1.8);
+}
+function spawn(s) { const E = ENEMY[s.type], hp = E.hp * s.hpMul; G.enemies.push({ type: s.type, hp, max: hp, d: 0, slow: 0, stun: 0, burn: 0, burnDmg: 0, anim: Math.random() * 6, hit: 0 }); }
+
+// ───────── 전투 ─────────
+function enemyXY(e) { const p = pathPos(e.d); return p; }
+function damage(e, dmg, color) {
+  e.hp -= dmg; e.hit = .12; const p = enemyXY(e);
+  if (G.nums.length < 60) popNum(p.x + (Math.random() - .5) * 14, p.y - 22, Math.round(dmg).toLocaleString(), color || '#fff');
+  if (e.hp <= 0 && !e.dead) { e.dead = true; const E = ENEMY[e.type]; const g = E.gold + Math.floor(G.wave / 4); G.gold += g; G.kills++; burst(p.x, p.y, E.boss ? '#ffd34a' : '#ffffff', E.boss ? 30 : 6); if (E.boss) { toast(`보스 처치! +${g}G`, '#ffd34a'); G.shake = .4; } }
+}
+function update(dt) {
+  if (G.over) return;
+  dt *= G.speed; G.t += dt; G.shake = Math.max(0, G.shake - dt);
+  // 카드 개봉 연출 중에도 전투는 계속
+  if (G.open) { G.open.t += dt / G.speed; if (G.open.t >= G.open.dur) { summon(G.open); G.open = null; } }
+  G.waveT -= dt; if (G.waveT <= 0) nextWave();
+  if (G.spawnQ.length) { G.spawnT -= dt; if (G.spawnT <= 0) { spawn(G.spawnQ.shift()); G.spawnT = .75; } }
+  for (const e of G.enemies) {
+    const E = ENEMY[e.type]; e.anim += dt;
+    if (e.burn > 0) { e.burn -= dt; damage(e, e.burnDmg * dt, '#ff9f43'); }
+    if (e.stun > 0) { e.stun -= dt; continue; }
+    e.slow = Math.max(0, e.slow - dt);
+    e.d += E.sp * (e.slow > 0 ? .55 : 1) * dt; e.hit = Math.max(0, e.hit - dt);
+  }
+  G.enemies = G.enemies.filter(e => !e.dead);
+  if (G.enemies.length >= CAP) { G.over = true; const b = Math.max(best, G.wave); localStorage.setItem('card_def_best', b); }
+  // 아군 공격
+  G.slots.forEach((s, i) => {
+    if (!s) return; s.t -= dt; s.atk = Math.max(0, s.atk - dt);
+    if (s.t > 0) return;
+    const p = cellPos(i), U = UNITS[s.u];
+    let tgt = null, bd = 1e9; for (const e of G.enemies) { const ep = enemyXY(e), d = Math.hypot(ep.x - p.x, ep.y - p.y); if (d <= s.range && (e.d > (tgt?.d ?? -1))) { tgt = e; bd = d; } } // 가장 멀리 간 적
+    if (!tgt) return;
+    s.t = s.cd; s.atk = .18; const ep = enemyXY(tgt); s.face = ep.x >= p.x ? 1 : -1;
+    G.shots.push({ fx: U.fx, x: p.x, y: p.y - 10, tgt, dmg: s.dmg, r: s.r, u: s.u, t: 0, dur: U.fx === 'slash' || U.fx === 'sting' ? .12 : Math.min(.45, Math.hypot(ep.x - p.x, ep.y - p.y) / 520) });
+  });
+  for (const sh of G.shots) {
+    sh.t += dt; if (sh.t < sh.dur || sh.done) continue; sh.done = true;
+    const U = UNITS[sh.u], ep = enemyXY(sh.tgt), col = RAR[sh.r].glow;
+    if (U.splash) { for (const e of G.enemies) { const p2 = enemyXY(e); if (Math.hypot(p2.x - ep.x, p2.y - ep.y) <= U.splash) { damage(e, e === sh.tgt ? sh.dmg : sh.dmg * .6, col); if (U.stun && e === sh.tgt) e.stun = U.stun; if (U.burn) { e.burn = 3; e.burnDmg = sh.dmg * .3; } } } boom(ep.x, ep.y, U.splash, U.fx === 'fire' ? '#ff7b2e' : U.fx === 'orb' ? '#7cc0ff' : '#ffffff'); }
+    else if (!sh.tgt.dead) { damage(sh.tgt, sh.dmg, col); if (U.slow) sh.tgt.slow = 1.5; }
+  }
+  G.shots = G.shots.filter(s => !s.done || s.t < s.dur + .12);
+  for (const f of G.fx) f.t -= dt; G.fx = G.fx.filter(f => f.t > 0);
+  for (const n of G.nums) { n.t -= dt; n.y -= 26 * dt; } G.nums = G.nums.filter(n => n.t > 0);
+}
+function burst(x, y, col, n) { for (let k = 0; k < n; k++) { const a = Math.random() * 7, v = 40 + Math.random() * 120; G.fx.push({ k: 'p', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, col, t: .7, T: .7 }); } }
+function boom(x, y, r, col) { G.fx.push({ k: 'ring', x, y, r, col, t: .3, T: .3 }); }
+function popNum(x, y, s, col) { G.nums.push({ x, y, s, col, t: .7 }); }
+let TOAST = null; function toast(s, col = '#fff', sec = 1.6) { TOAST = { s, col, t: sec }; }
+
+// ───────── 입력 ─────────
+const BTN = { pack: { x: 30, y: 560, w: 214, h: 92 }, speed: { x: 256, y: 560, w: 104, h: 42 }, sell: { x: 256, y: 610, w: 104, h: 42 } };
+const hitR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+cv.addEventListener('pointerdown', e => {
+  const x = e.clientX / SC - OX, y = e.clientY / SC;
+  if (G.over) { newGame(); return; }
+  if (hitR(BTN.pack, x, y)) return openPack();
+  if (hitR(BTN.speed, x, y)) { G.speed = G.speed === 1 ? 2 : 1; return; }
+  if (hitR(BTN.sell, x, y) && G.sel >= 0) return sell(G.sel);
+  for (let i = 0; i < GRID * GRID; i++) { const p = cellPos(i); if (Math.abs(x - p.x) < CELL / 2 && Math.abs(y - p.y) < CELL / 2) { G.sel = G.sel === i || !G.slots[i] ? -1 : i; return; } }
+  G.sel = -1;
+});
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); openPack(); } });
+
+// ───────── 그리기 ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 3.5; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+function spr(name, cx, by, h, flip, alpha = 1, filter) {
+  if (!FR || !FR[name] || !IMG.complete) return; const [sx, sy, sw, sh] = FR[name], w = h * sw / sh;
+  ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx, by); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG, sx, sy, sw, sh, -w / 2, -h, w, h); ctx.restore();
+}
+function drawBoard() {
+  // 배경 (풀밭 + 돌길)
+  const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#2b6a3f'); g.addColorStop(1, '#1d4a2c'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, 470);
+  for (let i = 0; i < 70; i++) { const x = (i * 97) % VW, y = 60 + (i * 53) % 400; ctx.fillStyle = 'rgba(255,255,255,.04)'; ctx.beginPath(); ctx.arc(x, y, 3 + (i % 4), 0, 7); ctx.fill(); }
+  ctx.strokeStyle = '#8c7350'; ctx.lineWidth = PW + 6; ctx.lineJoin = 'round'; ctx.strokeRect(PATH.x0, PATH.y0, PATH.x1 - PATH.x0, PATH.y1 - PATH.y0);
+  ctx.strokeStyle = '#c8a877'; ctx.lineWidth = PW; ctx.strokeRect(PATH.x0, PATH.y0, PATH.x1 - PATH.x0, PATH.y1 - PATH.y0);
+  ctx.setLineDash([6, 10]); ctx.strokeStyle = 'rgba(120,90,50,.45)'; ctx.lineWidth = 2; ctx.strokeRect(PATH.x0, PATH.y0, PATH.x1 - PATH.x0, PATH.y1 - PATH.y0); ctx.setLineDash([]);
+  // 소환 칸
+  for (let i = 0; i < GRID * GRID; i++) { const p = cellPos(i), s = G.slots[i];
+    ctx.fillStyle = s ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.06)'; rr(p.x - CELL / 2 + 3, p.y - CELL / 2 + 3, CELL - 6, CELL - 6, 10); ctx.fill();
+    ctx.strokeStyle = G.sel === i ? '#ffd34a' : s ? RAR[s.r].col : 'rgba(255,255,255,.12)'; ctx.lineWidth = G.sel === i ? 3 : s ? 2 : 1; ctx.stroke(); }
+}
+function drawUnits() {
+  G.slots.forEach((s, i) => { if (!s) return; const p = cellPos(i), R = RAR[s.r];
+    if (s.r >= 2) { const a = .35 + Math.sin(G.t * 4 + i) * .15; const gr = ctx.createRadialGradient(p.x, p.y + 16, 2, p.x, p.y + 16, 30); gr.addColorStop(0, R.glow); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = a; ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(p.x, p.y + 16, 30, 12, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 22, 18, 5, 0, 0, 7); ctx.fill();
+    const pop = Math.min(1, (G.t - s.born) * 5), h = 50 * (pop < 1 ? .6 + pop * .5 : 1);
+    spr(s.u + (s.atk > 0 ? '1' : '0'), p.x, p.y + 24, h, s.face < 0);
+    text('★'.repeat(s.r + 1), p.x, p.y - 26, 9, R.col, 'center', 900, '#1b1530');
+  });
+  // 선택된 유닛 사거리
+  if (G.sel >= 0 && G.slots[G.sel]) { const p = cellPos(G.sel); ctx.strokeStyle = 'rgba(255,211,74,.6)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, G.slots[G.sel].range, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+}
+const E_FRAMES = { devil: 1, golem: 1, bat: 1, demonknight: 1 };
+function drawEnemies() {
+  const list = G.enemies.slice().sort((a, b) => enemyXY(a).y - enemyXY(b).y);
+  for (const e of list) { const E = ENEMY[e.type], p = enemyXY(e);
+    const fr = E_FRAMES[e.type] ? 0 : Math.floor(e.anim * 4) % 2, bob = E.fly ? Math.sin(e.anim * 6) * 5 - 10 : Math.abs(Math.sin(e.anim * 8)) * -2;
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, E.size * .3, 5, 0, 0, 7); ctx.fill();
+    const flip = (p.dir * E.face) < 0;
+    spr(e.type + fr, p.x, p.y + 8 + bob, E.size, flip, 1, e.hit > 0 ? 'brightness(2.2)' : e.slow > 0 ? 'hue-rotate(80deg) saturate(.6)' : e.burn > 0 ? 'sepia(.4) saturate(2)' : null);
+    if (e.stun > 0) text('💫', p.x, p.y - E.size + 4, 12, '#fff');
+    const w = E.boss ? 56 : 30; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(p.x - w / 2, p.y - E.size - 2, w, 4); ctx.fillStyle = E.boss ? '#ff5a46' : '#7ee787'; ctx.fillRect(p.x - w / 2, p.y - E.size - 2, w * Math.max(0, e.hp / e.max), 4); }
+}
+function drawShots() {
+  for (const s of G.shots) { const ep = enemyXY(s.tgt), k = Math.min(1, s.t / s.dur), x = s.x + (ep.x - s.x) * k, y = s.y + (ep.y - 14 - s.y) * k, col = RAR[s.r].glow;
+    if (s.fx === 'arrow' || s.fx === 'web') { const a = Math.atan2(ep.y - s.y, ep.x - s.x); ctx.strokeStyle = s.fx === 'web' ? '#c77dff' : '#f3e2b8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 12, y - Math.sin(a) * 12); ctx.lineTo(x, y); ctx.stroke(); }
+    else if (s.fx === 'orb' || s.fx === 'fire') { const c2 = s.fx === 'fire' ? '#ff7b2e' : '#7cc0ff'; const gr = ctx.createRadialGradient(x, y, 1, x, y, 10); gr.addColorStop(0, '#fff'); gr.addColorStop(.4, c2); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.fill(); }
+    else if (s.t < s.dur + .1) { // 베기·찌르기: 적 위치에 반달
+      ctx.strokeStyle = col; ctx.lineWidth = s.fx === 'sting' ? 2 : 4; ctx.globalAlpha = 1 - Math.max(0, s.t - s.dur) * 8; ctx.beginPath(); ctx.arc(ep.x, ep.y - 14, s.fx === 'sting' ? 10 : 18, -1.2 + k, .6 + k); ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+}
+function drawFx() {
+  for (const f of G.fx) { const k = f.t / f.T;
+    if (f.k === 'p') { f.x += f.vx * .016; f.y += f.vy * .016; ctx.globalAlpha = k; ctx.fillStyle = f.col; ctx.beginPath(); ctx.arc(f.x, f.y, 2.5, 0, 7); ctx.fill(); }
+    if (f.k === 'ring') { ctx.globalAlpha = k * .8; ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y - 10, f.r * (1.2 - k * .5), 0, 7); ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+  for (const n of G.nums) { ctx.globalAlpha = Math.min(1, n.t * 3); text(n.s, n.x, n.y, 11, n.col, 'center', 900, 'rgba(0,0,0,.7)'); } ctx.globalAlpha = 1;
+}
+function drawHUD() {
+  ctx.fillStyle = 'rgba(15,10,30,.75)'; rr(10, 8, VW - 20, 52, 16); ctx.fill();
+  text(`🪙 ${Math.floor(G.gold).toLocaleString()}`, 24, 25, 17, '#ffd34a', 'left', 900);
+  text(`웨이브 ${G.wave}`, 24, 46, 12, '#cfc6ff', 'left', 800);
+  text(`⏱ ${Math.ceil(G.waveT)}초`, 150, 25, 14, '#fff', 'center', 900);
+  text(`처치 ${G.kills}`, 150, 46, 11, '#cfc6ff', 'center', 800);
+  // 몬스터 수 게이지
+  const n = G.enemies.length, k = n / CAP; ctx.fillStyle = 'rgba(255,255,255,.15)'; rr(210, 20, 160, 12, 6); ctx.fill();
+  ctx.fillStyle = k > .75 ? '#ff5a46' : k > .5 ? '#ffb347' : '#7ee787'; rr(210, 20, Math.max(12, 160 * k), 12, 6); ctx.fill();
+  text(`몬스터 ${n} / ${CAP}`, 290, 45, 11, k > .75 ? '#ffb3a8' : '#fff', 'center', 900);
+  // 아래 패널
+  ctx.fillStyle = '#231a3d'; ctx.fillRect(0, 470, VW, VH - 470); ctx.fillStyle = '#3a2d63'; ctx.fillRect(0, 470, VW, 3);
+  // 유닛 정보 / 안내
+  const s = G.sel >= 0 ? G.slots[G.sel] : null;
+  if (s) { const U = UNITS[s.u], R = RAR[s.r];
+    spr(s.u + '0', 50, 545, 52); text(`${U.name}`, 86, 497, 16, '#fff', 'left', 900); text(`${R.name} ${'★'.repeat(s.r + 1)}`, 86 + ctx.measureText(U.name).width + 70, 497, 12, R.col, 'left', 900);
+    text(`${U.race} · ${U.desc}`, 86, 518, 11.5, RACE_COL[U.race], 'left', 800); text(`공격력 ${Math.round(s.dmg)} · 공격 간격 ${s.cd.toFixed(2)}초 · 사거리 ${Math.round(s.range)}`, 86, 537, 11, '#cfc6ff', 'left', 700); }
+  else { text('카드팩을 열어 병력을 소환하세요!', VW / 2, 500, 14, '#fff', 'center', 900); text('일반 62% · 희귀 27% · 영웅 9% · 전설 2% (40팩 안에 전설 보장)', VW / 2, 524, 10.5, '#a99fd6', 'center', 700); }
+  // 카드팩 버튼
+  const b = BTN.pack, can = G.gold >= packCost() && !G.open, pulse = can ? Math.sin(G.t * 5) * 2 : 0;
+  ctx.fillStyle = can ? '#7b3fe4' : '#4a4060'; rr(b.x, b.y + 5, b.w, b.h, 18); ctx.fill();
+  const gr = ctx.createLinearGradient(0, b.y, 0, b.y + b.h); gr.addColorStop(0, can ? '#b07bff' : '#6a6080'); gr.addColorStop(1, can ? '#8a4dff' : '#5a5070'); ctx.fillStyle = gr; rr(b.x, b.y - pulse * .5, b.w, b.h, 18); ctx.fill();
+  drawPackIcon(b.x + 44, b.y + b.h / 2 - pulse * .5, 1);
+  text('카드팩 열기', b.x + 136, b.y + 32, 18, '#fff', 'center', 900); text(`🪙 ${packCost()}`, b.x + 136, b.y + 60, 15, can ? '#ffe680' : '#bbb', 'center', 900);
+  // 배속 / 판매
+  const sp = BTN.speed; ctx.fillStyle = G.speed > 1 ? '#f0883e' : '#3a2d63'; rr(sp.x, sp.y, sp.w, sp.h, 12); ctx.fill(); text(`⏩ ${G.speed}배속`, sp.x + sp.w / 2, sp.y + sp.h / 2, 13, '#fff', 'center', 900);
+  const sl = BTN.sell, canSell = s && RAR[s.r].sell > 0; ctx.fillStyle = canSell ? '#2f9e44' : '#3a2d63'; rr(sl.x, sl.y, sl.w, sl.h, 12); ctx.fill();
+  text(s ? (canSell ? `판매 +${RAR[s.r].sell}G` : '판매 불가') : '유닛 선택', sl.x + sl.w / 2, sl.y + sl.h / 2, 12.5, canSell ? '#fff' : '#8f86b3', 'center', 900);
+  text(`최고 기록: 웨이브 ${Math.max(best, G.wave)}`, VW / 2, 676, 11, '#8f86b3', 'center', 700);
+  if (TOAST) text(TOAST.s, VW / 2, 258, 20, TOAST.col, 'center', 900, '#1b1530');
+}
+function drawPackIcon(cx, cy, s) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  ctx.fillStyle = '#ffd34a'; rr(-26, -36, 52, 72, 8); ctx.fill(); ctx.fillStyle = '#e8902a'; rr(-26, -36, 52, 12, 6); ctx.fill(); rr(-26, 24, 52, 12, 6); ctx.fill();
+  ctx.fillStyle = '#7b3fe4'; ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(14, 0); ctx.lineTo(0, 18); ctx.lineTo(-14, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 1); ctx.restore();
+}
+// 카드 개봉 연출: 팩 흔들림 → 터짐 → 카드 뒤집기 (등급이 높을수록 길고 화려)
+function drawOpen() {
+  const o = G.open; if (!o) return; const R = RAR[o.r], U = UNITS[o.u], t = o.t, D = o.dur;
+  ctx.fillStyle = `rgba(10,5,25,${Math.min(.78, t * 3)})`; ctx.fillRect(0, 0, VW, VH);
+  const cx = VW / 2, cy = 300, shakeT = o.r >= 2 ? D * .45 : .35;
+  if (t < shakeT) { // 흔들리는 팩 (높은 등급이면 빛이 새어 나옴)
+    const amp = 2 + t * (4 + o.r * 6), k = t / shakeT;
+    if (o.r >= 2) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + t * 2; ctx.strokeStyle = R.glow; ctx.globalAlpha = k * .5; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 260, cy + Math.sin(a) * 260); ctx.stroke(); } ctx.globalAlpha = 1; }
+    drawPackIcon(cx + Math.sin(t * 60) * amp, cy, 2.4); if (o.r >= 2) text(o.r === 3 ? '…!!' : '…!', cx, cy + 120, 22, R.glow, 'center', 900);
+    return;
+  }
+  const t2 = t - shakeT, D2 = D - shakeT;
+  if (t2 < .12) { ctx.fillStyle = `rgba(255,255,255,${(1 - t2 / .12) * (o.r >= 2 ? 1 : .5)})`; ctx.fillRect(0, 0, VW, VH); }
+  // 뒤쪽 빛 회전
+  if (o.r >= 1) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(t2 * (o.r === 3 ? 1.6 : .8)); for (let i = 0; i < (o.r === 3 ? 16 : 10); i++) { ctx.rotate(Math.PI * 2 / (o.r === 3 ? 16 : 10)); ctx.fillStyle = R.glow; ctx.globalAlpha = .18 + o.r * .05; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-24, -320); ctx.lineTo(24, -320); ctx.fill(); } ctx.restore(); ctx.globalAlpha = 1; }
+  if (o.r === 3 && Math.random() < .5) burst(cx + (Math.random() - .5) * 300, cy + (Math.random() - .5) * 300, Math.random() < .5 ? '#ffd34a' : '#fff', 2);
+  // 카드 (뒤집기)
+  const flip = Math.min(1, t2 / .35), sx = Math.abs(Math.cos(flip * Math.PI)), front = flip > .5, scl = 1 + Math.max(0, .15 - t2) * 2;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(sx * scl, scl);
+  const w = 170, h = 236;
+  ctx.shadowColor = R.glow; ctx.shadowBlur = 20 + o.r * 12;
+  ctx.fillStyle = front ? R.col : '#3a2d63'; rr(-w / 2, -h / 2, w, h, 16); ctx.fill(); ctx.shadowBlur = 0;
+  if (front) {
+    const g2 = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g2.addColorStop(0, '#2a2147'); g2.addColorStop(1, '#3d2f6b'); ctx.fillStyle = g2; rr(-w / 2 + 8, -h / 2 + 8, w - 16, h - 16, 12); ctx.fill();
+    spr(o.u + '0', 0, 40, 128);
+    text(U.name, 0, 62, 20, '#fff', 'center', 900, '#1b1530'); text(U.race, 0, 84, 12, RACE_COL[U.race], 'center', 800);
+    text('★'.repeat(o.r + 1), 0, -h / 2 + 24, 18, R.col, 'center', 900, '#1b1530');
+  } else { ctx.fillStyle = '#ffd34a'; ctx.font = '900 60px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 0); }
+  ctx.restore();
+  if (front) { const big = o.r === 3 ? '🌟 전설 등장! 🌟' : o.r === 2 ? '✨ 영웅 등장! ✨' : o.r === 1 ? '희귀' : '일반'; text(big, cx, cy + 150, o.r >= 2 ? 26 : 18, R.col, 'center', 900, '#1b1530'); }
+}
+function drawOver() {
+  if (!G.over) return; ctx.fillStyle = 'rgba(10,5,25,.8)'; ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = '#2a2147'; rr(45, 220, VW - 90, 200, 22); ctx.fill();
+  text('💀 방어 실패', VW / 2, 262, 26, '#fff', 'center', 900); text(`웨이브 ${G.wave} · 처치 ${G.kills}`, VW / 2, 302, 16, '#ffd34a', 'center', 900);
+  text(`카드팩 ${G.packs}개 개봉`, VW / 2, 330, 13, '#cfc6ff', 'center', 800); text('누르면 다시 시작', VW / 2, 382, 13, '#fff', 'center', 900);
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!window.__cdPause) update(dt); if (TOAST) { TOAST.t -= dt; if (TOAST.t <= 0) TOAST = null; }
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); ctx.fillStyle = '#1b1530'; ctx.fillRect(0, 0, innerWidth / SC, VH);
+  ctx.translate(OX + (G.shake ? (Math.random() - .5) * 10 * G.shake : 0), G.shake ? (Math.random() - .5) * 10 * G.shake : 0);
+  drawBoard(); drawEnemies(); drawUnits(); drawShots(); drawFx(); drawHUD(); drawOpen(); drawOver();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (q.has('test')) window.__cd = { get G() { return G; }, update, openPack, summon, nextWave, UNITS, RAR, newGame };
+</script>
+</body>
+</html>
