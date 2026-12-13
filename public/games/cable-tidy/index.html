@@ -15,7 +15,7 @@ canvas{display:block;width:100%;height:100%}
 <script>
 'use strict';
 // ───────── 선 정리 — 꼬인 케이블의 플러그를 옮겨 꽂아 겹치는 선을 0개로 ─────────
-// 조작: 멀티탭의 플러그를 끌어서 빈 구멍에 꽂기 (꽂힌 구멍에 놓으면 서로 바꾸기)
+// 조작: 위에 깔린 선이 없는 선의 플러그를 끌어서 빈 구멍에 꽂기 (옮긴 선은 맨 위로)
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const q = new URLSearchParams(location.search);
 let VW = 390, VH = 760, DPR = 1, SC = 1, OX = 0;
@@ -23,39 +23,17 @@ function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = inner
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const COLORS = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#e67e22', '#1abc9c', '#ecf0f1', '#34495e', '#ff7eb6', '#8d6e63'];
 const DEV = [['🖥️', '모니터'], ['💡', '스탠드'], ['🔊', '스피커'], ['📶', '공유기'], ['🎮', '게임기'], ['🖨️', '프린터'], ['📺', 'TV'], ['☕', '커피포트'], ['📱', '충전기'], ['🎧', '헤드폰'], ['📷', '카메라']];
-const SAVE = 'cable_tidy_v1';
+const SAVE = 'cable_tidy_v2';
 let saved = { lv: 1, best: {} }; try { Object.assign(saved, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(saved)); } catch (e) {} };
 
-// 레벨: 기기(위 책상, 1~2줄) ↔ 멀티탭 구멍(아래). 먼저 '안 겹치는 정답'을 만들고 섞는다
+// ───────── 규칙 ─────────
+// · 선이 겹친 곳마다 '위에 있는 선'이 있다 (선마다 높이 z, 높은 쪽이 위)
+// · 다른 선에 하나도 깔려 있지 않은 선만 플러그를 뽑아 '빈 구멍'으로 옮길 수 있다
+// · 옮긴 선은 맨 위에 다시 놓인다 → 어떤 순서로 옮길지가 핵심
+// · 꼬인 곳이 0개가 되면 정리 완료. 레벨마다 최소 이동 수를 계산해 별 기준으로 씀
 let L = null;
-function levelCfg(n) { return { cables: Math.min(10, 3 + Math.floor((n + 1) / 2)), extra: n < 3 ? 2 : 1, rows: n < 4 ? 1 : 2, strips: n < 7 ? 1 : 2 }; }
-function buildLevel(n) {
-  const cfg = levelCfg(n);
-  for (let tries = 0; tries < 400; tries++) {
-    const R = rng(n * 1000 + tries + 7), N = cfg.cables, S = N + cfg.extra;
-    const devs = [];
-    const order = [...Array(DEV.length).keys()].sort(() => R() - .5);
-    for (let i = 0; i < N; i++) {
-      const row = cfg.rows === 2 ? i % 2 : 0, perRow = cfg.rows === 2 ? Math.ceil(N / 2) : N, idx = cfg.rows === 2 ? Math.floor(i / 2) : i;
-      const x = cfg.rows === 2 ? 30 + (idx + (row ? .78 : .22)) * (330 / perRow) + (R() - .5) * 6 : 30 + (idx + .5) * (330 / perRow) + (R() - .5) * 18; // 두 줄이면 위아래가 겹치지 않게 엇갈려 놓기
-      devs.push({ x, y: 150 + row * 78 + (R() - .5) * 10, icon: DEV[order[i]][0], name: DEV[order[i]][1], color: COLORS[(order[i] + n) % COLORS.length], sway: (R() - .5) * 70 });
-    }
-    const sockets = makeSockets(S, cfg.strips);
-    // 정답: 겹침 0 인 배치를 찾기 (기기 x 순서대로, 빈 구멍 위치를 바꿔 가며)
-    const sol = findSolution(devs, sockets, R);
-    if (!sol) continue;
-    // 섞기: 정답에서 무작위로 옮기기 → 겹침이 충분히 많게
-    let cur = sol.slice(), crossings = 0;
-    for (let k = 0; k < 60; k++) {
-      const i = Math.floor(R() * N), free = sockets.map((_, j) => j).filter(j => !cur.includes(j)), j2 = Math.floor(R() * S);
-      if (R() < .4 && free.length) cur[i] = free[Math.floor(R() * free.length)]; else { const o = cur.indexOf(j2); if (o >= 0) { [cur[i], cur[o]] = [cur[o], cur[i]]; } else cur[i] = j2; }
-    }
-    crossings = countCross(devs, sockets, cur).total;
-    if (crossings < Math.max(2, N - 1)) continue;
-    return { n, devs, sockets, sol, plug: cur, moves: 0, solved: false, solvedT: 0, par: N };
-  }
-}
+function levelCfg(n) { return { cables: Math.min(9, 3 + Math.floor((n + 1) / 2)), extra: 2, rows: n < 4 ? 1 : 2, strips: n < 7 ? 1 : 2, minPar: Math.min(7, 2 + Math.floor(n / 2)) }; }
 function makeSockets(S, strips) {
   const socks = [];
   if (strips === 1) { for (let j = 0; j < S; j++) socks.push({ x: 0, y: 0, strip: 0, k: j }); }
@@ -63,74 +41,135 @@ function makeSockets(S, strips) {
   return socks;
 }
 let STRIPS = [];
-function layoutStrips() {
-  if (!L) return;
-  const s2 = L.sockets.some(s => s.strip === 1), baseY = 610; // 화면 높이와 상관없이 같은 판
-  const groups = s2 ? [L.sockets.filter(s => s.strip === 0), L.sockets.filter(s => s.strip === 1)] : [L.sockets];
-  STRIPS = groups.map((g, gi) => {
+function placeSockets(sockets) {
+  const s2 = sockets.some(s => s.strip === 1), baseY = 610;
+  const groups = s2 ? [sockets.filter(s => s.strip === 0), sockets.filter(s => s.strip === 1)] : [sockets];
+  return groups.map((g, gi) => {
     const gap = 36, w = g.length * gap + 30, cx = s2 ? (gi === 0 ? 105 : 285) : VW / 2, y = s2 ? baseY - (gi === 0 ? 0 : 56) : baseY;
     g.forEach((s, j) => { s.x = cx - w / 2 + 15 + gap * (j + .5); s.y = y; });
     return { x: cx - w / 2, y: y - 22, w, h: 44 };
   });
 }
-// 케이블 모양: 기기 아래 → 처지면서 → 구멍 위로 들어가는 3차 곡선
+function layoutStrips() { if (L) STRIPS = placeSockets(L.sockets); }
+function bez(p0, p1, p2, p3) { const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t; pts.push({ x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x, y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y }); } return pts; }
 function cablePts(d, s, neat = 0) {
-  const p0 = { x: d.x, y: d.y + 22 }, p3 = { x: s.x, y: s.y - 14 };
-  const midY = (p0.y + p3.y) / 2, sway = d.sway * (1 - neat);
-  const p1 = { x: p0.x + sway * .6, y: p0.y + (midY - p0.y) * 1.3 }, p2 = { x: p3.x - sway * .3, y: p3.y - (p3.y - midY) * 1.1 };
-  const pts = [];
-  for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t; pts.push({ x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x, y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y }); }
-  return pts;
+  const p0 = { x: d.x, y: d.y + 22 }, p3 = { x: s.x, y: s.y - 14 }, midY = (p0.y + p3.y) / 2, sway = d.sway * (1 - neat);
+  return bez(p0, { x: p0.x + sway * .6, y: p0.y + (midY - p0.y) * 1.3 }, { x: p3.x - sway * .3, y: p3.y - (p3.y - midY) * 1.1 }, p3);
 }
 function segX(a, b, c, d) {
   const r = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x); if (Math.abs(r) < 1e-9) return null;
   const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / r, u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / r;
   return t > 0 && t < 1 && u > 0 && u < 1 ? { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) } : null;
 }
-function countCross(devs, sockets, plug, override) {
-  const P = devs.map((d, i) => override && override.i === i ? override.pts : cablePts(d, sockets[plug[i]]));
-  const pts = [], per = devs.map(() => 0);
-  for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
-    let hit = null; for (let a = 0; a < P[i].length - 1 && !hit; a++) for (let b = 0; b < P[j].length - 1; b++) { const x = segX(P[i][a], P[i][a + 1], P[j][b], P[j][b + 1]); if (x) { hit = x; break; } }
-    if (hit) { pts.push(hit); per[i]++; per[j]++; }
-  }
-  return { total: pts.length, pts, per };
+function curveHit(A, B) { for (let a = 0; a < A.length - 1; a++) for (let b = 0; b < B.length - 1; b++) { const x = segX(A[a], A[a + 1], B[b], B[b + 1]); if (x) return x; } return null; }
+// 모든 (기기,구멍) 곡선과 두 곡선의 교차점을 미리 계산
+function precompute(lv) {
+  const N = lv.devs.length, S = lv.sockets.length;
+  lv.curve = lv.devs.map(d => lv.sockets.map(s => cablePts(d, s)));
+  lv.X = new Map();
+  lv.hit = (i, a, k, b) => { if (a === b) return null; const key = i < k ? `${i},${a},${k},${b}` : `${k},${b},${i},${a}`; if (!lv.X.has(key)) lv.X.set(key, curveHit(lv.curve[i][a], lv.curve[k][b])); return lv.X.get(key); };
 }
-function findSolution(devs, sockets, R) {
-  // 임시 배치로 구멍 좌표 계산
-  const saveL = L; L = { sockets }; layoutStrips(); L = saveL;
-  const N = devs.length, S = sockets.length, byX = devs.map((d, i) => i).sort((a, b) => devs[a].x - devs[b].x);
-  const sockOrder = sockets.map((s, j) => j).sort((a, b) => sockets[a].x - sockets[b].x || sockets[a].y - sockets[b].y);
-  for (let t = 0; t < 40; t++) {
-    // 고를 구멍 N개 (순서 유지)
-    const pick = sockOrder.slice(); while (pick.length > N) pick.splice(Math.floor(R() * pick.length), 1);
-    const plug = []; byX.forEach((di, k) => plug[di] = pick[k]);
-    if (countCross(devs, sockets, plug).total === 0) return plug;
+function crossings(lv, plug) { const out = []; const N = plug.length; for (let i = 0; i < N; i++) for (let k = i + 1; k < N; k++) { const h = lv.hit(i, plug[i], k, plug[k]); if (h) out.push({ i, k, p: h }); } return out; }
+function blockers(lv, plug, z, i) { const b = []; for (let k = 0; k < plug.length; k++) if (k !== i && z[k] > z[i] && lv.hit(i, plug[i], k, plug[k])) b.push(k); return b; }
+// 최소 이동 수 (너비 우선 탐색). 상태 = 꽂힌 구멍 + 높이 순서
+function solve(lv, plug0, z0, maxDepth = 11, cap = 60000) {
+  const N = plug0.length, S = lv.sockets.length;
+  const norm = z => { const o = z.map((v, i) => i).sort((a, b) => z[a] - z[b]), r = []; o.forEach((i, k) => r[i] = k); return r; };
+  const key = (p, z) => p.join(',') + '|' + z.join(',');
+  let frontier = [{ p: plug0.slice(), z: norm(z0), path: [] }]; const seen = new Set([key(frontier[0].p, frontier[0].z)]);
+  for (let d = 0; d <= maxDepth; d++) {
+    const next = [];
+    for (const st of frontier) {
+      if (crossings(lv, st.p).length === 0) return { depth: d, path: st.path };
+      const used = new Set(st.p), empty = []; for (let j = 0; j < S; j++) if (!used.has(j)) empty.push(j);
+      for (let i = 0; i < N; i++) {
+        if (blockers(lv, st.p, st.z, i).length) continue;
+        for (const j of empty) {
+          const p = st.p.slice(); p[i] = j; const z = st.z.slice(); z[i] = N; const zn = norm(z), k = key(p, zn);
+          if (seen.has(k)) continue; seen.add(k); next.push({ p, z: zn, path: st.path.concat([[i, j]]) });
+        }
+      }
+      if (seen.size > cap) return null;
+    }
+    frontier = next; if (!frontier.length) return null;
+  }
+  return null;
+}
+function buildLevel(n) {
+  const cfg = levelCfg(n);
+  for (let tries = 0; tries < 300; tries++) {
+    const R = rng(n * 1000 + tries + 11), N = cfg.cables, S = N + cfg.extra;
+    const order = [...Array(DEV.length).keys()].sort(() => R() - .5), devs = [];
+    for (let i = 0; i < N; i++) {
+      const row = cfg.rows === 2 ? i % 2 : 0, perRow = cfg.rows === 2 ? Math.ceil(N / 2) : N, idx = cfg.rows === 2 ? Math.floor(i / 2) : i;
+      const x = cfg.rows === 2 ? 30 + (idx + (row ? .78 : .22)) * (330 / perRow) + (R() - .5) * 6 : 30 + (idx + .5) * (330 / perRow) + (R() - .5) * 18;
+      devs.push({ x, y: 150 + row * 78 + (R() - .5) * 10, icon: DEV[order[i]][0], name: DEV[order[i]][1], color: COLORS[(order[i] + n) % COLORS.length], sway: (R() - .5) * 70 });
+    }
+    const sockets = makeSockets(S, cfg.strips); placeSockets(sockets);
+    const lv = { n, devs, sockets }; precompute(lv);
+    // 정답 배치(겹침 0) 찾기: 기기 x 순서대로, 빈 구멍 위치만 바꿔 가며
+    const byX = devs.map((d, i) => i).sort((a, b) => devs[a].x - devs[b].x), sockOrder = sockets.map((s, j) => j).sort((a, b) => sockets[a].x - sockets[b].x || sockets[a].y - sockets[b].y);
+    let sol = null;
+    for (let t = 0; t < 30 && !sol; t++) { const pick = sockOrder.slice(); while (pick.length > N) pick.splice(Math.floor(R() * pick.length), 1); const p = []; byX.forEach((di, k) => p[di] = pick[k]); if (!crossings(lv, p).length) sol = p; }
+    if (!sol) continue;
+    // 섞기 (거꾸로 풀기): 맨 위 선을 빈 구멍으로 옮기고, 그 자리에서 '안 깔린' 높이로 내려놓기를 반복
+    // → 거꾸로 따라가면 항상 풀리는 판. 실제 최소 이동 수는 탐색으로 다시 계산
+    const plug = sol.slice(), z = devs.map((_, i) => i).sort(() => R() - .5), m = cfg.minPar + 1 + Math.floor(R() * 2);
+    const genMoves = [];
+    for (let step = 0; step < m; step++) {
+      const top = z.indexOf(Math.max(...z)), used = new Set(plug), empty = sockets.map((_, j) => j).filter(j => !used.has(j));
+      const j = empty[Math.floor(R() * empty.length)]; genMoves.push([top, plug[top]]); plug[top] = j;
+      const partners = devs.map((_, k) => k).filter(k => k !== top && lv.hit(top, j, k, plug[k]));
+      z[top] = partners.length ? Math.max(...partners.map(k => z[k])) + .5 : Math.min(...z) - 1;
+      if (z[top] === Math.max(...z) && step < m - 1) { /* 그대로 맨 위면 다음 단계에서 또 이 선 → 다른 선이 맨 위가 되게 */ z[top] -= .25; }
+    }
+    { const o = z.map((v, i) => i).sort((a2, b2) => z[a2] - z[b2]); o.forEach((i, k) => z[i] = k); }
+    const cr = crossings(lv, plug).length; if (cr < Math.max(2, Math.min(N, 3 + Math.floor(n / 3)))) continue;
+    // 거꾸로 따라가기가 실제로 규칙대로 되는지 확인
+    const back = genMoves.slice().reverse(); { const p2 = plug.slice(), z2 = z.slice(); let legal = true;
+      for (const [i, j] of back) { if (blockers(lv, p2, z2, i).length || p2.includes(j)) { legal = false; break; } p2[i] = j; z2[i] = Math.max(...z2) + 1; }
+      if (!legal || crossings(lv, p2).length) continue; }
+    const res = solve(lv, plug, z, m, 25000);
+    if (res && res.depth < Math.min(cfg.minPar, 2 + Math.floor(n / 3))) continue;
+    return Object.assign(lv, { sol, plug, z, par: res ? res.depth : m, hint: res ? res.path : back, moves: 0, solved: false, solvedT: 0, hist: [], start: { plug: plug.slice(), z: z.slice() } });
   }
   return null;
 }
 
-// 입력: 플러그 끌기
-const drag = { i: -1, x: 0, y: 0 };
+// ───────── 입력 ─────────
+const drag = { i: -1, x: 0, y: 0, sx: 0, sy: 0 };
 const toLocal = e => ({ x: e.clientX / SC - OX, y: e.clientY / SC });
 function sockAt(x, y, r = 22) { let best = -1, bd = r; L.sockets.forEach((s, j) => { const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = j; } }); return best; }
+// 선 자체를 눌러도 잡히게: 플러그 근처 또는 선 위 가장 가까운 선 (위에 있는 선 우선)
+function cableAt(x, y) {
+  const j = sockAt(x, y, 26); if (j >= 0 && L.plug.includes(j)) return L.plug.indexOf(j);
+  let best = -1, bz = -1;
+  L.devs.forEach((d, i) => { const pts = L.curve[i][L.plug[i]]; if (pts.some(p => Math.hypot(p.x - x, p.y - y) < 12) && L.z[i] > bz) { bz = L.z[i]; best = i; } });
+  return best;
+}
+const BUZZ = { i: -1, t: 0, who: [] };
 cv.addEventListener('pointerdown', e => {
   const p = toLocal(e);
   if (L.solved) { if (performance.now() - L.solvedT > 700) nextLevel(); return; }
-  if (p.y < 60 && p.x > VW - 70) { L = buildLevel(L.n); layoutStrips(); return; } // 다시
-  const j = sockAt(p.x, p.y, 26), i = L.plug.indexOf(j);
-  if (i >= 0) { drag.i = i; drag.prev = null; drag.x = p.x; drag.y = p.y; cv.setPointerCapture(e.pointerId); }
+  if (p.y < 60 && p.x > VW - 70) { restartLevel(); return; }
+  if (p.y < 60 && p.x > VW - 112) { undo(); return; }
+  const i = cableAt(p.x, p.y); if (i < 0) return;
+  const bl = blockers(L, L.plug, L.z, i);
+  if (bl.length) { BUZZ.i = i; BUZZ.t = .6; BUZZ.who = bl; return; }
+  drag.i = i; drag.x = p.x; drag.y = p.y; cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove', e => { if (drag.i < 0) return; const p = toLocal(e); drag.x = p.x; drag.y = p.y; });
-cv.addEventListener('pointerup', e => {
+cv.addEventListener('pointerup', () => {
   if (drag.i < 0) return;
   const j = sockAt(drag.x, drag.y, 30), i = drag.i; drag.i = -1;
-  if (j < 0 || L.plug[i] === j) return;
-  const o = L.plug.indexOf(j); if (o >= 0) L.plug[o] = L.plug[i];
-  L.plug[i] = j; L.moves++; pop(L.sockets[j].x, L.sockets[j].y);
-  if (countCross(L.devs, L.sockets, L.plug).total === 0) { L.solved = true; L.solvedT = performance.now(); const b = saved.best[L.n]; if (!b || L.moves < b) saved.best[L.n] = L.moves; saved.lv = Math.max(saved.lv, L.n + 1); save(); }
+  if (j < 0 || L.plug.includes(j)) return; // 빈 구멍에만
+  L.hist.push({ plug: L.plug.slice(), z: L.z.slice() });
+  L.plug[i] = j; L.z[i] = Math.max(...L.z) + 1; L.moves++; pop(L.sockets[j].x, L.sockets[j].y);
+  if (!crossings(L, L.plug).length) { L.solved = true; L.solvedT = performance.now(); const b = saved.best[L.n]; if (!b || L.moves < b) saved.best[L.n] = L.moves; saved.lv = Math.max(saved.lv, L.n + 1); save(); }
 });
-function nextLevel() { L = buildLevel(L.n + 1); layoutStrips(); }
+function undo() { const h = L.hist.pop(); if (!h) return; L.plug = h.plug; L.z = h.z; L.moves++; }
+function restartLevel() { L.plug = L.start.plug.slice(); L.z = L.start.z.slice(); L.moves = 0; L.hist = []; }
+function nextLevel() { L = buildLevel(L.n + 1) || buildLevel(1); layoutStrips(); }
 const FX = [];
 function pop(x, y) { for (let k = 0; k < 8; k++) FX.push({ x, y, vx: Math.cos(k) * 60, vy: Math.sin(k) * 60 - 30, t: .4 }); }
 
@@ -139,52 +178,53 @@ function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x 
 function text(s, x, y, size, color, align = 'center', weight = 800) { ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Noto Color Emoji",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = color; ctx.fillText(s, x, y); }
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255, f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(r)},${f(g)},${f(b)})`; }
 function strokePts(pts, w, color) { ctx.lineWidth = w; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); }
+function dragPts(d) { const p0 = { x: d.x, y: d.y + 22 }, p3 = { x: drag.x, y: drag.y - 14 }; return bez(p0, { x: p0.x + d.sway * .4, y: p0.y + 90 }, { x: p3.x, y: p3.y - 60 }, p3); }
 function draw(now) {
   ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); ctx.fillStyle = '#2a2320'; ctx.fillRect(0, 0, innerWidth / SC, VH);
   ctx.translate(OX, 0);
-  // 벽 + 책상 + 바닥
   const wall = ctx.createLinearGradient(0, 0, 0, 260); wall.addColorStop(0, '#f3e9dc'); wall.addColorStop(1, '#e8dac6'); ctx.fillStyle = wall; ctx.fillRect(0, 0, VW, 260);
   ctx.fillStyle = 'rgba(0,0,0,.04)'; for (let x = 0; x < VW; x += 26) ctx.fillRect(x, 0, 2, 260);
   const deskY = L.devs.reduce((m, d) => Math.max(m, d.y), 0) + 26;
   ctx.fillStyle = '#b07a4a'; rr(-10, deskY, VW + 20, 22, 4); ctx.fill(); ctx.fillStyle = '#8c5d35'; ctx.fillRect(0, deskY + 18, VW, 8);
-  ctx.fillStyle = '#4a3a30'; ctx.fillRect(0, deskY + 26, VW, VH); // 책상 아래 그늘
   const fl = ctx.createLinearGradient(0, deskY + 26, 0, VH); fl.addColorStop(0, '#3a2e27'); fl.addColorStop(1, '#5a4636'); ctx.fillStyle = fl; ctx.fillRect(0, deskY + 26, VW, VH);
-  ctx.fillStyle = '#6b4a2e'; ctx.fillRect(18, deskY + 26, 16, VH); ctx.fillRect(VW - 34, deskY + 26, 16, VH); // 책상 다리
-  // 멀티탭
+  ctx.fillStyle = '#6b4a2e'; ctx.fillRect(18, deskY + 26, 16, VH); ctx.fillRect(VW - 34, deskY + 26, 16, VH);
   for (const s of STRIPS) {
     ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(s.x + 3, s.y + 6, s.w, s.h, 12); ctx.fill();
     ctx.fillStyle = '#f7f7f5'; rr(s.x, s.y, s.w, s.h, 12); ctx.fill(); ctx.fillStyle = '#e2e2de'; rr(s.x, s.y + s.h - 10, s.w, 10, 6); ctx.fill();
     ctx.fillStyle = '#ff4d3d'; rr(s.x + 6, s.y + 14, 8, 16, 3); ctx.fill();
   }
-  for (const [j, s] of L.sockets.entries()) { ctx.fillStyle = '#d8d8d2'; ctx.beginPath(); ctx.arc(s.x, s.y, 13, 0, 7); ctx.fill(); ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(s.x - 4, s.y, 2.2, 0, 7); ctx.arc(s.x + 4, s.y, 2.2, 0, 7); ctx.fill(); }
-  // 케이블
+  for (const [j, s] of L.sockets.entries()) {
+    const empty = !L.plug.includes(j), hot = drag.i >= 0 && empty;
+    ctx.fillStyle = hot ? '#c8f5d2' : '#d8d8d2'; ctx.beginPath(); ctx.arc(s.x, s.y, 13, 0, 7); ctx.fill();
+    ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(s.x - 4, s.y, 2.2, 0, 7); ctx.arc(s.x + 4, s.y, 2.2, 0, 7); ctx.fill();
+  }
   const solvedK = L.solved ? Math.min(1, (now - L.solvedT) / 600) : 0;
-  const P = L.devs.map((d, i) => drag.i === i ? dragPts(d) : cablePts(d, L.sockets[L.plug[i]], solvedK));
+  const P = L.devs.map((d, i) => drag.i === i ? dragPts(d) : solvedK ? cablePts(d, L.sockets[L.plug[i]], solvedK) : L.curve[i][L.plug[i]]);
+  const free = L.devs.map((_, i) => !L.solved && !blockers(L, L.plug, L.z, i).length);
+  const cr = L.solved ? [] : crossings(L, L.plug);
+  // 높이 순서대로 그리기: 아래 선 → 위 선 (위 선은 아래 선 위에 그림자를 드리움)
+  const order = L.devs.map((_, i) => i).sort((a, b) => (a === drag.i) - (b === drag.i) || L.z[a] - L.z[b]);
+  const buzz = BUZZ.t > 0 ? Math.sin(now / 25) * 3 * BUZZ.t : 0;
   if (L.solved) { ctx.shadowColor = 'rgba(124,252,154,.6)'; ctx.shadowBlur = 12 * solvedK; }
-  const cross = L.solved ? { total: 0, pts: [], per: L.devs.map(() => 0) } : countCross(L.devs, L.sockets, L.plug, drag.i >= 0 ? { i: drag.i, pts: P[drag.i] } : null);
-  const cross0 = L.solved ? 0 : countCross(L.devs, L.sockets, L.plug).total;
-  const orderIdx = L.devs.map((_, i) => i).sort((a, b) => (a === drag.i) - (b === drag.i));
-  for (const i of orderIdx) { const d = L.devs[i]; strokePts(P[i], 10, shade(d.color, .55)); strokePts(P[i], 7, d.color); strokePts(P[i].map(p => ({ x: p.x - 1.5, y: p.y - 1.5 })), 2, 'rgba(255,255,255,.35)'); }
+  for (const i of order) {
+    const d = L.devs[i], pts = i === BUZZ.i && BUZZ.t > 0 ? P[i].map((p, k) => ({ x: p.x + buzz * Math.sin(k), y: p.y })) : P[i];
+    strokePts(pts.map(p => ({ x: p.x + 3, y: p.y + 5 })), 12, 'rgba(0,0,0,.28)');
+    strokePts(pts, 11, shade(d.color, .5)); strokePts(pts, 8, d.color); strokePts(pts.map(p => ({ x: p.x - 1.5, y: p.y - 1.5 })), 2.2, 'rgba(255,255,255,.4)');
+    if (BUZZ.t > 0 && BUZZ.who.includes(i)) { ctx.globalAlpha = BUZZ.t; strokePts(pts, 14, 'rgba(255,255,255,.55)'); strokePts(pts, 8, d.color); ctx.globalAlpha = 1; }
+  }
   ctx.shadowBlur = 0;
-  // 겹친 곳 표시
-  if (!L.solved) for (const c of cross.pts) { const pulse = 1 + Math.sin(now / 150) * .15; ctx.fillStyle = 'rgba(255,60,50,.25)'; ctx.beginPath(); ctx.arc(c.x, c.y, 12 * pulse, 0, 7); ctx.fill(); ctx.strokeStyle = '#ff3c32'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(c.x, c.y, 7 * pulse, 0, 7); ctx.stroke(); }
-  // 플러그
-  for (const i of orderIdx) {
-    const d = L.devs[i], s = drag.i === i ? { x: drag.x, y: drag.y } : L.sockets[L.plug[i]], lift = drag.i === i ? -6 : 0;
+  // 겹친 곳: 작은 점 (빨강)
+  for (const c of cr) { ctx.strokeStyle = 'rgba(255,70,60,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.p.x, c.p.y, 9, 0, 7); ctx.stroke(); }
+  // 플러그: 옮길 수 있는 선은 초록 테두리 + 위아래로 까딱
+  for (const i of order) {
+    const d = L.devs[i], s = drag.i === i ? { x: drag.x, y: drag.y } : L.sockets[L.plug[i]];
+    const bob = free[i] && drag.i !== i ? Math.sin(now / 220 + i) * 2.5 - 3 : drag.i === i ? -6 : 0;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; rr(s.x - 11, s.y - 13, 22, 26, 6); ctx.fill();
-    ctx.fillStyle = shade(d.color, .8); rr(s.x - 12, s.y - 18 + lift, 24, 28, 7); ctx.fill(); ctx.fillStyle = d.color; rr(s.x - 12, s.y - 18 + lift, 24, 22, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(s.x - 8, s.y - 15 + lift, 6, 14, 3); ctx.fill();
-    if (cross.per[i] && !L.solved) { ctx.fillStyle = '#ff3c32'; ctx.beginPath(); ctx.arc(s.x + 11, s.y - 18 + lift, 7, 0, 7); ctx.fill(); text(String(cross.per[i]), s.x + 11, s.y - 18 + lift, 9, '#fff', 'center', 900); }
+    if (free[i]) { ctx.fillStyle = '#7CFC9A'; rr(s.x - 15, s.y - 21 + bob, 30, 34, 9); ctx.fill(); }
+    ctx.fillStyle = shade(d.color, .8); rr(s.x - 12, s.y - 18 + bob, 24, 28, 7); ctx.fill(); ctx.fillStyle = d.color; rr(s.x - 12, s.y - 18 + bob, 24, 22, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(s.x - 8, s.y - 15 + bob, 6, 14, 3); ctx.fill();
+    if (!free[i] && !L.solved) text('🔒', s.x, s.y - 30, 11, '#fff');
   }
-  // 끄는 중: 구멍마다 '여기 꽂으면 꼬이는 곳' 미리 보기
-  if (drag.i >= 0) {
-    if (!drag.prev) { drag.prev = L.sockets.map((s, j) => { const plug = L.plug.slice(), o = plug.indexOf(j); if (o >= 0 && o !== drag.i) plug[o] = plug[drag.i]; plug[drag.i] = j; return countCross(L.devs, L.sockets, plug).total; }); }
-    L.sockets.forEach((s, j) => { if (j === L.plug[drag.i]) return; const c = drag.prev[j], ok = c === 0, y = s.y + 30;
-      ctx.fillStyle = ok ? '#2ecc71' : c < cross0 ? '#f1c40f' : '#ff5a46'; rr(s.x - 14, y - 9, 28, 18, 9); ctx.fill();
-      text(ok ? '✓' : String(c), s.x, y, 11, '#fff', 'center', 900); });
-  }
-  if (drag.i >= 0) { const j = sockAt(drag.x, drag.y, 30); if (j >= 0) { const s = L.sockets[j]; ctx.strokeStyle = '#7CFC9A'; ctx.lineWidth = 3; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(s.x, s.y, 18, 0, 7); ctx.stroke(); ctx.setLineDash([]); } }
-  // 기기
   for (const d of L.devs) {
     ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(d.x, d.y + 22, 20, 4, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#fff'; rr(d.x - 21, d.y - 21, 42, 42, 12); ctx.fill(); ctx.strokeStyle = d.color; ctx.lineWidth = 3; ctx.stroke();
@@ -193,27 +233,26 @@ function draw(now) {
   for (const f of FX) { ctx.fillStyle = `rgba(255,230,120,${f.t * 2.5})`; ctx.beginPath(); ctx.arc(f.x, f.y, 3, 0, 7); ctx.fill(); }
   // HUD
   ctx.fillStyle = 'rgba(40,30,24,.85)'; rr(12, 12, VW - 24, 46, 23); ctx.fill();
-  text(`🔌 레벨 ${L.n}`, 30, 35, 17, '#fff', 'left', 900);
-  text(L.solved ? '깔끔!' : `꼬인 곳 ${cross.total}`, VW / 2 + 10, 35, 15, L.solved ? '#7CFC9A' : cross.total ? '#ffb3a8' : '#7CFC9A', 'center', 900);
-  text(`옮긴 횟수 ${L.moves}`, VW - 80, 35, 12, '#ffdcae', 'right', 800);
-  ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.arc(VW - 40, 35, 16, 0, 7); ctx.fill(); text('↻', VW - 40, 36, 18, '#fff', 'center', 900);
-  if (drag.i >= 0) text('구멍 아래 숫자 = 거기 꽂으면 남는 꼬인 곳 (✓ = 다 풀림)', VW / 2, 78, 12, '#7a5a40', 'center', 800);
-  else if (L.n === 1 && L.moves === 0 && !L.solved) text('멀티탭의 플러그를 끌어서 다른 구멍에 꽂아 보세요', VW / 2, 78, 13, '#7a5a40', 'center', 800);
+  text(`🔌 레벨 ${L.n}`, 28, 35, 16, '#fff', 'left', 900);
+  text(L.solved ? '깔끔!' : `꼬인 곳 ${cr.length}`, 150, 35, 13.5, L.solved ? '#7CFC9A' : '#ffb3a8', 'center', 900);
+  text(`이동 ${L.moves} / 목표 ${L.par}`, 238, 35, 12.5, '#ffdcae', 'center', 800);
+  for (const [x, ic] of [[VW - 84, '↶'], [VW - 42, '↻']]) { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.arc(x, 35, 16, 0, 7); ctx.fill(); text(ic, x, 36, 17, '#fff', 'center', 900); }
+  const msg = BUZZ.t > 0 ? `위에 ${BUZZ.who.map(k => L.devs[k].name).join('·')} 선이 눌러요!` : drag.i >= 0 ? '빈 구멍(초록)에 꽂으면 그 선이 맨 위로 올라가요' : L.n <= 2 && L.moves === 0 ? '초록 테두리 플러그만 옮길 수 있어요 (위에 깔린 선이 없는 선)' : '';
+  if (msg) text(msg, VW / 2, 78, 12.5, BUZZ.t > 0 ? '#c0392b' : '#7a5a40', 'center', 900);
   if (L.solved && solvedK >= 1) {
-    ctx.fillStyle = 'rgba(30,22,18,.82)'; rr(40, VH * .34, VW - 80, 140, 22); ctx.fill();
+    ctx.fillStyle = 'rgba(30,22,18,.85)'; rr(40, VH * .34, VW - 80, 140, 22); ctx.fill();
     text('✨ 정리 완료!', VW / 2, VH * .34 + 40, 26, '#fff', 'center', 900);
-    const stars = L.moves <= L.par ? 3 : L.moves <= L.par * 1.6 ? 2 : 1;
+    const stars = L.moves <= L.par ? 3 : L.moves <= L.par + 2 ? 2 : 1;
     text('★'.repeat(stars) + '☆'.repeat(3 - stars), VW / 2, VH * .34 + 78, 24, '#ffd34a', 'center', 900);
-    text(`옮긴 횟수 ${L.moves}번 · 누르면 다음 레벨`, VW / 2, VH * .34 + 112, 13, '#ffdcae', 'center', 800);
+    text(`${L.moves}번 이동 (목표 ${L.par}번) · 누르면 다음 레벨`, VW / 2, VH * .34 + 112, 13, '#ffdcae', 'center', 800);
   }
 }
-function dragPts(d) { const p0 = { x: d.x, y: d.y + 22 }, p3 = { x: drag.x, y: drag.y - 14 }, pts = []; const p1 = { x: p0.x + d.sway * .4, y: p0.y + 90 }, p2 = { x: p3.x, y: p3.y - 60 }; for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t; pts.push({ x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x, y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y }); } return pts; }
 let last = performance.now();
-function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; for (const f of FX) { f.x += f.vx * dt; f.y += f.vy * dt; f.t -= dt; } for (let k = FX.length - 1; k >= 0; k--) if (FX[k].t <= 0) FX.splice(k, 1); draw(now); requestAnimationFrame(frame); }
-L = buildLevel(+(q.get('lv') || saved.lv || 1));
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; BUZZ.t = Math.max(0, BUZZ.t - dt); for (const f of FX) { f.x += f.vx * dt; f.y += f.vy * dt; f.t -= dt; } for (let k = FX.length - 1; k >= 0; k--) if (FX[k].t <= 0) FX.splice(k, 1); draw(now); requestAnimationFrame(frame); }
+L = buildLevel(+(q.get('lv') || saved.lv || 1)) || buildLevel(1);
 addEventListener('resize', resize); resize();
 requestAnimationFrame(frame);
-if (q.has('test')) window.__ct = { get L() { return L; }, countCross, buildLevel, nextLevel, drag, findSolution, setL(v) { L = v; layoutStrips(); } };
+if (q.has('test')) window.__ct = { get L() { return L; }, crossings, blockers, solve, buildLevel, nextLevel, drag, setL(v) { L = v; layoutStrips(); } };
 </script>
 </body>
 </html>
