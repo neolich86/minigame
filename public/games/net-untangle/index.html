@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>인터넷 복구반 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#cfd6de;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;color:#fff}
+canvas{display:block;width:100%;height:100%}
+#top{position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(420px,70vw);text-align:center;pointer-events:none}
+#bar{height:10px;border-radius:6px;background:rgba(0,0,0,.35);overflow:hidden;border:1px solid rgba(255,255,255,.3)}
+#fill{height:100%;width:0;background:linear-gradient(90deg,#3fb950,#56d4ff);transition:width .6s}
+#pct{font-size:13px;font-weight:800;margin-top:4px;text-shadow:0 1px 4px #000}
+#bw{position:fixed;right:14px;top:12px;background:rgba(10,14,20,.7);border-radius:12px;padding:8px 12px;text-align:right;pointer-events:none}
+#bw b{font-size:20px;display:block}#bw span{font-size:11px;color:#9fb3c8}
+#carry{position:fixed;left:14px;top:12px;background:rgba(10,14,20,.7);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:800;pointer-events:none;display:none}
+#cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px #000;pointer-events:none}
+#hint{position:fixed;left:50%;bottom:max(90px,12vh);transform:translateX(-50%);background:rgba(10,14,20,.78);border-radius:10px;padding:9px 16px;font-size:14px;font-weight:800;white-space:nowrap;pointer-events:none;display:none}
+#hold{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px;pointer-events:none}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-size:18px;font-weight:900;text-shadow:0 2px 8px #000;pointer-events:none;white-space:nowrap}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,12,18,.6)}
+#start .in{background:#0f151d;border-radius:18px;padding:22px 26px;max-width:360px;text-align:center;border:1px solid #2b3b4c}
+#start h1{margin:0 0 8px;font-size:24px}#start p{color:#b8c7d6;font-size:13.5px;line-height:1.6;margin:6px 0}
+#start button{margin-top:12px;border:0;border-radius:12px;padding:12px 26px;font:900 16px inherit;font-family:inherit;background:#2f81f7;color:#fff;cursor:pointer}
+#joy{position:fixed;left:26px;bottom:30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);display:none;pointer-events:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.5)}
+#act{position:fixed;right:26px;bottom:40px;width:86px;height:86px;border-radius:50%;background:rgba(47,129,247,.8);border:3px solid rgba(255,255,255,.6);display:none;font-weight:900;font-size:15px;color:#fff;align-items:center;justify-content:center}
+</style>
+<script type="importmap">{"imports":{"three":"/games/wizard/vendor/three.module.min.js","three/addons/":"/games/wizard/vendor/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="top"><div id="bar"><div id="fill"></div></div><div id="pct">인터넷 0.0% 복구</div></div>
+<div id="bw"><b id="bwv">0 B/s</b><span>전송 속도</span></div>
+<div id="carry"></div>
+<div id="cross"></div>
+<svg id="hold" viewBox="0 0 46 46" style="display:none"><circle cx="23" cy="23" r="19" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="5"/><circle id="holdc" cx="23" cy="23" r="19" fill="none" stroke="#ffb347" stroke-width="5" stroke-dasharray="119.4" stroke-dashoffset="119.4" transform="rotate(-90 23 23)"/></svg>
+<div id="hint"></div>
+<div id="toast"></div>
+<div id="joy"><i id="knob"></i></div>
+<div id="act">잡기</div>
+<div id="start"><div class="in"><h1>🌐 인터넷 복구반</h1>
+<p>데이터센터 한가운데 케이블이 산더미처럼 엉켜 있어요.<br>선을 하나씩 집어서 <b>행선지 랙의 포트 번호</b>에 꽂으세요.</p>
+<p>다른 선에 깔린 선은 위의 선부터 빼거나,<br><b>꾹 눌러 억지로 당기면</b> 돼요 (연결 품질이 떨어져요).</p>
+<p style="color:#8b9bb0">PC: WASD 이동 · 마우스 시점 · 클릭/E 잡기·꽂기(꾹 = 억지로)<br>폰: 왼쪽 스틱 이동 · 화면 끌어 시점 · 파란 버튼</p>
+<button id="go">작업 시작</button></div></div>
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(+(q.get('seed') || 42));
+
+// ───────── 장면: 하얀 데이터센터 ─────────
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc9d1da); scene.fog = new THREE.Fog(0xc9d1da, 14, 34);
+const camera = new THREE.PerspectiveCamera(70, 1, .05, 80); camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a96a3, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(4, 10, 6); scene.add(sun);
+const HW = 11, HD = 9, HH = 5.2;
+const tex = (w, h, fn, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } t.anisotropy = 4; return t; };
+const floorTex = tex(256, 256, (g, w, h) => { g.fillStyle = '#e4e8ec'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b8c0c8'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.fillStyle = '#cfd5db'; for (let y = 24; y < h - 10; y += 18) for (let x = 24; x < w - 10; x += 18) g.fillRect(x, y, 8, 8); }, [HW, HD]);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HD * 2), new THREE.MeshStandardMaterial({ map: floorTex, roughness: .8 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const wallM = new THREE.MeshStandardMaterial({ color: 0xeef1f4, roughness: .9 });
+for (const [w, x, z, ry] of [[HW * 2, 0, -HD, 0], [HW * 2, 0, HD, Math.PI], [HD * 2, -HW, 0, Math.PI / 2], [HD * 2, HW, 0, -Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, HH), wallM); m.position.set(x, HH / 2, z); m.rotation.y = ry; scene.add(m); }
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HD * 2), new THREE.MeshStandardMaterial({ color: 0xd9dee3 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = HH; scene.add(ceil);
+for (let x = -8; x <= 8; x += 4) for (const z of [-5, 0, 5]) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, .05, .4), new THREE.MeshBasicMaterial({ color: 0xffffff })); l.position.set(x, HH - .03, z); scene.add(l); }
+// 노란 안전선
+const stripe = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 - 1, .12), new THREE.MeshBasicMaterial({ color: 0xf2c230 })); stripe.rotation.x = -Math.PI / 2; stripe.position.set(0, .005, -HD + .6); scene.add(stripe);
+
+// ───────── 랙: 문자 간판 + 번호 포트 패널 ─────────
+const RACK_COLORS = { A: 0xff3fb4, B: 0x2fd6e0, C: 0xffc22e, D: 0x46e06a, E: 0x6f7bff, F: 0xff7a3a };
+const RACKS = [
+  { id: 'A', x: -8.6, z: -3.2, ry: Math.PI / 2 }, { id: 'B', x: -8.6, z: 2.4, ry: Math.PI / 2 },
+  { id: 'C', x: 8.6, z: -3.2, ry: -Math.PI / 2 }, { id: 'D', x: 8.6, z: 2.4, ry: -Math.PI / 2 },
+  { id: 'E', x: -2.6, z: -7.6, ry: 0 }, { id: 'F', x: 2.6, z: -7.6, ry: 0 },
+];
+const COLS = 4, ROWS = 6, PANEL_W = 1.0, PANEL_H = 1.5, PANEL_Y = 1.25;
+const rackGroup = new THREE.Group(); scene.add(rackGroup);
+const panels = [];
+for (const r of RACKS) {
+  const g = new THREE.Group(); g.position.set(r.x, 0, r.z); g.rotation.y = r.ry; rackGroup.add(g); r.g = g;
+  const cabM = new THREE.MeshStandardMaterial({ color: 0x1d2126, roughness: .55, metalness: .35 });
+  for (const dx of [-1.32, 0, 1.32]) { const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.5, 1.1), cabM); body.position.set(dx, 1.25, -.55); g.add(body);
+    if (dx) { for (let k = 0; k < 10; k++) { const u = new THREE.Mesh(new THREE.BoxGeometry(1.1, .16, .02), new THREE.MeshStandardMaterial({ color: 0x2c3138 })); u.position.set(dx, .35 + k * .2, .005); g.add(u);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .01), new THREE.MeshBasicMaterial({ color: [0x3fb950, 0x58a6ff, 0x3fb950, 0xd29922][(k + 4 + Math.round(dx)) % 4] })); led.position.set(dx - .45, .35 + k * .2, .02); g.add(led); } } }
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.6), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .18 })); sh.rotation.x = -Math.PI / 2; sh.position.set(0, .004, -.5); g.add(sh);
+  const ptex = tex(400, 600, (c, w, h) => {
+    c.fillStyle = '#121418'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#fff'; c.font = '900 64px sans-serif'; c.textAlign = 'center'; c.fillText(r.id, w / 2, 70);
+    c.font = '800 20px sans-serif';
+    for (let k = 0; k < COLS * ROWS; k++) { const cx = (k % COLS + .5) * w / COLS, cy = 110 + (Math.floor(k / COLS) + .5) * (h - 120) / ROWS;
+      c.fillStyle = '#e6edf3'; c.fillText(String(k + 1), cx, cy - 26); c.fillStyle = '#05070a'; c.strokeStyle = '#4a525c'; c.lineWidth = 3; c.beginPath(); for (let a = 0; a < 6; a++) { const an = a / 6 * Math.PI * 2 + Math.PI / 6; c.lineTo(cx + Math.cos(an) * 22, cy + 8 + Math.sin(an) * 22); } c.closePath(); c.fill(); c.stroke(); }
+  });
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(PANEL_W, PANEL_H), new THREE.MeshStandardMaterial({ map: ptex, roughness: .7 })); panel.position.set(0, PANEL_Y, .005); panel.userData.rack = r; g.add(panel); panels.push(panel);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(.7, .5, .06), new THREE.MeshStandardMaterial({ color: 0x15181c })); sign.position.set(0, 2.75, -.2); g.add(sign);
+  const st = tex(140, 100, (c, w, h) => { c.fillStyle = '#15181c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 64px sans-serif'; c.textAlign = 'center'; c.fillText(r.id, w / 2, 70); c.fillStyle = '#' + RACK_COLORS[r.id].toString(16).padStart(6, '0'); c.fillRect(30, 82, 80, 6); });
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(.66, .46), new THREE.MeshBasicMaterial({ map: st })); sp.position.set(0, 2.75, -.165); g.add(sp);
+  r.portPos = k => { const c = k % COLS, row = Math.floor(k / COLS); const lx = (c + .5) / COLS * PANEL_W - PANEL_W / 2, ly = PANEL_Y + PANEL_H / 2 - (110 + (row + .5) * 480 / ROWS + 8) / 600 * PANEL_H; return g.localToWorld(new THREE.Vector3(lx, ly, .02)); };
+  r.used = new Set();
+}
+scene.updateMatrixWorld(true);
+// 천장 케이블 트레이 (가운데 → 각 랙)
+const trayM = new THREE.MeshStandardMaterial({ color: 0x8a939c, metalness: .6, roughness: .4 });
+const hub = new THREE.Vector3(0, HH - .45, 0);
+for (const r of RACKS) { const top = new THREE.Vector3(r.x, HH - .45, r.z), d = top.clone().sub(hub), len = d.length(); const t = new THREE.Mesh(new THREE.BoxGeometry(.5, .06, len), trayM); t.position.copy(hub.clone().add(top).multiplyScalar(.5)); t.lookAt(top); scene.add(t); r.trayTop = top; }
+
+// ───────── 케이블 더미 ─────────
+const N = +(q.get('n') || 16), cables = [];
+const dests = []; for (const r of RACKS) for (let k = 0; k < 24; k++) dests.push([r, k]);
+dests.sort(() => R() - .5);
+const tagged = new Set();
+for (let i = 0; i < N; i++) {
+  const [rack, port] = dests[i], base = new THREE.Color(RACK_COLORS[rack.id]).offsetHSL((R() - .5) * .06, 0, (R() - .5) * .16);
+  const anchor = new THREE.Vector3((R() - .5) * 1.2, HH - .45, (R() - .5) * 1.2);
+  // 바닥 위 구불구불한 경로 (순서가 늦을수록 위에 쌓임)
+  const pts = [], drop = new THREE.Vector3((R() - .5) * 1.6, 0, (R() - .5) * 1.6); let ang = R() * Math.PI * 2;
+  for (let k = 0; k < 14; k++) { ang += (R() - .5) * 1.6; const r0 = Math.hypot(drop.x, drop.z); if (r0 > 2.2) ang = Math.atan2(-drop.z, -drop.x) + (R() - .5); drop.x += Math.cos(ang) * .45; drop.z += Math.sin(ang) * .45; pts.push(drop.clone()); }
+  const c = { i, rack, port, color: base, anchor, floorPts: pts, order: i, state: 'pile', quality: 1 };
+  cables.push(c);
+}
+// 쌓인 높이: 아래 깔린 선들보다 조금 위에
+function heapHeight(p, upto) { let h = .03; for (let j = 0; j < upto; j++) for (const q2 of cables[j].floorPts) { const d = Math.hypot(q2.x - p.x, q2.z - p.z); if (d < .3) h = Math.max(h, cables[j].hAt(q2) + .055 * (1 - d / .3)); } return h; }
+for (const c of cables) { c.hs = []; c.hAt = q2 => c.hs[c.floorPts.indexOf(q2)] ?? .03; }
+for (const c of cables) { c.floorPts.forEach((p, k) => { c.hs[k] = heapHeight(p, c.i) + (R() * .02); }); }
+// 위에 덮인 선 = 나보다 늦게 놓였고 바닥 경로가 가까운 선
+function over(a, b) { // b 가 a 위에 있나
+  if (b.order <= a.order) return false;
+  for (const p of a.floorPts) for (const q2 of b.floorPts) if (Math.hypot(p.x - q2.x, p.z - q2.z) < .11) return true; return false;
+}
+const blockersOf = c => cables.filter(o => o !== c && o.state === 'pile' && over(c, o));
+const tubeMat = c => new THREE.MeshStandardMaterial({ color: c.color, roughness: .45, emissive: 0x000000 });
+function pilePath(c) {
+  const f = c.floorPts, p0 = f[0];
+  const pts = [c.anchor.clone(), new THREE.Vector3(c.anchor.x * .7 + p0.x * .3, HH * .55, c.anchor.z * .7 + p0.z * .3), new THREE.Vector3(p0.x, .9, p0.z)];
+  f.forEach((p, k) => pts.push(new THREE.Vector3(p.x, c.hs[k], p.z)));
+  return pts;
+}
+const plugGeo = new THREE.BoxGeometry(.07, .06, .16);
+for (const c of cables) {
+  c.mat = tubeMat(c);
+  c.mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pilePath(c)), 140, .028, 7, false), c.mat); c.mesh.userData.c = c; scene.add(c.mesh);
+  const f = c.floorPts, e = f[f.length - 1], e2 = f[f.length - 2];
+  c.plug = new THREE.Mesh(plugGeo, new THREE.MeshStandardMaterial({ color: c.color, roughness: .4 })); c.plug.position.set(e.x, c.hs[f.length - 1] + .02, e.z); c.plug.lookAt(e.x + (e.x - e2.x), c.plug.position.y, e.z + (e.z - e2.z)); c.plug.userData.c = c; scene.add(c.plug);
+}
+
+// ───────── 들고 다니는 선: 줄 시뮬레이션 (Verlet) ─────────
+const ROPE_SEG = 46, ROPE_LEN = 19;
+let held = null, rope = null, ropeMesh = null;
+function startRope(c) {
+  const path = new THREE.CatmullRomCurve3(pilePath(c)).getSpacedPoints(ROPE_SEG);
+  rope = path.map(p => ({ p: p.clone(), o: p.clone() }));
+  ropeMesh = new THREE.Mesh(new THREE.BufferGeometry(), c.mat); scene.add(ropeMesh);
+}
+function stepRope(dt, hand) {
+  const seg = ROPE_LEN / ROPE_SEG, g = -9.8 * dt * dt;
+  for (let k = 1; k < rope.length - 1; k++) { const n = rope[k], v = n.p.clone().sub(n.o).multiplyScalar(.97); n.o.copy(n.p); n.p.add(v); n.p.y += g; }
+  rope[0].p.copy(held.anchor); rope[rope.length - 1].p.copy(hand);
+  for (let it = 0; it < 18; it++) {
+    for (let k = 0; k < rope.length - 1; k++) { const a = rope[k], b = rope[k + 1], d = b.p.clone().sub(a.p), L = d.length() || 1e-6; if (L <= seg) continue; const corr = d.multiplyScalar((L - seg) / L * .5);
+      if (k > 0) a.p.add(corr); if (k + 1 < rope.length - 1) b.p.sub(corr); if (k === 0) b.p.sub(corr); if (k + 1 === rope.length - 1) a.p.add(corr); }
+    for (const n of rope) if (n.p.y < .03) n.p.y = .03;
+    rope[0].p.copy(held.anchor); rope[rope.length - 1].p.copy(hand);
+  }
+  ropeMesh.geometry.dispose(); ropeMesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rope.map(n => n.p)), 120, .028, 6, false);
+}
+const freeRingGeo = new THREE.TorusGeometry(.09, .012, 6, 20);
+for (const c of cables) { c.ring = new THREE.Mesh(freeRingGeo, new THREE.MeshBasicMaterial({ color: 0x7cffa0, transparent: true, opacity: .8 })); c.ring.rotation.x = -Math.PI / 2; c.ring.position.copy(c.plug.position); c.ring.position.y += .01; scene.add(c.ring); }
+const handPlug = new THREE.Mesh(plugGeo, new THREE.MeshStandardMaterial({ color: 0xffffff })); handPlug.visible = false; scene.add(handPlug);
+
+// ───────── 플레이어 ─────────
+const P = { x: 0, z: 6.5, yaw: 0, pitch: -.18, vx: 0, vz: 0 };
+const keys = {}; let started = false;
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE') actDown(); });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') actUp(); });
+const isTouch = matchMedia('(pointer:coarse)').matches;
+$('go').onclick = () => { $('start').style.display = 'none'; started = true; if (!isTouch) $('gl').requestPointerLock?.(); else { $('joy').style.display = 'block'; $('act').style.display = 'flex'; } };
+const cvs = $('gl');
+cvs.addEventListener('mousedown', e => { if (!started || isTouch) return; if (document.pointerLockElement !== cvs) { cvs.requestPointerLock?.(); return; } actDown(); });
+addEventListener('mouseup', () => { if (!isTouch) actUp(); });
+addEventListener('mousemove', e => { if (document.pointerLockElement === cvs) { P.yaw -= e.movementX * .0022; P.pitch = Math.max(-1.3, Math.min(1.2, P.pitch - e.movementY * .0022)); } });
+// 터치: 왼쪽 = 이동 스틱, 오른쪽 = 시점, 파란 버튼 = 잡기/꽂기
+const touch = { joy: null, look: null, jx: 0, jy: 0, lx: 0, ly: 0 };
+cvs.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || !started) return; if (e.clientX < innerWidth * .45) { touch.joy = e.pointerId; touch.sx = e.clientX; touch.sy = e.clientY; } else { touch.look = e.pointerId; touch.lx = e.clientX; touch.ly = e.clientY; } });
+cvs.addEventListener('pointermove', e => { if (e.pointerId === touch.joy) { touch.jx = Math.max(-1, Math.min(1, (e.clientX - touch.sx) / 50)); touch.jy = Math.max(-1, Math.min(1, (e.clientY - touch.sy) / 50)); $('knob').style.transform = `translate(${touch.jx * 35}px,${touch.jy * 35}px)`; } else if (e.pointerId === touch.look) { P.yaw -= (e.clientX - touch.lx) * .005; P.pitch = Math.max(-1.3, Math.min(1.2, P.pitch - (e.clientY - touch.ly) * .005)); touch.lx = e.clientX; touch.ly = e.clientY; } });
+const tEnd = e => { if (e.pointerId === touch.joy) { touch.joy = null; touch.jx = touch.jy = 0; $('knob').style.transform = ''; } if (e.pointerId === touch.look) touch.look = null; };
+cvs.addEventListener('pointerup', tEnd); cvs.addEventListener('pointercancel', tEnd);
+$('act').addEventListener('pointerdown', e => { e.stopPropagation(); actDown(); }); $('act').addEventListener('pointerup', e => { e.stopPropagation(); actUp(); });
+
+// ───────── 조준 · 잡기 · 꽂기 ─────────
+const ray = new THREE.Raycaster(); ray.far = 4.5;
+let aim = null, holdT = 0, holding = false, yanks = 0, plugged = 0, bw = 0, bwShown = 0;
+function toast(t, color = '#fff') { const el = $('toast'); el.textContent = t; el.style.color = color; clearTimeout(toast.t); toast.t = setTimeout(() => el.textContent = '', 1800); }
+function updateAim() {
+  ray.setFromCamera(new THREE.Vector2(0, 0), camera); aim = null;
+  if (!held) {
+    const objs = []; for (const c of cables) if (c.state === 'pile') objs.push(c.mesh, c.plug);
+    const h = ray.intersectObjects(objs, false)[0]; if (h) aim = { type: 'cable', c: h.object.userData.c };
+  } else {
+    const h = ray.intersectObjects(panels, false)[0];
+    if (h) { const r = h.object.userData.rack, uv = h.uv, col = Math.floor(uv.x * COLS), row = Math.floor(((1 - uv.y) * 600 - 110) / (480 / ROWS)); if (row >= 0 && row < ROWS && col >= 0 && col < COLS) aim = { type: 'port', rack: r, port: row * COLS + col }; else aim = { type: 'rack', rack: r }; }
+  }
+  for (const c of cables) c.ring.visible = c.state === 'pile' && !blockersOf(c).length;
+  for (const c of cables) if (c.state === 'pile') c.mat.emissive.setHex(aim && aim.c === c ? 0x333333 : 0x000000);
+  // 안내
+  const hint = $('hint'); let t = '';
+  if (aim && aim.type === 'cable') { const bl = blockersOf(aim.c); t = bl.length ? `${aim.c.rack.id}랙 #${aim.c.port + 1}(으)로 가는 선 · ${bl.length}개 선에 깔림 — 위 선부터 빼거나 꾹 눌러 억지로 당기기` : `[E] 잡기 · ${aim.c.rack.id}랙 #${aim.c.port + 1}(으)로 가는 선`; }
+  else if (aim && aim.type === 'port') t = aim.rack === held.rack && aim.port === held.port ? `[E] ${aim.rack.id}랙 #${aim.port + 1}에 꽂기` : aim.rack.used.has(aim.port) ? '이미 꽂혀 있어요' : `${aim.rack.id}랙 #${aim.port + 1} — 여기가 아니에요`;
+  hint.textContent = t; hint.style.display = t ? 'block' : 'none';
+  $('cross').style.borderColor = aim ? '#56d4ff' : '#fff';
+}
+function actDown() { if (!started) return; holding = true; holdT = 0;
+  if (held) { if (aim && aim.type === 'port') tryPlug(aim); holding = false; return; }
+  if (aim && aim.type === 'cable' && !blockersOf(aim.c).length) { grab(aim.c, false); holding = false; }
+}
+function actUp() { holding = false; holdT = 0; $('hold').style.display = 'none'; }
+function grab(c, yanked) {
+  held = c; c.state = 'held'; c.mesh.visible = false; c.plug.visible = false; startRope(c); handPlug.material.color.copy(c.color); handPlug.visible = true;
+  if (yanked) { c.quality = .6; yanks++; for (const b of blockersOf(c)) { b.shake = 1; } toast('억지로 당겼어요! 연결 품질 -40%', '#ffb347'); }
+  $('carry').style.display = 'block'; $('carry').innerHTML = `🔌 들고 있는 선 → <b style="color:#${c.color.getHexString()}">${c.rack.id}랙 #${c.port + 1}</b>`;
+}
+function tryPlug(a) {
+  if (a.rack !== held.rack || a.port !== held.port) { toast(a.rack.used.has(a.port) ? '이미 다른 선이 꽂혀 있어요' : `여긴 ${a.rack.id}랙 #${a.port + 1}! 이 선은 ${held.rack.id}랙 #${held.port + 1}이에요`, '#ff9a8a'); return; }
+  const c = held; c.state = 'done'; a.rack.used.add(a.port); held = null; scene.remove(ropeMesh); ropeMesh = null; rope = null; handPlug.visible = false;
+  // 깔끔한 길: 천장 허브 → 트레이 → 랙 위 → 포트
+  const port = a.rack.portPos(a.port), r = a.rack, front = port.clone().add(new THREE.Vector3(0, 0, .15).applyQuaternion(r.g.quaternion));
+  const topFront = r.g.localToWorld(new THREE.Vector3(((a.port % COLS) - 1.5) * .05, 2.55, .12));
+  const pts = [c.anchor.clone(), hub.clone().add(new THREE.Vector3((c.i % 5 - 2) * .04, -.05, 0)), r.trayTop.clone().add(new THREE.Vector3(0, -.05, 0)), r.g.localToWorld(new THREE.Vector3(((a.port % COLS) - 1.5) * .05, HH - .6, .1)), topFront, front, port];
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .2), 160, .024, 6, false), c.mat); scene.add(m);
+  const pl = new THREE.Mesh(plugGeo, new THREE.MeshStandardMaterial({ color: c.color })); pl.position.copy(port); pl.quaternion.copy(r.g.quaternion); scene.add(pl);
+  plugged++; bw += (.4 + R() * .9) * c.quality; $('carry').style.display = 'none';
+  const pct = plugged / N * 100; $('fill').style.width = pct + '%'; $('pct').textContent = `인터넷 ${pct.toFixed(1)}% 복구`;
+  toast(c.quality < 1 ? '딸깍! (품질이 조금 떨어졌어요)' : '딸깍! 연결됐어요', '#7cffa0');
+  if (plugged === N) setTimeout(() => { $('start').style.display = 'flex'; $('start').querySelector('.in').innerHTML = `<h1>🎉 인터넷 100% 복구!</h1><p>억지로 당긴 선 ${yanks}개 · 평균 품질 ${Math.round(cables.reduce((s, c) => s + c.quality, 0) / N * 100)}%</p><button onclick="location.reload()">다시 하기</button>`; document.exitPointerLock?.(); }, 900);
+}
+
+// ───────── 반복 ─────────
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const fmt = v => v < 1 ? `${Math.round(v * 1000)} MB/s` : `${v.toFixed(1)} GB/s`;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  // 이동
+  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.jx, mz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + touch.jy;
+  const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+  const sp = 3.6, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
+  P.x += (mx * c + mz * s) * sp * dt; P.z += (-mx * s + mz * c) * sp * dt;
+  P.x = Math.max(-HW + .5, Math.min(HW - .5, P.x)); P.z = Math.max(-HD + .5, Math.min(HD - .5, P.z));
+  for (const r of RACKS) { const lp = r.g.worldToLocal(new THREE.Vector3(P.x, 1, P.z)); if (Math.abs(lp.x) < 2.3 && lp.z < .45 && lp.z > -1.6) { lp.z = .45; const wp = r.g.localToWorld(lp); P.x = wp.x; P.z = wp.z; } }
+  const bob = ml > .1 ? Math.sin(now / 140) * .025 : 0;
+  camera.position.set(P.x, 1.62 + bob, P.z); camera.rotation.set(P.pitch, P.yaw, 0);
+  updateAim();
+  // 꾹 누르기 = 억지로 당기기
+  if (holding && !held && aim && aim.type === 'cable' && blockersOf(aim.c).length) { holdT += dt; $('hold').style.display = 'block'; $('holdc').style.strokeDashoffset = 119.4 * (1 - Math.min(1, holdT / 1.3)); aim.c.mesh.position.set(Math.sin(now / 30) * .01, 0, 0); if (holdT >= 1.3) { aim.c.mesh.position.set(0, 0, 0); grab(aim.c, true); actUp(); } }
+  else if (!holding) $('hold').style.display = 'none';
+  for (const c of cables) if (c.ring.visible) { const k = 1 + Math.sin(now / 250) * .2; c.ring.scale.set(k, k, k); }
+  // 깔린 선 흔들림
+  for (const cb of cables) if (cb.shake > 0) { cb.shake = Math.max(0, cb.shake - dt * 2); cb.mesh.position.y = Math.sin(now / 25) * .02 * cb.shake; }
+  // 줄
+  if (held) { const fwd = new THREE.Vector3(0, -.25, -.55).applyEuler(camera.rotation), hand = camera.position.clone().add(fwd); stepRope(dt, hand); handPlug.position.copy(hand); handPlug.quaternion.copy(camera.quaternion); }
+  bwShown += (bw - bwShown) * Math.min(1, dt * 2); $('bwv').textContent = plugged ? fmt(bwShown + Math.sin(now / 300) * bwShown * .03) : '0 B/s';
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (q.has('test')) window.__nu = { P, cables, RACKS, grab, tryPlug, blockersOf, camera, get held() { return held; }, start() { $('start').style.display = 'none'; started = true; }, aimNow() { updateAim(); return aim; } };
+</script>
+</body>
+</html>
