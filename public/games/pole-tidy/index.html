@@ -25,6 +25,7 @@ canvas{display:block;width:100%;height:100%}
 #start .in{background:#141b24;border-radius:18px;padding:22px 26px;max-width:370px;text-align:center;border:1px solid #2c3a4a}
 #start h1{margin:0 0 8px;font-size:25px}#start p{color:#c0cfdd;font-size:13.5px;line-height:1.6;margin:6px 0}
 #start button{margin-top:12px;border:0;border-radius:12px;padding:12px 26px;font:900 16px inherit;font-family:inherit;background:#f0883e;color:#fff;cursor:pointer}
+@media (max-width:600px){#room{top:62px!important}#meter{width:52vw!important;left:12px!important;transform:none!important}}
 #room{position:fixed;left:12px;top:12px;background:rgba(20,26,34,.78);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:800;display:none;align-items:center;gap:8px}
 #room button{border:0;border-radius:8px;padding:6px 10px;font:800 12px inherit;font-family:inherit;background:#2f81f7;color:#fff;cursor:pointer}
 #start .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
@@ -96,7 +97,7 @@ const BLD = [['a', .88, 1.29, .94], ['b', .97, 1.29, .94], ['c', .88, .89, 1.09]
 const BS = 5.2;
 function makeHouse(x, side, bm, k) {
   const h = bm[2] * BS, d = bm[3] * BS, w = bm[1] * BS, zFront = side < 0 ? -4.8 : 6.8, sign = SIGNS[k % SIGNS.length];
-  loadGLB(`assets/com/building-${bm[0]}.glb`).then(g => { const m = g.scene; m.scale.setScalar(BS); m.position.set(x, 0, zFront + side * d / 2); m.rotation.y = side < 0 ? 0 : Math.PI; scene.add(m); });
+  loadGLB(`/games/pole-tidy/assets/com/building-${bm[0]}.glb`).then(g => { const m = g.scene; m.scale.setScalar(BS); m.position.set(x, 0, zFront + side * d / 2); m.rotation.y = side < 0 ? 0 : Math.PI; scene.add(m); });
   // 세로 간판 (한글)
   const st = tex(64, 200, (g2, W2, H2) => { g2.fillStyle = ['#d94f3d', '#2f6fb3', '#3e8e4f', '#e0912f', '#7a4fc9'][k % 5]; g2.fillRect(0, 0, W2, H2); g2.strokeStyle = '#fff'; g2.lineWidth = 4; g2.strokeRect(4, 4, W2 - 8, H2 - 8); g2.fillStyle = '#fff'; g2.font = '900 34px sans-serif'; g2.textAlign = 'center'; [...sign].forEach((ch, i) => g2.fillText(ch, W2 / 2, 48 + i * 46)); });
   const sp2 = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.6, .12), new THREE.MeshStandardMaterial({ map: st })); sp2.position.set(x - w / 2 + .5, Math.min(h - 1, 3.6), zFront - side * .45); scene.add(sp2);
@@ -108,7 +109,7 @@ function makeHouse(x, side, bm, k) {
 }
 let hk = 0; for (const side of [-1, 1]) for (let x = -28; x < 26;) { const bm = BLD[Math.floor(R() * BLD.length)], w = bm[1] * BS; makeHouse(x + w / 2, side, bm, hk++); x += w + .25; }
 // 길가 주차된 차 (Kenney Car Kit, CC0)
-for (const [m, x] of [['sedan', -17], ['van', -8.5], ['taxi', 9], ['sedan', 17.5]]) loadGLB(`assets/car/${m}.glb`).then(g => { const o = g.scene; o.scale.setScalar(1.6); o.rotation.y = Math.PI / 2; o.position.set(x, .05, 3.7); scene.add(o); });
+for (const [m, x] of [['sedan', -17], ['van', -8.5], ['taxi', 9], ['sedan', 17.5]]) loadGLB(`/games/pole-tidy/assets/car/${m}.glb`).then(g => { const o = g.scene; o.scale.setScalar(1.6); o.rotation.y = Math.PI / 2; o.position.set(x, .05, 3.7); scene.add(o); });
 // 전봇대
 const POLES = [-15, -5, 5, 15].map(x => ({ x, z: -3.1 }));
 const poleM = new THREE.MeshStandardMaterial({ color: 0x9b9a95, roughness: .9 });
@@ -166,14 +167,14 @@ const RIG_COL = [0xffd34a, 0x58a6ff, 0xff7eb6, 0x7ee787];
 function makeRig(idx, avatar, name) {
   const r = { x: 3, h: 1.4, z: -1.1, yaw: 1.3, pitch: .34, tx: 3, th: 1.4, tyaw: 1.3, tpitch: .34 };
   r.truck = new THREE.Group(); scene.add(r.truck);
-  loadGLB('assets/car/truck.glb').then(g => { const o = g.scene; o.scale.setScalar(1.75); o.rotation.y = -Math.PI / 2; r.truck.add(o); });
+  loadGLB('/games/pole-tidy/assets/car/truck.glb').then(g => { const o = g.scene; o.scale.setScalar(1.75); o.rotation.y = -Math.PI / 2; r.truck.add(o); });
   const col = RIG_COL[idx % RIG_COL.length];
   r.boom = new THREE.Mesh(new THREE.BoxGeometry(.25, .25, 1), new THREE.MeshStandardMaterial({ color: col })); scene.add(r.boom);
   r.bucket = new THREE.Group(); scene.add(r.bucket);
   const bkt = new THREE.Mesh(new THREE.BoxGeometry(1.1, .9, 1.1), new THREE.MeshStandardMaterial({ color: 0xf0f0ec, side: THREE.DoubleSide })); bkt.position.y = .45; r.bucket.add(bkt);
   const rail = new THREE.Mesh(new THREE.TorusGeometry(.55, .03, 6, 4), new THREE.MeshStandardMaterial({ color: col })); rail.rotation.x = Math.PI / 2; rail.rotation.z = Math.PI / 4; rail.position.y = .95; r.bucket.add(rail);
   if (avatar) {
-    loadGLB(`assets/ch/${CHARS[idx % CHARS.length]}.glb`).then(g => { const o = g.scene; o.scale.setScalar(2.1); o.position.y = .15; r.bucket.add(o); r.avatar = o;
+    loadGLB(`/games/pole-tidy/assets/ch/${CHARS[idx % CHARS.length]}.glb`).then(g => { const o = g.scene; o.scale.setScalar(2.1); o.position.y = .15; r.bucket.add(o); r.avatar = o;
       r.mixer = new THREE.AnimationMixer(o); const clip = g.animations.find(a => a.name === 'idle'); if (clip) r.mixer.clipAction(clip).play(); });
     const lt = tex(256, 64, (g2, W2, H2) => { g2.fillStyle = 'rgba(20,26,34,.85)'; g2.beginPath(); g2.roundRect(4, 4, W2 - 8, H2 - 8, 26); g2.fill(); g2.fillStyle = '#' + col.toString(16).padStart(6, '0'); g2.font = '900 30px sans-serif'; g2.textAlign = 'center'; g2.fillText(name, W2 / 2, 43); });
     r.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: lt, depthTest: false })); r.label.scale.set(1.6, .4, 1); r.label.position.y = 2.6; r.label.renderOrder = 6; r.bucket.add(r.label);
@@ -284,7 +285,7 @@ const NET = {
   me: Math.random().toString(36).slice(2, 10), myName: `${NICK[Math.floor(Math.random() * NICK.length)]}${Math.floor(Math.random() * 90 + 10)}`,
   ch: null, peers: {}, stats: {}, lastPos: 0, joinT: Date.now(), synced: !ROOM,
   stat(who) { return this.stats[who] || (this.stats[who] = { cut: 0, tie: 0, test: 0, miss: 0 }); },
-  send(ev, payload) { if (this.ch) this.ch.send({ type: 'broadcast', event: ev, payload: { ...payload, id: this.me, n: this.myName } }); },
+  send(ev, payload) { if (this.ch && this.ready) this.ch.send({ type: 'broadcast', event: ev, payload: { ...payload, id: this.me, n: this.myName } }); },
   table() { const rows = Object.entries(this.stats); if (rows.length < 2) return ''; return '<table style="margin:8px auto;font-size:13px;color:#c0cfdd;border-spacing:10px 2px"><tr><th></th><th>✂️</th><th>🎗️</th><th>🔍</th><th>실수</th></tr>' + rows.map(([n, s]) => `<tr><td style="text-align:left">${n === this.myName ? '⭐ ' : ''}${n}</td><td>${s.cut}</td><td>${s.tie}</td><td>${s.test}</td><td>${s.miss}</td></tr>`).join('') + '</table>'; },
   async client() {
     const cfg = await (await fetch('/api/public-config')).json(); if (!cfg.supabaseUrl) throw new Error('no-cloud');
@@ -302,7 +303,7 @@ const NET = {
       .on('broadcast', { event: 'state' }, ({ payload: m }) => { if (m.to !== this.me || this.synced) return; this.synced = true; startWall = m.sw;
         m.ws.forEach(([st2, te], i) => { const w = wires[i]; if (te) w.tested = true; if (st2 === 1 && w.state === 'mess') { w.state = 'cut'; w.fall = 2; w.mesh.visible = false; scene.remove(w.pick); if (w.live && w.house) { w.house.lines--; if (w.house.lines <= 0) { w.house.alive = false; w.house.wifi.material.map = w.house.xt; w.house.wifi.material.needsUpdate = true; } } } if (st2 === 2 && w.state === 'mess') tieWire(w); });
         Object.assign(this.stats, m.st); progress(); });
-    await new Promise(res => ch.subscribe(st => { if (st === 'SUBSCRIBED') { ch.track({ n: this.myName, t: this.joinT }); res(); } }));
+    await new Promise(res => ch.subscribe(st => { if (st === 'SUBSCRIBED') { this.ready = true; ch.track({ n: this.myName, t: this.joinT }); res(); } }));
     setTimeout(() => this.send('hello', {}), 400);
     $('room').style.display = 'flex';
   },
