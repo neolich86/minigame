@@ -33,6 +33,15 @@ canvas{display:block;width:100%;height:100%}
 #start .sub{background:#2f81f7}
 #start .link{background:#0b1118;border:1px dashed #3c5168;border-radius:10px;padding:8px;font-size:12px;color:#9fc3e6;word-break:break-all;margin-top:8px}
 .who{font-size:11px;font-weight:800;color:#9fb3c8}
+#emo{position:fixed;right:10px;top:58%;transform:translateY(-50%);display:none;flex-direction:column;gap:6px;z-index:6}
+#emo button{width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,26,34,.72);font-size:24px;line-height:1;cursor:pointer;position:relative;padding:0}
+#emo button small{position:absolute;right:-2px;bottom:-4px;font:800 10px sans-serif;color:#9fb3c8}
+#emo button:active{transform:scale(.9)}
+#feed{position:fixed;left:12px;top:104px;display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:6}
+#feed div{background:rgba(20,26,34,.75);border-radius:10px;padding:4px 10px;font-size:13px;font-weight:800;animation:fd 3s forwards}
+@keyframes fd{0%{opacity:0;transform:translateX(-10px)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+#myemo{position:fixed;right:70px;top:50%;font-size:64px;pointer-events:none;opacity:0;transition:all .25s;z-index:6}
+@media (pointer:coarse){#emo{top:auto;bottom:220px;transform:none}}
 #joy{position:fixed;left:22px;bottom:110px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.35);display:none;pointer-events:none}
 #joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}
 #act{position:fixed;right:22px;bottom:118px;width:84px;height:84px;border-radius:50%;background:rgba(240,136,62,.88);border:3px solid rgba(255,255,255,.6);display:none;font-weight:900;font-size:15px;align-items:center;justify-content:center}
@@ -53,6 +62,7 @@ canvas{display:block;width:100%;height:100%}
   <button class="tool" data-t="tie"><span>🎗️</span>타이<small>3</small></button>
 </div>
 <div id="room"><span id="roomtxt"></span><button id="inv">🔗 초대</button></div>
+<div id="emo"></div><div id="feed"></div><div id="myemo"></div>
 <div id="joy"><i id="knob"></i></div>
 <div id="act">사용</div>
 <div id="start"><div class="in"><h1>✂️ 싹둑! 전선 정리</h1><p id="lvinfo" style="color:#ffd34a;font-weight:800"></p>
@@ -373,6 +383,7 @@ const NET = {
     const ch = this.ch = sb.channel('pole-tidy:' + ROOM, { config: { presence: { key: this.me }, broadcast: { self: false } } });
     ch.on('presence', { event: 'sync' }, () => this.onPresence(ch.presenceState()))
       .on('broadcast', { event: 'pos' }, ({ payload: m }) => { const r = this.peers[m.id]; if (r) { r.tx = m.x; r.th = m.h; r.tyaw = m.y; } })
+      .on('broadcast', { event: 'emo' }, ({ payload: m }) => { const r = this.peers[m.id]; if (r && EMOS.includes(m.e)) showEmoOn(r, m.e, m.n); })
       .on('broadcast', { event: 'act' }, ({ payload: m }) => { const w = wires[m.w]; if (w) { applyAct(w, m.t, m.n, false); if (m.t !== 'test') progress(); } })
       .on('broadcast', { event: 'hello' }, ({ payload: m }) => { if (this.isHost()) this.send('state', { to: m.id, sw: startWall || Date.now(), ws: wires.map(w => [w.state === 'cut' ? 1 : w.state === 'tied' ? 2 : 0, w.tested ? 1 : 0]), st: this.stats }); })
       .on('broadcast', { event: 'state' }, ({ payload: m }) => { if (m.to !== this.me || this.synced) return; this.synced = true; startWall = m.sw;
@@ -380,7 +391,7 @@ const NET = {
         Object.assign(this.stats, m.st); progress(); });
     await new Promise(res => ch.subscribe(st => { if (st === 'SUBSCRIBED') { this.ready = true; ch.track({ n: this.myName, t: this.joinT }); res(); } }));
     setTimeout(() => this.send('hello', {}), 400);
-    $('room').style.display = 'flex';
+    $('room').style.display = 'flex'; $('emo').style.display = 'flex';
   },
   members: [],
   isHost() { const list = this.members.slice().sort((a, b) => a.t - b.t); return list[0] && list[0].id === this.me; },
@@ -395,6 +406,24 @@ const NET = {
 };
 $('sh0').onclick = () => shopCard();
 $('lvinfo').textContent = `${LV}단계 골목 · 전봇대 ${NPOLE}개 · 보유 수당 ${SV.money.toLocaleString()}원`;
+// ───────── 이모티콘 (멀티플레이) ─────────
+const EMOS = ['👍', '😂', '👋', '❤️', '😱', '🙏', '🎉'];
+const emoTex = {};
+function emoTexture(e) { if (emoTex[e]) return emoTex[e]; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 60, 54, 0, 7); g.fill(); g.beginPath(); g.moveTo(50, 108); g.lineTo(64, 126); g.lineTo(78, 108); g.fill(); g.font = '72px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return emoTex[e] = t; }
+function showEmoOn(r, e, name) {
+  if (!r.emo) { r.emo = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); r.emo.renderOrder = 7; r.bucket.add(r.emo); }
+  r.emo.material.map = emoTexture(e); r.emo.material.needsUpdate = true; r.emo.visible = true; r.emoT = 2.6;
+  const f = document.createElement('div'); f.textContent = `${name} ${e}`; $('feed').appendChild(f); setTimeout(() => f.remove(), 3000);
+}
+let lastEmo = 0;
+function sendEmo(i) {
+  if (!NET.ch || Date.now() - lastEmo < 700) return; lastEmo = Date.now(); const e = EMOS[i];
+  NET.send('emo', { e }); const m = $('myemo'); m.textContent = e; m.style.opacity = '1'; m.style.transform = 'translateY(-50%) scale(1.2)';
+  clearTimeout(sendEmo.t); sendEmo.t = setTimeout(() => { m.style.opacity = '0'; m.style.transform = 'translateY(-90%) scale(.8)'; }, 1200);
+}
+$('emo').innerHTML = EMOS.map((e, i) => `<button data-i="${i}" title="${i + 4 === 10 ? 0 : i + 4}">${e}<small>${(i + 4) % 10}</small></button>`).join('');
+$('emo').querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.stopPropagation(); sendEmo(+b.dataset.i); }));
+addEventListener('keydown', ev => { const m = /^Digit([4-9]|0)$/.exec(ev.code); if (m && started) sendEmo((+m[1] + 6) % 10); });
 const inviteUrl = () => location.origin + location.pathname + '?room=' + ROOM + '&lv=' + LV;
 $('inv').onclick = async () => { const url = inviteUrl(); try { if (navigator.share) await navigator.share({ title: '싹둑! 전선 정리', text: '같이 골목 전선 정리해요! ⚡', url }); else { await navigator.clipboard.writeText(url); toast('초대 링크를 복사했어요', '#9fd4ff'); } } catch (e) {} };
 if (ROOM) {
@@ -415,7 +444,7 @@ function frame(now) {
   B.x = Math.max(-HALF - 4, Math.min(HALF + 4, B.x + mx * 3.2 * (1 + .35 * up('speed')) * dt * dirX));
   B.h = Math.max(1.2, Math.min(8.2 + up('boom') * .6, B.h + my * 2.2 * dt));
   B.yaw = P.yaw; B.pitch = P.pitch; placeRig(B);
-  for (const r of Object.values(NET.peers)) { r.x += (r.tx - r.x) * Math.min(1, dt * 8); r.h += (r.th - r.h) * Math.min(1, dt * 8); r.yaw = r.tyaw; placeRig(r); r.mixer?.update(dt); }
+  for (const r of Object.values(NET.peers)) { r.x += (r.tx - r.x) * Math.min(1, dt * 8); r.h += (r.th - r.h) * Math.min(1, dt * 8); r.yaw = r.tyaw; placeRig(r); r.mixer?.update(dt); if (r.emo && r.emo.visible) { r.emoT -= dt; const k = Math.min(1, (2.6 - r.emoT) * 6), s2 = 1.3 * (k < 1 ? k * 1.15 : 1); r.emo.scale.set(s2, s2, 1); r.emo.position.y = 3.4 + Math.sin((2.6 - r.emoT) * 5) * .08; r.emo.material.opacity = Math.min(1, r.emoT * 2); if (r.emoT <= 0) r.emo.visible = false; } }
   NET.tick(now);
   camera.position.set(B.x, B.h + 1.55, B.z + .15); camera.rotation.set(P.pitch, P.yaw, 0);
   if (started) updateAim();
