@@ -183,6 +183,19 @@ const CATALOG: Game[] = [
     ],
   },
   {
+    id: "pole-tidy",
+    title: { ko: "싹둑! 전선 정리", en: "Snip & Tie" },
+    desc: {
+      ko: "고소작업차를 타고 거미줄처럼 엉킨 골목 전봇대 전선을 정리하는 3D 게임. 검전기로 산 선을 가려 죽은 선은 자르고 산 선은 묶어요. 친구를 초대해 같이 할 수 있어요",
+      en: "Ride a bucket truck and untangle a street's spaghetti power lines in 3D — test each wire, snip the dead ones, tie the live ones, and invite friends to tidy together",
+    },
+    genre: "casual",
+    thumb: "/thumbs/pole-tidy.jpg",
+    src: "/games/pole-tidy/index.html",
+    hidden: true, // 구글 플레이 앱 먼저 — 웹 공개는 확인 뒤
+    // playStore: "kr.minigame.snipntie", // 구글 플레이 출시 승인 뒤 주석 해제
+  },
+  {
     id: "toast-tycoon",
     title: { ko: "아삭 토스트", en: "Asak Toast" },
     desc: {

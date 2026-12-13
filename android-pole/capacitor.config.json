@@ -1,0 +1,21 @@
+{
+  "appId": "kr.minigame.snipntie",
+  "appName": "싹둑! 전선 정리",
+  "webDir": "www",
+  "backgroundColor": "#5ea3e0",
+  "server": {
+    "url": "https://playwithme.kr/pole-app",
+    "errorPath": "error.html",
+    "cleartext": false,
+    "allowNavigation": [
+      "playwithme.kr",
+      "*.playwithme.kr",
+      "*.kakao.com",
+      "*.kakaocdn.net",
+      "*.supabase.co"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#5ea3e0"
+  }
+}

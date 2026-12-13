@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>전봇대 정리반 (샘플)</title>
-<meta name="robots" content="noindex">
+<title>싹둑! 전선 정리</title>
+<link rel="canonical" href="/play/pole-tidy">
+<script src="/mgh/bridge.js"></script>
 <style>
 html,body{margin:0;height:100%;background:#9cc9ee;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;color:#fff}
 canvas{display:block;width:100%;height:100%}
@@ -20,7 +21,7 @@ canvas{display:block;width:100%;height:100%}
 .tool span{font-size:26px}.tool.on{border-color:#ffd34a;background:rgba(60,50,20,.85)}
 .tool small{font-size:10px;color:#9fb3c8}
 #hold{position:fixed;left:50%;top:50%;width:52px;height:52px;margin:-26px;pointer-events:none;display:none}
-#toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);font-size:19px;font-weight:900;text-shadow:0 2px 8px #000;pointer-events:none;white-space:nowrap}
+#toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);font-size:19px;font-weight:900;text-shadow:0 2px 8px #000;pointer-events:none;width:max-content;max-width:90vw;text-align:center;line-height:1.35}
 #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,16,24,.55)}
 #start .in{background:#141b24;border-radius:18px;padding:22px 26px;max-width:370px;text-align:center;border:1px solid #2c3a4a}
 #start h1{margin:0 0 8px;font-size:25px}#start p{color:#c0cfdd;font-size:13.5px;line-height:1.6;margin:6px 0}
@@ -54,7 +55,7 @@ canvas{display:block;width:100%;height:100%}
 <div id="room"><span id="roomtxt"></span><button id="inv">🔗 초대</button></div>
 <div id="joy"><i id="knob"></i></div>
 <div id="act">사용</div>
-<div id="start"><div class="in"><h1>⚡ 전봇대 정리반</h1><p id="lvinfo" style="color:#ffd34a;font-weight:800"></p>
+<div id="start"><div class="in"><h1>✂️ 싹둑! 전선 정리</h1><p id="lvinfo" style="color:#ffd34a;font-weight:800"></p>
 <p>골목 전봇대 전선이 거미줄처럼 엉켰어요.<br>고소작업차를 타고 올라가 정리해 주세요.</p>
 <p>🔍 <b>검전기</b>로 꾹 대 보면 산 선인지 죽은 선인지 알 수 있어요.<br>✂️ 죽은 선은 <b>잘라서</b> 걷어내고<br>🎗️ 산 선은 <b>케이블 타이</b>로 묶어 정리해요.</p>
 <p style="color:#ffb0a0">산 선을 자르면 불꽃이 튀고 그 집 인터넷이 끊겨요!</p>
@@ -304,7 +305,7 @@ function progress() {
   if (done === TOTAL && !progress.won) { progress.won = true; setTimeout(win, 900); }
 }
 // ───────── 보상형 광고 (구글 플레이 앱에서만 · ?testads=1 이면 가짜 광고) ─────────
-const AD_UNIT_REWARD = ''; // TODO: AdMob 보상형 광고 단위 ID (받으면 채움)
+const AD_UNIT_REWARD = 'ca-app-pub-9826307769121956/8453688477';
 const AdBridge = (function () {
   const cap = (() => { try { if (window.Capacitor) return window.Capacitor; } catch (e) {} try { if (window.parent !== window) return window.parent.Capacitor; } catch (e) {} })();
   const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform()) && !!AD_UNIT_REWARD, fake = /[?&]testads=1/.test(location.search);
@@ -395,7 +396,7 @@ const NET = {
 $('sh0').onclick = () => shopCard();
 $('lvinfo').textContent = `${LV}단계 골목 · 전봇대 ${NPOLE}개 · 보유 수당 ${SV.money.toLocaleString()}원`;
 const inviteUrl = () => location.origin + location.pathname + '?room=' + ROOM + '&lv=' + LV;
-$('inv').onclick = async () => { const url = inviteUrl(); try { if (navigator.share) await navigator.share({ title: '전봇대 정리반', text: '같이 골목 전선 정리해요! ⚡', url }); else { await navigator.clipboard.writeText(url); toast('초대 링크를 복사했어요', '#9fd4ff'); } } catch (e) {} };
+$('inv').onclick = async () => { const url = inviteUrl(); try { if (navigator.share) await navigator.share({ title: '싹둑! 전선 정리', text: '같이 골목 전선 정리해요! ⚡', url }); else { await navigator.clipboard.writeText(url); toast('초대 링크를 복사했어요', '#9fd4ff'); } } catch (e) {} };
 if (ROOM) {
   $('mk').style.display = 'none'; $('go').textContent = '참가하고 출동!';
   $('lob').innerHTML = `<p style="margin-top:10px">👥 <b>방 ${ROOM}</b> — 이 링크를 보내면 친구가 같은 골목에 들어와요<br><span class="who">내 이름: ${NET.myName}</span></p><div class="link">${inviteUrl()}</div><div class="row" style="margin-top:8px"><button class="sub" id="inv2">🔗 링크 보내기</button></div>`;
