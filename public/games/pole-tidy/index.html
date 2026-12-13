@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>전봇대 정리반 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#9cc9ee;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;color:#fff}
+canvas{display:block;width:100%;height:100%}
+.box{position:fixed;background:rgba(20,26,34,.78);border-radius:12px;padding:8px 12px;pointer-events:none}
+#meter{left:50%;top:12px;transform:translateX(-50%);width:min(380px,62vw);text-align:center}
+#bar{height:10px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:5px}#fill{height:100%;width:0;background:linear-gradient(90deg,#f0883e,#3fb950);transition:width .5s}
+#meter b{font-size:14px}
+#stat{right:12px;top:12px;text-align:right;font-size:13px;font-weight:800;line-height:1.5}
+#cross{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px #000;pointer-events:none}
+#hint{left:50%;bottom:max(108px,14vh);transform:translateX(-50%);font-size:14px;font-weight:800;white-space:nowrap;display:none}
+#tools{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px}
+.tool{width:74px;height:70px;border-radius:14px;background:rgba(20,26,34,.78);border:3px solid transparent;color:#fff;font:800 12px inherit;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.tool span{font-size:26px}.tool.on{border-color:#ffd34a;background:rgba(60,50,20,.85)}
+.tool small{font-size:10px;color:#9fb3c8}
+#hold{position:fixed;left:50%;top:50%;width:52px;height:52px;margin:-26px;pointer-events:none;display:none}
+#toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);font-size:19px;font-weight:900;text-shadow:0 2px 8px #000;pointer-events:none;white-space:nowrap}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,16,24,.55)}
+#start .in{background:#141b24;border-radius:18px;padding:22px 26px;max-width:370px;text-align:center;border:1px solid #2c3a4a}
+#start h1{margin:0 0 8px;font-size:25px}#start p{color:#c0cfdd;font-size:13.5px;line-height:1.6;margin:6px 0}
+#start button{margin-top:12px;border:0;border-radius:12px;padding:12px 26px;font:900 16px inherit;font-family:inherit;background:#f0883e;color:#fff;cursor:pointer}
+#joy{position:fixed;left:22px;bottom:110px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.35);display:none;pointer-events:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}
+#act{position:fixed;right:22px;bottom:118px;width:84px;height:84px;border-radius:50%;background:rgba(240,136,62,.88);border:3px solid rgba(255,255,255,.6);display:none;font-weight:900;font-size:15px;align-items:center;justify-content:center}
+</style>
+<script type="importmap">{"imports":{"three":"/games/wizard/vendor/three.module.min.js","three/addons/":"/games/wizard/vendor/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="box" id="meter"><b id="mt">골목 정리 0%</b><div id="bar"><div id="fill"></div></div></div>
+<div class="box" id="stat"></div>
+<div id="cross"></div>
+<svg id="hold" viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="6"/><circle id="holdc" cx="26" cy="26" r="21" fill="none" stroke="#ffd34a" stroke-width="6" stroke-dasharray="132" stroke-dashoffset="132" transform="rotate(-90 26 26)"/></svg>
+<div class="box" id="hint"></div>
+<div id="toast"></div>
+<div id="tools">
+  <button class="tool on" data-t="test"><span>🔍</span>검전기<small>1</small></button>
+  <button class="tool" data-t="cut"><span>✂️</span>절단기<small>2</small></button>
+  <button class="tool" data-t="tie"><span>🎗️</span>타이<small>3</small></button>
+</div>
+<div id="joy"><i id="knob"></i></div>
+<div id="act">사용</div>
+<div id="start"><div class="in"><h1>⚡ 전봇대 정리반</h1>
+<p>골목 전봇대 전선이 거미줄처럼 엉켰어요.<br>고소작업차를 타고 올라가 정리해 주세요.</p>
+<p>🔍 <b>검전기</b>로 꾹 대 보면 산 선인지 죽은 선인지 알 수 있어요.<br>✂️ 죽은 선은 <b>잘라서</b> 걷어내고<br>🎗️ 산 선은 <b>케이블 타이</b>로 묶어 정리해요.</p>
+<p style="color:#ffb0a0">산 선을 자르면 불꽃이 튀고 그 집 인터넷이 끊겨요!</p>
+<p style="color:#8ea2b6;font-size:12.5px">PC: A/D 차 이동 · W/S 버킷 올리고 내리기 · 마우스 시점 · 클릭(꾹) 사용 · 1/2/3 도구<br>폰: 왼쪽 스틱(좌우=이동, 위아래=높이) · 화면 끌어 시점 · 주황 버튼</p>
+<button id="go">출동!</button></div></div>
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(+(q.get('seed') || 7));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// ───────── 장면: 골목 ─────────
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xbcd9f0, 30, 70);
+const skyTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5ea3e0'); gr.addColorStop(.7, '#bfe0f7'); gr.addColorStop(1, '#f3e4cf'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+scene.background = skyTex;
+const camera = new THREE.PerspectiveCamera(68, 1, .05, 120); camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x8a7a66, 2.0));
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.2); sun.position.set(-8, 14, 10); scene.add(sun);
+const tex = (w, h, fn, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } t.anisotropy = 4; return t; };
+// 도로 + 인도
+const road = new THREE.Mesh(new THREE.PlaneGeometry(80, 7), new THREE.MeshStandardMaterial({ map: tex(256, 64, (g, w, h) => { g.fillStyle = '#4b4e53'; g.fillRect(0, 0, w, h); for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.fillStyle = '#e8d36a'; g.fillRect(0, h / 2 - 1, w, 2); }, [10, 1]), roughness: .95 }));
+road.rotation.x = -Math.PI / 2; road.position.z = 1; scene.add(road);
+for (const z of [-3.6, 5.6]) { const sw = new THREE.Mesh(new THREE.BoxGeometry(80, .15, 2.2), new THREE.MeshStandardMaterial({ map: tex(64, 64, (g, w, h) => { g.fillStyle = '#b9b2a6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#9d968a'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); }, [40, 1]) })); sw.position.set(0, .07, z); scene.add(sw); }
+// 건물 (양쪽)
+const SIGNS = ['세탁소', '분식', '약국', '철물점', '미용실', 'PC방', '슈퍼', '부동산', '치킨', '꽃집', '빵집', '문구'];
+const HOUSE_COL = ['#e9d8c4', '#d9c3a5', '#c9d6dc', '#e6cfc9', '#d7dcc4', '#efe3cf', '#cdbfb0'];
+const houses = [];
+function makeHouse(x, side, w, floors, k) {
+  const h = floors * 3, d = 6, zFront = side < 0 ? -4.8 : 6.8;
+  const col = HOUSE_COL[k % HOUSE_COL.length], sign = SIGNS[k % SIGNS.length];
+  const ft = tex(256, 256 * h / w, (g, W, H) => { g.fillStyle = col; g.fillRect(0, 0, W, H); const fh = H / floors;
+    for (let f = 0; f < floors; f++) { const y = f * fh; if (f === floors - 1) { g.fillStyle = '#3a4b5c'; g.fillRect(W * .1, y + fh * .25, W * .5, fh * .6); g.fillStyle = ['#d94f3d', '#2f6fb3', '#3e8e4f', '#e0912f'][k % 4]; g.fillRect(W * .08, y + fh * .02, W * .84, fh * .2); g.fillStyle = '#fff'; g.font = `900 ${fh * .15}px sans-serif`; g.textAlign = 'center'; g.fillText(sign, W / 2, y + fh * .17); }
+      else for (const wx of [.15, .6]) { g.fillStyle = '#5c7891'; g.fillRect(W * wx, y + fh * .25, W * .25, fh * .45); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(W * wx, y + fh * .25, W * .25, fh * .08); } } });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [new THREE.MeshStandardMaterial({ color: col }), new THREE.MeshStandardMaterial({ color: col }), new THREE.MeshStandardMaterial({ color: '#8a7f73' }), new THREE.MeshStandardMaterial({ color: col }), side < 0 ? new THREE.MeshStandardMaterial({ map: ft }) : new THREE.MeshStandardMaterial({ color: col }), side > 0 ? new THREE.MeshStandardMaterial({ map: ft }) : new THREE.MeshStandardMaterial({ color: col })]);
+  m.position.set(x, h / 2, zFront + side * d / 2); scene.add(m);
+  const hs = { x, side, h, zFront, name: sign, wifi: null, alive: true, k };
+  // 인터넷 표시 (와이파이 말풍선)
+  const wt = tex(128, 128, (g, W, H) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.strokeStyle = '#2f9e44'; g.lineWidth = 9; g.lineCap = 'round'; for (const r of [16, 30, 44]) { g.beginPath(); g.arc(64, 84, r, Math.PI * 1.25, Math.PI * 1.75); g.stroke(); } g.fillStyle = '#2f9e44'; g.beginPath(); g.arc(64, 84, 6, 0, 7); g.fill(); });
+  const xt = tex(128, 128, (g, W, H) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.strokeStyle = '#d63a2f'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(40, 40); g.lineTo(88, 88); g.moveTo(88, 40); g.lineTo(40, 88); g.stroke(); });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: wt, depthTest: false })); sp.scale.set(.7, .7, 1); sp.position.set(x, h + .6, zFront); sp.renderOrder = 5; scene.add(sp); hs.wifi = sp; hs.wt = wt; hs.xt = xt; sp.visible = false;
+  houses.push(hs); return hs;
+}
+let hk = 0; for (const side of [-1, 1]) for (let x = -24; x < 24;) { const w = 5 + R() * 3; makeHouse(x + w / 2, side, w - .2, 2 + Math.floor(R() * 2), hk++); x += w; }
+// 전봇대
+const POLES = [-15, -5, 5, 15].map(x => ({ x, z: -3.1 }));
+const poleM = new THREE.MeshStandardMaterial({ color: 0x9b9a95, roughness: .9 });
+for (const p of POLES) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(.15, .22, 10, 12), poleM); m.position.set(p.x, 5, p.z); scene.add(m);
+  for (const y of [8.6, 7.4]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(.12, .12, 1.8), new THREE.MeshStandardMaterial({ color: 0x6b6f75 })); arm.position.set(p.x, y, p.z); scene.add(arm); }
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .9, 12), new THREE.MeshStandardMaterial({ color: 0x8c949c, metalness: .4 })); tr.position.set(p.x + .45, 6.3, p.z); scene.add(tr);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(.3, .5), new THREE.MeshBasicMaterial({ map: tex(64, 100, g => { g.fillStyle = '#ffd400'; g.fillRect(0, 0, 64, 100); g.fillStyle = '#111'; g.font = '900 22px sans-serif'; g.fillText('위험', 8, 40); g.fillText('⚡', 18, 80); }) })); tag.position.set(p.x, 2.2, p.z + .2); scene.add(tag);
+}
+
+// ───────── 전선 ─────────
+// 종류: 전봇대↔전봇대(span) / 전봇대→집(drop). 산 선(live)·죽은 선(dead) 섞임. 겉보기로는 거의 구분 안 됨.
+const WIRE_COL = [0x1b1b1b, 0x2a2a2a, 0x3a3a3a, 0x222831, 0x4a4a4a, 0x7a7a7a, 0xd8d8d8];
+const wires = [];
+function pathPts(a, b, sag, wig, n = 40, coil = 0) {
+  const pts = [], s = wig.seed;
+  for (let i = 0; i <= n; i++) { const t = i / n, p = a.clone().lerp(b, t); p.y -= sag * 4 * t * (1 - t);
+    const w = Math.sin(t * Math.PI) * wig.amp; p.z += Math.sin(t * 9 + s) * w; p.y += Math.cos(t * 7 + s * 2) * w * .6;
+    pts.push(p); }
+  if (coil) { const ci = Math.floor(n * coil), c = pts[ci], loop = []; for (let k = 0; k <= 16; k++) { const an = k / 16 * Math.PI * 2; loop.push(V(c.x + Math.sin(an) * .35, c.y - .35 + Math.cos(an) * .35 * -1 - .0, c.z + Math.cos(an) * .12)); } pts.splice(ci, 1, ...loop); }
+  return pts;
+}
+function addWire(a, b, kind, live, house) {
+  const w = { a, b, kind, live, house, state: 'mess', tested: false, col: WIRE_COL[Math.floor(R() * WIRE_COL.length)], r: .022 + R() * .02,
+    sag: kind === 'span' ? .5 + R() * 1.3 : .6 + R() * 1.2, wig: { amp: .15 + R() * .5, seed: R() * 10 }, coil: R() < .22 ? .3 + R() * .4 : 0, fall: 0 };
+  w.mat = new THREE.MeshStandardMaterial({ color: w.col, roughness: .6, emissive: 0x000000 });
+  w.mesh = new THREE.Mesh(new THREE.BufferGeometry(), w.mat); scene.add(w.mesh);
+  w.pick = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })); w.pick.userData.w = w; scene.add(w.pick);
+  w.pts = pathPts(a, b, w.sag, w.wig, 40, w.coil); rebuild(w); wires.push(w); return w;
+}
+function rebuild(w) {
+  const curve = new THREE.CatmullRomCurve3(w.pts);
+  w.mesh.geometry.dispose(); w.mesh.geometry = new THREE.TubeGeometry(curve, Math.max(60, w.pts.length * 2), w.r, 6, false);
+  w.pick.geometry.dispose(); w.pick.geometry = new THREE.TubeGeometry(curve, 40, .16, 5, false);
+}
+const attach = (p, y, dz) => V(p.x, y, p.z + dz);
+for (let k = 0; k < POLES.length - 1; k++) for (let n = 0; n < 9; n++) {
+  const y1 = 6.6 + R() * 2.2, y2 = 6.6 + R() * 2.2; addWire(attach(POLES[k], y1, (R() - .5) * 1.5), attach(POLES[k + 1], y2, (R() - .5) * 1.5), 'span', R() < .5);
+}
+// 집으로 가는 선: 가까운 전봇대 → 집 벽
+const served = houses.filter(h => Math.abs(h.x) < 19);
+for (const h of served.concat(served.filter(() => R() < .6))) {
+  const p = POLES.reduce((b, p) => Math.abs(p.x - h.x) < Math.abs(b.x - h.x) ? p : b, POLES[0]);
+  const live = R() < .62, end = V(h.x + (R() - .5) * 2, h.h - .6 - R() * .8, h.zFront + (h.side < 0 ? .02 : -.02));
+  const w = addWire(attach(p, 6.4 + R() * 2, (R() - .5) * 1.2), end, 'drop', live, live ? h : null);
+  if (live) { h.lines = (h.lines || 0) + 1; h.wifi.visible = true; }
+}
+// 끊어진 채 늘어진 죽은 선 몇 개 (한쪽 끝이 허공)
+for (let n = 0; n < 6; n++) { const p = POLES[Math.floor(R() * POLES.length)], a = attach(p, 6.8 + R() * 1.6, (R() - .5) * 1.4); const b = V(p.x + (R() - .5) * 5, 2.6 + R() * 1.5, p.z + (R() - .5) * 2); addWire(a, b, 'dangle', false); }
+const TOTAL = wires.length;
+
+// ───────── 고소작업차 ─────────
+const truck = new THREE.Group(); scene.add(truck);
+const tBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.6, 2.2), new THREE.MeshStandardMaterial({ color: 0xf2f2ee })); tBody.position.set(0, 1.25, 0); truck.add(tBody);
+const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 2.2), new THREE.MeshStandardMaterial({ color: 0xf0883e })); cab.position.set(2.9, 1.45, 0); truck.add(cab);
+for (const [x, z] of [[-1.7, 1.1], [-1.7, -1.1], [2.4, 1.1], [2.4, -1.1]]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .3, 16), new THREE.MeshStandardMaterial({ color: 0x222 })); wh.rotation.x = Math.PI / 2; wh.position.set(x, .42, z); truck.add(wh); }
+const boomM = new THREE.MeshStandardMaterial({ color: 0xffd34a }); const boom = new THREE.Mesh(new THREE.BoxGeometry(.25, .25, 1), boomM); scene.add(boom);
+const bucket = new THREE.Group(); scene.add(bucket);
+const bkt = new THREE.Mesh(new THREE.BoxGeometry(1.1, .9, 1.1), new THREE.MeshStandardMaterial({ color: 0xf0f0ec, side: THREE.DoubleSide })); bkt.position.y = .45; bucket.add(bkt);
+const rail = new THREE.Mesh(new THREE.TorusGeometry(.55, .03, 6, 4), new THREE.MeshStandardMaterial({ color: 0xffd34a })); rail.rotation.x = Math.PI / 2; rail.rotation.z = Math.PI / 4; rail.position.y = .95; bucket.add(rail);
+const B = { x: 3, h: 1.4, z: -1.1 };
+
+// ───────── 플레이어 · 입력 ─────────
+const P = { yaw: 1.3, pitch: .34 };
+let tool = 'test', started = false, t0 = 0, mistakes = 0, cutLive = 0, tests = 0;
+const keys = {};
+const isTouch = matchMedia('(pointer:coarse)').matches;
+function setTool(t) { tool = t; document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $('act').textContent = { test: '검사', cut: '자르기', tie: '묶기' }[t]; }
+document.querySelectorAll('.tool').forEach(b => b.addEventListener('pointerdown', e => { e.stopPropagation(); setTool(b.dataset.t); }));
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Digit1') setTool('test'); if (e.code === 'Digit2') setTool('cut'); if (e.code === 'Digit3') setTool('tie'); if (e.code === 'KeyQ') setTool(tool === 'test' ? 'cut' : tool === 'cut' ? 'tie' : 'test'); if (e.code === 'KeyE' && !e.repeat) actDown(); });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') actUp(); });
+const cvs = $('gl');
+$('go').onclick = () => { $('start').style.display = 'none'; started = true; t0 = performance.now(); if (!isTouch) cvs.requestPointerLock?.(); else { $('joy').style.display = 'block'; $('act').style.display = 'flex'; } };
+cvs.addEventListener('mousedown', e => { if (!started || isTouch) return; if (document.pointerLockElement !== cvs) { cvs.requestPointerLock?.(); return; } actDown(); });
+addEventListener('mouseup', () => { if (!isTouch) actUp(); });
+addEventListener('wheel', e => { if (started) setTool(['test', 'cut', 'tie'][(['test', 'cut', 'tie'].indexOf(tool) + (e.deltaY > 0 ? 1 : 2)) % 3]); });
+addEventListener('mousemove', e => { if (document.pointerLockElement === cvs) { P.yaw -= e.movementX * .0022; P.pitch = Math.max(-1.2, Math.min(1.3, P.pitch - e.movementY * .0022)); } });
+const touch = { joy: null, look: null, jx: 0, jy: 0 };
+cvs.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || !started) return; if (e.clientX < innerWidth * .42) { touch.joy = e.pointerId; touch.sx = e.clientX; touch.sy = e.clientY; } else { touch.look = e.pointerId; touch.lx = e.clientX; touch.ly = e.clientY; } });
+cvs.addEventListener('pointermove', e => { if (e.pointerId === touch.joy) { touch.jx = Math.max(-1, Math.min(1, (e.clientX - touch.sx) / 50)); touch.jy = Math.max(-1, Math.min(1, (e.clientY - touch.sy) / 50)); $('knob').style.transform = `translate(${touch.jx * 35}px,${touch.jy * 35}px)`; } else if (e.pointerId === touch.look) { P.yaw -= (e.clientX - touch.lx) * .005; P.pitch = Math.max(-1.2, Math.min(1.3, P.pitch - (e.clientY - touch.ly) * .005)); touch.lx = e.clientX; touch.ly = e.clientY; } });
+const tEnd = e => { if (e.pointerId === touch.joy) { touch.joy = null; touch.jx = touch.jy = 0; $('knob').style.transform = ''; } if (e.pointerId === touch.look) touch.look = null; };
+cvs.addEventListener('pointerup', tEnd); cvs.addEventListener('pointercancel', tEnd);
+$('act').addEventListener('pointerdown', e => { e.stopPropagation(); actDown(); }); $('act').addEventListener('pointerup', e => { e.stopPropagation(); actUp(); });
+
+// ───────── 조준 · 도구 ─────────
+const ray = new THREE.Raycaster(); ray.far = 3.6;
+let aim = null, holding = false, holdT = 0, holdTarget = null;
+const HOLD = { test: .7, cut: .35, tie: .5 };
+function toast(t, color = '#fff', sec = 1.8) { const el = $('toast'); el.textContent = t; el.style.color = color; clearTimeout(toast.t); toast.t = setTimeout(() => el.textContent = '', sec * 1000); }
+function updateAim() {
+  ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const objs = wires.filter(w => w.state === 'mess').map(w => w.pick), h = ray.intersectObjects(objs, false)[0];
+  aim = h ? h.object.userData.w : null;
+  for (const w of wires) if (w.state === 'mess') w.mat.emissive.setHex(w === aim ? 0x665522 : w.tested ? (w.live ? 0x0a2a10 : 0x2a0a0a) : 0x000000);
+  let t = '';
+  if (aim) { const what = aim.kind === 'drop' ? '집으로 가는 선' : aim.kind === 'dangle' ? '늘어진 선' : '전봇대 사이 선';
+    t = aim.tested ? (aim.live ? `⚡ 산 선 (${what}) → 🎗️ 케이블 타이로 묶기` : `✖ 죽은 선 (${what}) → ✂️ 잘라서 걷어내기`) : `${what} · 아직 검사 안 함 — 🔍 검전기를 꾹 대 보세요`; }
+  else { const near = wires.some(w => w.state === 'mess' && w.pts.some(p => p.distanceTo(camera.position) < 3.8)); if (!near) t = '전선 가까이 가세요 (A/D 이동 · W/S 높이)'; }
+  $('hint').textContent = t; $('hint').style.display = t ? 'block' : 'none';
+  $('cross').style.borderColor = aim ? '#ffd34a' : '#fff';
+}
+function actDown() { if (!started || !aim) return; holding = true; holdT = 0; holdTarget = aim; }
+function actUp() { holding = false; holdT = 0; holdTarget = null; $('hold').style.display = 'none'; }
+function useTool(w) {
+  if (tool === 'test') { w.tested = true; tests++; toast(w.live ? '⚡ 삐삐삐! 살아 있는 선' : '…조용해요. 죽은 선', w.live ? '#ffd34a' : '#c9d1d9'); return; }
+  if (tool === 'cut') {
+    w.state = 'cut'; w.fall = .001; w.pick.visible = false; scene.remove(w.pick);
+    if (w.live) { mistakes++; cutLive++; spark(holdPoint || w.pts[20]); if (w.house) { w.house.lines--; if (w.house.lines <= 0) { w.house.alive = false; w.house.wifi.material.map = w.house.xt; w.house.wifi.material.needsUpdate = true; } toast(`💥 ${w.house.name} 인터넷이 끊겼어요! "사장님, 와이파이 안 돼요!"`, '#ff8a7a', 2.6); } else toast('💥 파지직! 산 선이었어요', '#ff8a7a'); }
+    else toast('✂️ 싹둑! 죽은 선을 걷어냈어요', '#9be9a8');
+    progress(); return;
+  }
+  if (tool === 'tie') {
+    if (!w.live) { mistakes++; toast('죽은 선을 묶어 버렸어요… (안 쓰는 선은 잘라야 해요)', '#ffb347', 2.2); }
+    else toast('🎗️ 깔끔하게 묶었어요', '#9be9a8');
+    tieWire(w); progress();
+  }
+}
+let holdPoint = null;
+// 묶기: 엉킨 선을 전봇대 사이 반듯한 다발로
+let tieLane = 0;
+function tieWire(w) {
+  w.state = 'tied'; scene.remove(w.pick); w.mat.emissive.setHex(0);
+  const lane = tieLane++;
+  if (w.kind === 'span') { const y = 7.9 - (lane % 3) * .07, dz = ((lane % 5) - 2) * .05; const a = V(w.a.x, y, -3.1 + dz), b = V(w.b.x, y, -3.1 + dz); w.pts = pathPts(a, b, .35, { amp: 0, seed: 0 }, 30); addTies(a, b, y - .35); }
+  else if (w.kind === 'drop') { const a = V(w.a.x, 7.3 - (lane % 3) * .06, -3.1 + ((lane % 4) - 1.5) * .05); w.pts = pathPts(a, w.b, .25, { amp: 0, seed: 0 }, 30); }
+  else { const a = w.a.clone(), b = V(w.a.x, w.a.y - .3, w.a.z + .15); w.pts = pathPts(a, b, 0, { amp: 0, seed: 0 }, 6); }
+  w.anim = 0; w.from = w.pts; rebuild(w);
+}
+const tieMeshes = [];
+function addTies(a, b, ymid) { for (const t of [.3, .5, .7]) { const p = a.clone().lerp(b, t); p.y -= .35 * 4 * t * (1 - t); const m = new THREE.Mesh(new THREE.TorusGeometry(.09, .018, 6, 14), new THREE.MeshStandardMaterial({ color: 0xffffff })); m.position.copy(p); m.rotation.y = Math.PI / 2; scene.add(m); tieMeshes.push(m); } }
+// 불꽃
+const sparks = [];
+function spark(p) { for (let k = 0; k < 40; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.03, 4, 3), new THREE.MeshBasicMaterial({ color: k % 3 ? 0xffd34a : 0xffffff })); m.position.copy(p); m.userData.v = V((Math.random() - .5) * 5, Math.random() * 4, (Math.random() - .5) * 5); m.userData.t = .8; scene.add(m); sparks.push(m); } flash = .35; }
+let flash = 0;
+function progress() {
+  const done = wires.filter(w => w.state !== 'mess').length, pct = done / TOTAL * 100;
+  $('fill').style.width = pct + '%'; $('mt').textContent = `골목 정리 ${Math.round(pct)}%`;
+  if (done === TOTAL) setTimeout(win, 900);
+}
+function win() {
+  const sec = Math.round((performance.now() - t0) / 1000), off = houses.filter(h => h.lines !== undefined && !h.alive).length;
+  const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+  document.exitPointerLock?.();
+  $('start').style.display = 'flex'; $('start').querySelector('.in').innerHTML = `<h1>✨ 골목 정리 완료!</h1><div style="font-size:30px;color:#ffd34a">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초 · 검전기 ${tests}번<br>실수 ${mistakes}번 · 인터넷 끊긴 가게 ${off}곳</p><button onclick="location.reload()">다른 골목</button>`;
+}
+
+// ───────── 반복 ─────────
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  // 버킷 이동 (A/D = 길 따라, W/S = 높이)
+  const mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.jx, my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - touch.jy;
+  const dirX = Math.cos(P.yaw) >= 0 ? 1 : -1; // 길 건너편을 보면 좌우가 뒤집히게
+  B.x = Math.max(-19, Math.min(19, B.x + mx * 3.2 * dt * dirX));
+  B.h = Math.max(1.2, Math.min(8.2, B.h + my * 2.2 * dt));
+  truck.position.set(B.x + 2.2, 0, .9);
+  bucket.position.set(B.x, B.h, B.z);
+  const base = V(B.x + 1.2, 2.2, .9), tip = V(B.x, B.h + .2, B.z), mid = base.clone().add(tip).multiplyScalar(.5);
+  boom.position.copy(mid); boom.scale.set(1, 1, base.distanceTo(tip)); boom.lookAt(tip);
+  camera.position.set(B.x, B.h + 1.55, B.z + .15); camera.rotation.set(P.pitch, P.yaw, 0);
+  if (started) updateAim();
+  // 꾹 누르기
+  if (holding && holdTarget) { if (aim !== holdTarget) { actUp(); } else { holdT += dt; const k = Math.min(1, holdT / HOLD[tool]); $('hold').style.display = 'block'; $('holdc').style.strokeDashoffset = 132 * (1 - k); if (k >= 1) { const w = holdTarget; holdPoint = ray.intersectObject(w.pick)[0]?.point || null; actUp(); useTool(w); } } }
+  // 잘린 선 떨어지기
+  for (const w of wires) if (w.state === 'cut' && w.fall < 1.5) { w.fall += dt; w.mesh.position.y -= dt * dt * 0 + w.fall * 6 * dt; w.mesh.material.transparent = true; w.mesh.material.opacity = Math.max(0, 1 - w.fall / 1.5); if (w.fall >= 1.5) w.mesh.visible = false; }
+  for (let k = sparks.length - 1; k >= 0; k--) { const s = sparks[k]; s.userData.t -= dt; s.userData.v.y -= 9 * dt; s.position.addScaledVector(s.userData.v, dt); if (s.userData.t <= 0) { scene.remove(s); sparks.splice(k, 1); } }
+  flash = Math.max(0, flash - dt); renderer.toneMappingExposure = 1 + flash * 3;
+  for (const h of houses) if (h.wifi.visible) h.wifi.position.y = h.h + .6 + Math.sin(now / 400 + h.k) * .06;
+  if (started) { const sec = Math.floor((now - t0) / 1000); $('stat').innerHTML = `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}<br>남은 선 ${wires.filter(w => w.state === 'mess').length}<br><span style="color:${mistakes ? '#ff8a7a' : '#9be9a8'}">실수 ${mistakes}</span>`; }
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (q.has('test')) window.__pt = { B, P, wires, houses, setTool, useTool, camera, start() { $('start').style.display = 'none'; started = true; t0 = performance.now(); }, get aim() { return aim; } };
+</script>
+</body>
+</html>
