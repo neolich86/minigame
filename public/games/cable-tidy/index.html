@@ -38,7 +38,7 @@ function buildLevel(n) {
     const order = [...Array(DEV.length).keys()].sort(() => R() - .5);
     for (let i = 0; i < N; i++) {
       const row = cfg.rows === 2 ? i % 2 : 0, perRow = cfg.rows === 2 ? Math.ceil(N / 2) : N, idx = cfg.rows === 2 ? Math.floor(i / 2) : i;
-      const x = 30 + (idx + .5) * (330 / perRow) + (R() - .5) * 18;
+      const x = cfg.rows === 2 ? 30 + (idx + (row ? .78 : .22)) * (330 / perRow) + (R() - .5) * 6 : 30 + (idx + .5) * (330 / perRow) + (R() - .5) * 18; // 두 줄이면 위아래가 겹치지 않게 엇갈려 놓기
       devs.push({ x, y: 150 + row * 78 + (R() - .5) * 10, icon: DEV[order[i]][0], name: DEV[order[i]][1], color: COLORS[(order[i] + n) % COLORS.length], sway: (R() - .5) * 70 });
     }
     const sockets = makeSockets(S, cfg.strips);
@@ -119,7 +119,7 @@ cv.addEventListener('pointerdown', e => {
   if (L.solved) { if (performance.now() - L.solvedT > 700) nextLevel(); return; }
   if (p.y < 60 && p.x > VW - 70) { L = buildLevel(L.n); layoutStrips(); return; } // 다시
   const j = sockAt(p.x, p.y, 26), i = L.plug.indexOf(j);
-  if (i >= 0) { drag.i = i; drag.x = p.x; drag.y = p.y; cv.setPointerCapture(e.pointerId); }
+  if (i >= 0) { drag.i = i; drag.prev = null; drag.x = p.x; drag.y = p.y; cv.setPointerCapture(e.pointerId); }
 });
 cv.addEventListener('pointermove', e => { if (drag.i < 0) return; const p = toLocal(e); drag.x = p.x; drag.y = p.y; });
 cv.addEventListener('pointerup', e => {
@@ -162,6 +162,7 @@ function draw(now) {
   const P = L.devs.map((d, i) => drag.i === i ? dragPts(d) : cablePts(d, L.sockets[L.plug[i]], solvedK));
   if (L.solved) { ctx.shadowColor = 'rgba(124,252,154,.6)'; ctx.shadowBlur = 12 * solvedK; }
   const cross = L.solved ? { total: 0, pts: [], per: L.devs.map(() => 0) } : countCross(L.devs, L.sockets, L.plug, drag.i >= 0 ? { i: drag.i, pts: P[drag.i] } : null);
+  const cross0 = L.solved ? 0 : countCross(L.devs, L.sockets, L.plug).total;
   const orderIdx = L.devs.map((_, i) => i).sort((a, b) => (a === drag.i) - (b === drag.i));
   for (const i of orderIdx) { const d = L.devs[i]; strokePts(P[i], 10, shade(d.color, .55)); strokePts(P[i], 7, d.color); strokePts(P[i].map(p => ({ x: p.x - 1.5, y: p.y - 1.5 })), 2, 'rgba(255,255,255,.35)'); }
   ctx.shadowBlur = 0;
@@ -174,6 +175,13 @@ function draw(now) {
     ctx.fillStyle = shade(d.color, .8); rr(s.x - 12, s.y - 18 + lift, 24, 28, 7); ctx.fill(); ctx.fillStyle = d.color; rr(s.x - 12, s.y - 18 + lift, 24, 22, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(s.x - 8, s.y - 15 + lift, 6, 14, 3); ctx.fill();
     if (cross.per[i] && !L.solved) { ctx.fillStyle = '#ff3c32'; ctx.beginPath(); ctx.arc(s.x + 11, s.y - 18 + lift, 7, 0, 7); ctx.fill(); text(String(cross.per[i]), s.x + 11, s.y - 18 + lift, 9, '#fff', 'center', 900); }
+  }
+  // 끄는 중: 구멍마다 '여기 꽂으면 꼬이는 곳' 미리 보기
+  if (drag.i >= 0) {
+    if (!drag.prev) { drag.prev = L.sockets.map((s, j) => { const plug = L.plug.slice(), o = plug.indexOf(j); if (o >= 0 && o !== drag.i) plug[o] = plug[drag.i]; plug[drag.i] = j; return countCross(L.devs, L.sockets, plug).total; }); }
+    L.sockets.forEach((s, j) => { if (j === L.plug[drag.i]) return; const c = drag.prev[j], ok = c === 0, y = s.y + 30;
+      ctx.fillStyle = ok ? '#2ecc71' : c < cross0 ? '#f1c40f' : '#ff5a46'; rr(s.x - 14, y - 9, 28, 18, 9); ctx.fill();
+      text(ok ? '✓' : String(c), s.x, y, 11, '#fff', 'center', 900); });
   }
   if (drag.i >= 0) { const j = sockAt(drag.x, drag.y, 30); if (j >= 0) { const s = L.sockets[j]; ctx.strokeStyle = '#7CFC9A'; ctx.lineWidth = 3; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(s.x, s.y, 18, 0, 7); ctx.stroke(); ctx.setLineDash([]); } }
   // 기기
@@ -189,7 +197,8 @@ function draw(now) {
   text(L.solved ? '깔끔!' : `꼬인 곳 ${cross.total}`, VW / 2 + 10, 35, 15, L.solved ? '#7CFC9A' : cross.total ? '#ffb3a8' : '#7CFC9A', 'center', 900);
   text(`옮긴 횟수 ${L.moves}`, VW - 80, 35, 12, '#ffdcae', 'right', 800);
   ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.arc(VW - 40, 35, 16, 0, 7); ctx.fill(); text('↻', VW - 40, 36, 18, '#fff', 'center', 900);
-  if (L.n === 1 && L.moves === 0 && !L.solved) text('멀티탭의 플러그를 끌어서 다른 구멍에 꽂아 보세요', VW / 2, 78, 13, '#7a5a40', 'center', 800);
+  if (drag.i >= 0) text('구멍 아래 숫자 = 거기 꽂으면 남는 꼬인 곳 (✓ = 다 풀림)', VW / 2, 78, 12, '#7a5a40', 'center', 800);
+  else if (L.n === 1 && L.moves === 0 && !L.solved) text('멀티탭의 플러그를 끌어서 다른 구멍에 꽂아 보세요', VW / 2, 78, 13, '#7a5a40', 'center', 800);
   if (L.solved && solvedK >= 1) {
     ctx.fillStyle = 'rgba(30,22,18,.82)'; rr(40, VH * .34, VW - 80, 140, 22); ctx.fill();
     text('✨ 정리 완료!', VW / 2, VH * .34 + 40, 26, '#fff', 'center', 900);
