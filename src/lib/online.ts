@@ -1,4 +1,4 @@
-// 지금 접속 중인 사람 수 — 1분마다 신호를 보내고 최근 2분 안의 기기 수를 받는다 (supabase/migrations/0037_online_now.sql)
+// 지금 접속 중인 사람 수 — 100초마다 신호를 보내고 최근 2분 안의 기기 수를 받는다 (supabase/migrations/0037_online_now.sql)
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
 import { cloudEnabled, sb } from "./supabase";
@@ -40,7 +40,7 @@ export function useOnline(path: string | null): Online {
   useEffect(() => {
     if (!cloudEnabled) return;
     if (users++ === 0) {
-      timer = setInterval(ping, 60_000);
+      timer = setInterval(ping, 100_000); // 서버는 최근 2분 안의 기기를 셈 — 100초마다면 충분 (Supabase 요청 수 절약)
       document.addEventListener("visibilitychange", onVis);
       addEventListener("pagehide", leave);
     }

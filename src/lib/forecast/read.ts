@@ -1,5 +1,6 @@
 // 스포츠 승부 예측 — 화면용 데이터 읽기 (서버 컴포넌트에서 호출, 공개 읽기 키 사용)
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
 import type { TeamInfo } from "./teams";
 import type { LeagueSim, MatchRow, Prediction, RatingPoint, StandingGroup } from "./shared";
 
@@ -31,7 +32,7 @@ async function selectMatches(build: (cols: string) => PromiseLike<{ data: unknow
 }
 
 /** 기간 안의 경기 (UTC ISO 범위) */
-export async function matchesBetween(fromIso: string, toIso: string, comp?: string): Promise<MatchRow[]> {
+async function matchesBetween_(fromIso: string, toIso: string, comp?: string): Promise<MatchRow[]> {
   const c = db();
   if (!c) return [];
   return selectMatches((cols) => {
@@ -41,7 +42,7 @@ export async function matchesBetween(fromIso: string, toIso: string, comp?: stri
   });
 }
 
-export async function matchById(id: number): Promise<MatchRow | null> {
+async function matchById_(id: number): Promise<MatchRow | null> {
   const c = db();
   if (!c) return null;
   const rows = await selectMatches((cols) => c.from("fc_matches").select(cols).eq("id", id).limit(1));
@@ -49,14 +50,14 @@ export async function matchById(id: number): Promise<MatchRow | null> {
 }
 
 /** 여러 경기 (내 예측 카드) */
-export async function matchesByIds(ids: number[]): Promise<MatchRow[]> {
+async function matchesByIds_(ids: number[]): Promise<MatchRow[]> {
   const c = db();
   if (!c || !ids.length) return [];
   return selectMatches((cols) => c.from("fc_matches").select(cols).in("id", ids.slice(0, 30)).order("utc_date").order("id"));
 }
 
 /** 팀의 최근 끝난 경기 (before 이전) */
-export async function recentForm(teamId: number, beforeIso: string, n = 5): Promise<MatchRow[]> {
+async function recentForm_(teamId: number, beforeIso: string, n = 5): Promise<MatchRow[]> {
   const c = db();
   if (!c) return [];
   return selectMatches((cols) =>
@@ -71,7 +72,7 @@ export async function recentForm(teamId: number, beforeIso: string, n = 5): Prom
   );
 }
 
-export async function headToHead(a: number, b: number, beforeIso: string, n = 6): Promise<MatchRow[]> {
+async function headToHead_(a: number, b: number, beforeIso: string, n = 6): Promise<MatchRow[]> {
   const c = db();
   if (!c) return [];
   return selectMatches((cols) =>
@@ -87,7 +88,7 @@ export async function headToHead(a: number, b: number, beforeIso: string, n = 6)
 }
 
 
-export async function ratingHistory(teamId: number, sinceIso: string): Promise<RatingPoint[]> {
+async function ratingHistory_(teamId: number, sinceIso: string): Promise<RatingPoint[]> {
   const c = db();
   if (!c) return [];
   const { data, error } = await c.from("fc_ratings").select("date,elo,attack,defense").eq("team_id", teamId).gte("date", sinceIso.slice(0, 10)).order("date");
@@ -96,7 +97,7 @@ export async function ratingHistory(teamId: number, sinceIso: string): Promise<R
 }
 
 
-export async function standings(comp: string): Promise<{ season: number; groups: StandingGroup[]; updated_at: string } | null> {
+async function standings_(comp: string): Promise<{ season: number; groups: StandingGroup[]; updated_at: string } | null> {
   const c = db();
   if (!c) return null;
   const { data, error } = await c.from("fc_standings").select("season,data,updated_at").eq("competition", comp).order("season", { ascending: false }).limit(1);
@@ -104,7 +105,7 @@ export async function standings(comp: string): Promise<{ season: number; groups:
   return { season: data[0].season, groups: (data[0].data ?? []) as StandingGroup[], updated_at: data[0].updated_at };
 }
 
-export async function teamsByIds(ids: number[]): Promise<Map<number, TeamInfo>> {
+async function teamsByIds_(ids: number[]): Promise<Map<number, TeamInfo>> {
   const c = db();
   const out = new Map<number, TeamInfo>();
   if (!c || !ids.length) return out;
@@ -116,7 +117,7 @@ export async function teamsByIds(ids: number[]): Promise<Map<number, TeamInfo>> 
 }
 
 /** 팀별 최신 레이팅 (오늘 스냅샷) */
-export async function latestRatings(ids: number[]): Promise<Map<number, RatingPoint>> {
+async function latestRatings_(ids: number[]): Promise<Map<number, RatingPoint>> {
   const c = db();
   const out = new Map<number, RatingPoint>();
   if (!c || !ids.length) return out;
@@ -140,7 +141,7 @@ export interface GradedRow {
 }
 
 /** 채점된 운영 예측 전부 (모델 성적 페이지) */
-export async function gradedPredictions(): Promise<GradedRow[]> {
+async function gradedPredictions_(): Promise<GradedRow[]> {
   const c = db();
   if (!c) return [];
   const out: GradedRow[] = [];
@@ -159,7 +160,7 @@ export async function gradedPredictions(): Promise<GradedRow[]> {
   return out;
 }
 
-export async function leagueSim(comp: string): Promise<{ season: number; run_at: string; data: LeagueSim } | null> {
+async function leagueSim_(comp: string): Promise<{ season: number; run_at: string; data: LeagueSim } | null> {
   const c = db();
   if (!c) return null;
   const { data, error } = await c.from("fc_league_sims").select("season,run_at,data").eq("competition", comp).order("season", { ascending: false }).limit(1);
@@ -168,7 +169,7 @@ export async function leagueSim(comp: string): Promise<{ season: number; run_at:
 }
 
 /** 마지막으로 데이터가 갱신된 시각 — 경기 결과 동기화와 예측 생성 중 더 늦은 쪽 */
-export async function lastUpdated(): Promise<string | null> {
+async function lastUpdated_(): Promise<string | null> {
   const c = db();
   if (!c) return null;
   const [m, p] = await Promise.all([
@@ -180,3 +181,31 @@ export async function lastUpdated(): Promise<string | null> {
 }
 
 export const cloudReady = () => db() !== null;
+
+// ───────── 캐시: 같은 화면을 여러 사람(검색 로봇 포함)이 봐도 Supabase 는 10분에 한 번만 읽는다 ─────────
+// (Supabase 무료 플랜 데이터 전송량·로그 절약. 경기 결과 동기화는 하루 4번이라 10분 늦어도 괜찮음)
+const MIN = 60;
+const keep = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>, sec = 10 * MIN) => unstable_cache(fn, ["fc-read-v1", name], { revalidate: sec });
+/** 시각 인자를 10분 단위로 내림 — 매번 바뀌는 '지금' 때문에 캐시가 빗나가지 않게 */
+const bucket = (iso: string, ms = 10 * MIN * 1000) => { const t = Date.parse(iso); return Number.isFinite(t) ? new Date(Math.floor(t / ms) * ms).toISOString() : iso; };
+const sortIds = (ids: number[]) => [...new Set(ids)].sort((x, y) => x - y);
+
+const _between = keep("between", (a: string, b: string, comp: string) => matchesBetween_(a, b, comp || undefined));
+export const matchesBetween = (fromIso: string, toIso: string, comp?: string) => _between(bucket(fromIso), bucket(toIso), comp ?? "");
+export const matchById = keep("byId", (id: number) => matchById_(id));
+const _byIds = keep("byIds", (ids: number[]) => matchesByIds_(ids));
+export const matchesByIds = (ids: number[]) => _byIds(sortIds(ids));
+const _form = keep("form", (teamId: number, beforeIso: string, n: number) => recentForm_(teamId, beforeIso, n));
+export const recentForm = (teamId: number, beforeIso: string, n = 5) => _form(teamId, bucket(beforeIso), n);
+const _h2h = keep("h2h", (a: number, b: number, beforeIso: string, n: number) => headToHead_(a, b, beforeIso, n));
+export const headToHead = (a: number, b: number, beforeIso: string, n = 6) => _h2h(a, b, bucket(beforeIso), n);
+const _ratings = keep("ratings", (teamId: number, sinceIso: string) => ratingHistory_(teamId, sinceIso), 60 * MIN);
+export const ratingHistory = (teamId: number, sinceIso: string) => _ratings(teamId, bucket(sinceIso, 86400_000));
+export const standings = keep("standings", (comp: string) => standings_(comp));
+const _teams = keep("teams", async (ids: number[]) => [...(await teamsByIds_(ids)).entries()], 6 * 60 * MIN);
+export const teamsByIds = async (ids: number[]) => new Map(await _teams(sortIds(ids)));
+const _latest = keep("latest", async (ids: number[]) => [...(await latestRatings_(ids)).entries()], 60 * MIN);
+export const latestRatings = async (ids: number[]) => new Map(await _latest(sortIds(ids)));
+export const gradedPredictions = keep("graded", () => gradedPredictions_(), 60 * MIN);
+export const leagueSim = keep("sim", (comp: string) => leagueSim_(comp), 60 * MIN);
+export const lastUpdated = keep("updated", () => lastUpdated_(), 5 * MIN);

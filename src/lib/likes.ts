@@ -30,9 +30,24 @@ export function deviceId(): string {
   }
 }
 
+// 좋아요 수는 10분 동안 이 기기에 보관해 두고 다시 쓰기 (페이지를 열 때마다 Supabase 를 부르지 않게)
+const CACHE_KEY = "mgh:likes-cache", CACHE_MS = 10 * 60_000;
+function saveCache() {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), counts: state.counts, mine: [...state.mine] })); } catch {}
+}
+function readCache(): boolean {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null") as { at: number; counts: Record<string, number>; mine: string[] } | null;
+    if (!c || Date.now() - c.at > CACHE_MS || Date.now() < c.at) return false;
+    set({ counts: c.counts ?? {}, mine: new Set(c.mine ?? []), loaded: true });
+    return true;
+  } catch { return false; }
+}
+
 let loading: Promise<void> | null = null;
 function load() {
   if (loading || !cloudEnabled) return loading;
+  if (readCache()) return (loading = Promise.resolve());
   const db = sb();
   if (!db) return null;
   loading = (async () => {
@@ -41,6 +56,7 @@ function load() {
     for (const r of (c.data ?? []) as { item_id: string; likes: number }[]) counts[r.item_id] = r.likes;
     const mine = new Set<string>(((m.data ?? []) as unknown[]).map((x) => (typeof x === "string" ? x : String((x as { my_likes?: string }).my_likes ?? ""))));
     set({ counts, mine, loaded: true });
+    saveCache();
   })().catch(() => {
     loading = null;
   });
@@ -69,6 +85,7 @@ export async function toggleLike(id: string): Promise<void> {
   if (r.liked) fixed.add(id);
   else fixed.delete(id);
   set({ mine: fixed, counts: { ...state.counts, [id]: r.likes } });
+  saveCache();
 }
 
 const empty: State = { counts: {}, mine: new Set(), loaded: false };
