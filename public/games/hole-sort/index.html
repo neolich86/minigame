@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>쏙쏙 구멍 정리 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#bfe6d8;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;pointer-events:none}
+.row{display:flex;justify-content:center;gap:8px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;pointer-events:auto}
+.pill{background:#fff;border-radius:16px;padding:6px 12px;font-weight:900;color:#244a5a;font-size:15px;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.pill.warn{background:#ff5a6a;color:#fff}
+#re{border:0;background:#fff;border-radius:12px;width:40px;height:34px;font-size:18px;font-weight:900;color:#244a5a}
+.box{width:100px;height:58px;border-radius:14px;background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;transition:transform .25s}
+.box .lid{width:84px;height:12px;border-radius:6px}
+.box .slots{display:flex;gap:6px}
+.box .s{width:18px;height:18px;border-radius:50%;background:#e7eef0;box-shadow:inset 0 2px 0 rgba(0,0,0,.08)}
+.box.done{transform:scale(1.15) translateY(-6px);opacity:0}
+.box.empty{background:rgba(255,255,255,.4);box-shadow:none}
+#trayW{margin-top:8px;text-align:center}
+#trayL{font-size:11.5px;font-weight:800;color:#3d6b77;margin-bottom:3px}
+#tray{display:inline-flex;gap:5px;background:rgba(255,255,255,.55);padding:6px 8px;border-radius:14px}
+#tray .t{width:26px;height:26px;border-radius:8px;background:rgba(36,74,90,.08)}
+#tray.warn{background:rgba(255,90,106,.35)}
+#foot{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 10px);text-align:center;color:#2f5f6b;font-weight:800;font-size:12.5px;pointer-events:none}
+#helps{display:flex;justify-content:center;gap:10px;margin-bottom:6px;pointer-events:auto}
+#helps button{border:0;border-radius:14px;background:#fff;color:#244a5a;font-weight:900;font-size:13px;padding:10px 14px}
+#helps small{display:block;font-size:10px;color:#7a9aa3;font-weight:700}
+#ov{position:fixed;inset:0;background:rgba(20,50,60,.55);display:none;align-items:center;justify-content:center}
+#ov .card{background:#fff;border-radius:24px;padding:24px 28px;text-align:center;min-width:240px}
+#ov h2{margin:0 0 8px;font-size:24px;color:#244a5a}
+#ov p{margin:4px 0 14px;color:#5d7f88;font-weight:700}
+#ov button{border:0;border-radius:14px;background:#2fb38a;color:#fff;font-weight:900;font-size:15px;padding:12px 18px;margin:4px}
+#ov button.sub{background:#e7eef0;color:#244a5a}
+#toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);font-weight:900;font-size:20px;color:#fff;text-shadow:0 2px 0 #244a5a,0 0 6px #244a5a;pointer-events:none;opacity:0;transition:opacity .2s}
+</style>
+<script type="importmap">{"imports":{"three":"/games/wizard/vendor/three.module.min.js","three/addons/":"/games/wizard/vendor/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud">
+  <div class="top"><span class="pill" id="lvl">1단계</span><span class="pill" id="tm">⏱ 1:30</span><button id="re">↻</button></div>
+  <div class="row" id="boxes"></div>
+  <div id="trayW"><div id="trayL">보관함 (꽉 차면 실패)</div><div id="tray"></div></div>
+</div>
+<div id="foot"><div id="helps"><button id="hT">⏱ +20초<small>(앱: 광고)</small></button><button id="hS">📦 보관함 +2<small>(앱: 광고)</small></button></div>구멍을 끌어서 위 상자 색에 맞는 물건만 쏙!</div>
+<div id="toast"></div>
+<div id="ov"><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><div id="ovB"></div></div></div>
+<script type="module">
+import * as THREE from 'three';
+// ───────── 쏙쏙 구멍 정리 (샘플) ─────────
+// 구멍을 끌고 다니며 물건을 삼킨다. 삼킨 물건은 위쪽 주문 상자(같은 색 3개)에 들어가고,
+// 맞는 상자가 없으면 보관함으로. 보관함이 꽉 차면 실패. 상자를 채울수록 구멍이 커져 큰 물건도 먹을 수 있다.
+const q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const COLORS = { R: 0xff5a6a, B: 0x3d8bff, G: 0x35c46a, Y: 0xffc93c, P: 0xb066ff, O: 0xff8f3a };
+const CSS = c => '#' + COLORS[c].toString(16).padStart(6, '0');
+const LV = [
+  { colors: 'RBGY', per: 6, time: 90, tray: 6, open: 3 },
+  { colors: 'RBGYP', per: 6, time: 100, tray: 5, open: 2 },
+  { colors: 'RBGYPO', per: 9, time: 130, tray: 3, open: 2 },
+];
+const BW = 9, BH = 13; // 판 크기 (x: -4.5~4.5, z: -6.5~6.5)
+
+// ───────── 3D 장면 ─────────
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xbfe6d8);
+const camera = new THREE.PerspectiveCamera(42, 1, .1, 100);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa99, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-4, 12, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 9, bottom: -9 }); scene.add(sun);
+// 판 테두리
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x7cc7b0, roughness: .8 });
+[[0, -BH / 2 - .25, BW + 1, .5], [0, BH / 2 + .25, BW + 1, .5], [-BW / 2 - .25, 0, .5, BH], [BW / 2 + .25, 0, .5, BH]].forEach(([x, z, w, d]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .6, d), wallMat); m.position.set(x, .3, z); m.castShadow = m.receiveShadow = true; scene.add(m); });
+// 바닥(구멍 뚫린 판) — 구멍이 움직일 때마다 다시 만든다
+const groundMat = new THREE.MeshStandardMaterial({ color: 0xf3efe2, roughness: .9 });
+let ground = null;
+function buildGround() {
+  const s = new THREE.Shape(); s.moveTo(-BW / 2, -BH / 2); s.lineTo(BW / 2, -BH / 2); s.lineTo(BW / 2, BH / 2); s.lineTo(-BW / 2, BH / 2); s.lineTo(-BW / 2, -BH / 2);
+  const h = new THREE.Path(); h.absarc(G.hole.x, -G.hole.z, G.hole.r, 0, Math.PI * 2, true); s.holes.push(h);
+  const geo = new THREE.ShapeGeometry(s, 48);
+  if (ground) { ground.geometry.dispose(); ground.geometry = geo; } else { ground = new THREE.Mesh(geo, groundMat); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground); }
+}
+// 바둑판 무늬
+const tiles = new THREE.Group(); scene.add(tiles);
+// 구멍 속 (어두운 통)
+const pit = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 4, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0x1b2a33, side: THREE.BackSide })); scene.add(pit);
+const pitBottom = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x0b1418 })); pitBottom.rotation.x = -Math.PI / 2; scene.add(pitBottom);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(1, .06, 8, 48), new THREE.MeshStandardMaterial({ color: 0x2fb38a, emissive: 0x0d3a2c })); rim.rotation.x = Math.PI / 2; scene.add(rim);
+
+// 물건 모양 (색마다 다른 장난감)
+function itemGeo(c, s) {
+  switch (c) {
+    case 'R': return new THREE.SphereGeometry(s * .5, 20, 14);
+    case 'B': return new THREE.BoxGeometry(s * .85, s * .85, s * .85);
+    case 'G': return new THREE.CylinderGeometry(s * .42, s * .42, s * .8, 20);
+    case 'Y': return new THREE.ConeGeometry(s * .5, s * .9, 20);
+    case 'P': return new THREE.TorusGeometry(s * .32, s * .15, 10, 24);
+    default: return new THREE.DodecahedronGeometry(s * .5);
+  }
+}
+const mats = {}; for (const c in COLORS) mats[c] = new THREE.MeshStandardMaterial({ color: COLORS[c], roughness: .45, metalness: .05 });
+
+// ───────── 게임 상태 ─────────
+let G = null;
+function load(li) {
+  if (G) for (const it of G.items) scene.remove(it.mesh);
+  const L = LV[Math.min(li, LV.length - 1)], items = [], boxes = [];
+  // 크기: 작은 것 위주, 큰 것은 상자를 몇 개 채워 구멍이 커져야 먹힘
+  for (const c of L.colors) for (let k = 0; k < L.per; k++) {
+    const roll = Math.random(), s = roll < .55 ? .5 : roll < .85 ? .8 : 1.3;
+    let x, z, tries = 0; do { x = (Math.random() - .5) * (BW - 1.2); z = (Math.random() - .5) * (BH - 1.2); tries++; } while (tries < 80 && (items.some(o => Math.hypot(o.x - x, o.z - z) < (o.s + s) * .55) || Math.hypot(x, z - 3.5) < 1.4));
+    const mesh = new THREE.Mesh(itemGeo(c, s), mats[c]); mesh.castShadow = true;
+    const it = { c, s, x, z, y: 0, vy: 0, fall: 0, mesh, spin: Math.random() * 6 };
+    it.h = c === 'P' ? s * .3 : s * .45; if (c === 'P') mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(x, it.h, z); mesh.rotation.y = it.spin; scene.add(mesh); items.push(it);
+  }
+  // 주문 상자: 색마다 (개수/3)개, 순서는 섞음
+  for (const c of L.colors) for (let k = 0; k < L.per / 3; k++) boxes.push({ c, n: 0 });
+  for (let i = boxes.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [boxes[i], boxes[j]] = [boxes[j], boxes[i]]; }
+  G = { li, items, queue: boxes, active: [], tray: [], trayMax: L.tray, hole: { x: 0, z: 3.5, r: .55, tr: .55 }, time: L.time, left: L.time, state: 'play', eaten: 0, total: items.length };
+  for (let i = 0; i < L.open; i++) G.active.push(G.queue.shift() || null);
+  buildGround(); renderHUD(); $('ov').style.display = 'none'; $('lvl').textContent = `${li + 1}단계`;
+}
+// 삼킨 물건 처리 (테스트에서도 그대로 씀)
+function swallow(c) {
+  const b = G.active.find(b => b && b.c === c && b.n < 3);
+  if (b) { b.n++; if (b.n === 3) completeBox(b); }
+  else { G.tray.push(c); if (G.tray.length > G.trayMax) { G.tray.pop(); lose('보관함이 넘쳤어요'); } }
+  G.eaten++; renderHUD();
+}
+function completeBox(b) {
+  const i = G.active.indexOf(b); b.done = true; renderHUD(); toast('📦 상자 완성!');
+  G.hole.tr = Math.min(1.75, G.hole.tr + .12); // 구멍이 커짐
+  const next = () => {
+    if (!G || G.state !== 'play') return;
+    G.active[i] = G.queue.shift() || null;
+    // 보관함에서 새 상자 색을 꺼내 채움
+    const nb = G.active[i]; if (nb) { for (let k = G.tray.length - 1; k >= 0 && nb.n < 3; k--) if (G.tray[k] === nb.c) { G.tray.splice(k, 1); nb.n++; } if (nb.n === 3) { completeBox(nb); } }
+    renderHUD(); checkWin();
+  };
+  if (q.has('sync')) next(); else setTimeout(next, 260);
+}
+function checkWin() { if (G.state === 'play' && G.items.every(it => it.fall) && G.active.every(b => !b || b.done || b.n === 3) && !G.queue.length) win(); }
+function win() { G.state = 'win'; showOv('🎉 다 정리했어요!', `${Math.ceil(G.time - G.left)}초 걸렸어요`, [['다음 단계 →', () => load(G.li + 1)]]); }
+function lose(why) { if (G.state !== 'play') return; G.state = 'lose'; showOv('😵 ' + why, `남은 물건 ${G.items.filter(i => !i.fall).length}개`, [['📺 광고 보고 이어하기', () => { if (why.includes('보관함')) { G.trayMax += 2; } else G.left += 20; G.state = 'play'; $('ov').style.display = 'none'; renderHUD(); }], ['다시 하기', () => load(G.li), 'sub']]); }
+function showOv(t, p, btns) { $('ovT').textContent = t; $('ovP').textContent = p; const b = $('ovB'); b.innerHTML = ''; btns.forEach(([s, f, cls]) => { const e = document.createElement('button'); e.textContent = s; if (cls) e.className = cls; e.onclick = f; b.appendChild(e); }); $('ov').style.display = 'flex'; }
+let toastT = 0; function toast(s) { const t = $('toast'); t.textContent = s; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 900); }
+function renderHUD() {
+  $('boxes').innerHTML = G.active.map(b => !b ? '<div class="box empty"></div>' : `<div class="box${b.done ? ' done' : ''}"><div class="lid" style="background:${CSS(b.c)}"></div><div class="slots">${[0, 1, 2].map(i => `<div class="s" style="${i < b.n ? `background:${CSS(b.c)}` : ''}"></div>`).join('')}</div></div>`).join('');
+  $('tray').innerHTML = Array.from({ length: G.trayMax }, (_, i) => `<div class="t" style="${G.tray[i] ? `background:${CSS(G.tray[i])}` : ''}"></div>`).join('');
+  $('tray').classList.toggle('warn', G.tray.length >= G.trayMax - 1);
+  $('trayL').textContent = `보관함 ${G.tray.length}/${G.trayMax} (꽉 차면 실패)`;
+}
+
+// ───────── 입력: 화면을 끌면 구멍이 같은 만큼 따라옴 ─────────
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
+function groundAt(cx, cy) { v2.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(v2, camera); return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null; }
+let drag = null;
+$('gl').addEventListener('pointerdown', e => { if (G.state !== 'play') return; const p = groundAt(e.clientX, e.clientY); if (p) { drag = { p }; $('gl').setPointerCapture(e.pointerId); } });
+$('gl').addEventListener('pointermove', e => { if (!drag) return; const p = groundAt(e.clientX, e.clientY); if (!p) return; moveHole(p.x - drag.p.x, p.z - drag.p.z); drag.p = p; });
+addEventListener('pointerup', () => drag = null);
+function moveHole(dx, dz) { const h = G.hole; h.x = Math.max(-BW / 2 + h.r * .6, Math.min(BW / 2 - h.r * .6, h.x + dx)); h.z = Math.max(-BH / 2 + h.r * .6, Math.min(BH / 2 - h.r * .6, h.z + dz)); }
+$('re').onclick = () => load(G.li);
+$('hT').onclick = () => { G.left += 20; toast('+20초'); };
+$('hS').onclick = () => { G.trayMax += 2; renderHUD(); toast('보관함 +2칸'); };
+
+// ───────── 매 프레임 ─────────
+let lastHole = '';
+function step(dt) {
+  if (!G) return;
+  const h = G.hole; h.r += (h.tr - h.r) * Math.min(1, dt * 6);
+  if (G.state === 'play') { G.left -= dt; if (G.left <= 0) { G.left = 0; lose('시간이 끝났어요'); } }
+  for (const it of G.items) {
+    const m = it.mesh;
+    if (it.fall) { // 구멍으로 빨려 들어감
+      it.fall += dt; it.vy -= 22 * dt; it.y += it.vy * dt; it.x += (h.x - it.x) * Math.min(1, dt * 8); it.z += (h.z - it.z) * Math.min(1, dt * 8);
+      m.position.set(it.x, it.h + it.y, it.z); m.rotation.x += dt * 6; m.rotation.z += dt * 4;
+      if (it.fall > 1.2 && m.visible) m.visible = false; continue;
+    }
+    const d = Math.hypot(it.x - h.x, it.z - h.z);
+    if (G.state === 'play' && it.s * .5 < h.r * .92 && d < h.r - it.s * .18) { it.fall = .001; it.vy = 0; swallow(it.c); continue; }
+    if (it.s * .5 >= h.r * .92 && d < h.r + it.s * .1) { // 너무 큰 물건은 밀려남
+      const k = (h.r + it.s * .1 - d) / Math.max(d, .01); it.x = Math.max(-BW / 2 + .4, Math.min(BW / 2 - .4, it.x + (it.x - h.x) * k * .5)); it.z = Math.max(-BH / 2 + .4, Math.min(BH / 2 - .4, it.z + (it.z - h.z) * k * .5)); it.wob = .3;
+    }
+    if (it.wob) it.wob = Math.max(0, it.wob - dt);
+    m.position.set(it.x, it.h + (it.wob ? Math.sin(it.wob * 40) * .04 : 0), it.z);
+  }
+  const key = h.x.toFixed(3) + h.z.toFixed(3) + h.r.toFixed(3);
+  if (key !== lastHole) { lastHole = key; buildGround(); }
+  pit.position.set(h.x, -2, h.z); pit.scale.set(h.r, 1, h.r); pitBottom.position.set(h.x, -3.9, h.z); pitBottom.scale.setScalar(h.r);
+  rim.position.set(h.x, .02, h.z); rim.scale.set(h.r, h.r, 1);
+  const tl = Math.ceil(G.left); $('tm').textContent = `⏱ ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`; $('tm').classList.toggle('warn', G.left < 15);
+  if (G.state === 'play' && G.items.every(it => it.fall)) checkWin();
+}
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  // 판 전체가 화면 가운데~아래쪽에 들어오게 카메라 거리 맞춤
+  const need = Math.max(BH * 1.08, (BW + 1.4) / camera.aspect * 1.05); const dist = need / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  camera.position.set(0, dist * .86, dist * .52 + 1.2); camera.lookAt(0, 0, -1.3); camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+load(+(q.get('lv') || 1) - 1);
+let last = performance.now();
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!window.__ahPause) step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+if (q.has('test')) window.__ah = { get G() { return G; }, load, swallow, step, moveHole, camera };
+</script>
+</body>
+</html>
