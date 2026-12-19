@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>색 블록 탈출 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#cfe8ff;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// ───────── 색 블록 탈출 (샘플) ─────────
+// 블록을 끌어서 미끄러뜨리고, 같은 색 문에 붙이면 빠져나간다. 블록 폭이 문보다 넓으면 못 나감.
+// 판은 매번 새로 만들고, 컴퓨터가 미리 풀어 본 '깰 수 있는 판'만 낸다.
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+let VW = 390, VH = 760, DPR = 1, SC = 1, OX = 0;
+function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; SC = Math.min(innerWidth / 390, innerHeight / 730); VH = innerHeight / SC; OX = (innerWidth / SC - VW) / 2; }
+addEventListener('resize', resize); resize();
+
+const PAL = { R: '#ff5a6a', B: '#3d8bff', G: '#35c46a', Y: '#ffc93c', P: '#b066ff', O: '#ff8f3a' };
+const SHAPES = [
+  [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [0, 1], [1, 1]],
+  [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [1, 1]],
+  [[0, 0], [0, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [2, 0], [1, 1]], [[1, 0], [0, 1], [1, 1]],
+];
+// 단계: 판 크기, 색 수, 채우는 비율, 최소 '풀이 단계'(먼저 빼야 길이 열리는 깊이), 제한 시간
+const LV = [
+  { W: 5, H: 6, colors: 3, fill: .5, depth: 1, time: 90 },
+  { W: 6, H: 7, colors: 4, fill: .58, depth: 2, time: 80 },
+  { W: 6, H: 8, colors: 5, fill: .64, depth: 3, time: 75 },
+  { W: 7, H: 8, colors: 5, fill: .7, depth: 4, time: 70 },
+];
+const SIDES = ['L', 'R', 'T', 'B'];
+
+// ───────── 규칙 (판 생성·이동·탈출) ─────────
+function occ(blocks, W, H, skip) { const g = Array.from({ length: H }, () => Array(W).fill(-1)); blocks.forEach((b, i) => { if (b.out || i === skip) return; for (const [cx, cy] of b.cells) g[b.y + cy][b.x + cx] = i; }); return g; }
+function fits(b, x, y, g, W, H) { for (const [cx, cy] of b.cells) { const X = x + cx, Y = y + cy; if (X < 0 || Y < 0 || X >= W || Y >= H || g[Y][X] !== -1) return false; } return true; }
+// 지금 자리에서 이 문으로 빠져나갈 수 있나: 문 쪽 벽에 닿아 있고, 블록 폭이 문 안에 들어가고, 미끄러지는 길이 비어 있어야
+function canExit(b, x, y, door, g, W, H) {
+  if (door.c !== b.c) return false;
+  const xs = b.cells.map(c => x + c[0]), ys = b.cells.map(c => y + c[1]);
+  const along = door.side === 'L' || door.side === 'R' ? ys : xs;
+  if (Math.min(...along) < door.s || Math.max(...along) >= door.s + door.n) return false;
+  const touch = { L: Math.min(...xs) === 0, R: Math.max(...xs) === W - 1, T: Math.min(...ys) === 0, B: Math.max(...ys) === H - 1 }[door.side];
+  if (!touch) return false;
+  const [dx, dy] = { L: [-1, 0], R: [1, 0], T: [0, -1], B: [0, 1] }[door.side];
+  for (let k = 1; k <= Math.max(W, H); k++) for (const [cx, cy] of b.cells) { const X = x + cx + dx * k, Y = y + cy + dy * k; if (X >= 0 && Y >= 0 && X < W && Y < H && g[Y][X] !== -1) return false; }
+  return true;
+}
+function exitDoor(b, x, y, doors, g, W, H) { return doors.find(d => canExit(b, x, y, d, g, W, H)) || null; }
+// 풀이: 빼낼 수 있는 블록을 계속 빼 본다(빼는 건 다른 블록에 손해가 없으니 욕심내도 됨). 몇 번에 걸쳐 열리는지 = 깊이
+function solve(blocks, doors, W, H) {
+  const bs = blocks.map(b => ({ ...b, out: false })); let rounds = 0, left = bs.length;
+  for (;;) {
+    const g = occ(bs, W, H); const now = [];
+    bs.forEach((b, i) => { if (b.out) return; const gg = occ(bs, W, H, i); const seen = new Set([b.x + ',' + b.y]), st = [[b.x, b.y]];
+      while (st.length) { const [x, y] = st.pop(); if (exitDoor(b, x, y, doors, gg, W, H)) { now.push(i); break; } for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (y + dy); if (!seen.has(k) && fits(b, x + dx, y + dy, gg, W, H)) { seen.add(k); st.push([x + dx, y + dy]); } } } });
+    if (!now.length) return { ok: left === 0, rounds };
+    now.forEach(i => bs[i].out = true); left -= now.length; rounds++;
+    if (!left) return { ok: true, rounds };
+  }
+}
+function gen(li) {
+  const L = LV[Math.min(li, LV.length - 1)], { W, H } = L, cols = Object.keys(PAL).slice(0, L.colors);
+  for (let tries = 0; tries < 4000; tries++) {
+    const blocks = [], g = Array.from({ length: H }, () => Array(W).fill(-1)); let filled = 0, att = 0;
+    while (filled < W * H * L.fill && att++ < 400) {
+      const sh = SHAPES[Math.floor(Math.random() * SHAPES.length)], x = Math.floor(Math.random() * W), y = Math.floor(Math.random() * H);
+      const b = { cells: sh, x, y, c: null };
+      if (!fits(b, x, y, g, W, H)) continue;
+      const near = new Set(); for (const [cx, cy] of sh) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + cx + dx, Y = y + cy + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && g[Y][X] >= 0) near.add(blocks[g[Y][X]].c); }
+      const fresh = cols.filter(c => !near.has(c)); const pool = blocks.length < cols.length && !near.has(cols[blocks.length]) ? [cols[blocks.length]] : fresh.length ? fresh : cols;
+      b.c = pool[Math.floor(Math.random() * pool.length)]; for (const [cx, cy] of sh) g[y + cy][x + cx] = blocks.length; blocks.push(b); filled += sh.length;
+    }
+    // 문: 색마다 1~2개, 벽마다 겹치지 않게
+    const doors = [], used = { L: new Set(), R: new Set(), T: new Set(), B: new Set() };
+    let okDoors = true;
+    for (const c of cols) { const nd = 1 + (Math.random() < .35 ? 1 : 0); for (let k = 0; k < nd; k++) { let placed = false;
+      for (let t = 0; t < 40 && !placed; t++) { const side = SIDES[Math.floor(Math.random() * 4)], len = side === 'L' || side === 'R' ? H : W, n = 2 + Math.floor(Math.random() * 2), s = Math.floor(Math.random() * (len - n + 1));
+        let free = true; for (let i = s - 1; i <= s + n; i++) if (used[side].has(i)) free = false; if (!free) continue;
+        for (let i = s; i < s + n; i++) used[side].add(i); doors.push({ side, s, n, c }); placed = true; }
+      if (!placed && k === 0) okDoors = false; } }
+    if (!okDoors) continue;
+    // 처음부터 바로 나가는 블록이 너무 많으면 쉬우니 버림
+    const g0 = occ(blocks, W, H); const instant = blocks.filter((b, i) => exitDoor(b, b.x, b.y, doors, occ(blocks, W, H, i), W, H)).length;
+    if (instant > Math.max(1, blocks.length * .2)) continue;
+    const r = solve(blocks, doors, W, H);
+    if (r.ok && r.rounds >= L.depth) return { W, H, blocks, doors, time: L.time, rounds: r.rounds, tries };
+  }
+  return null;
+}
+
+let G;
+function load(li) {
+  const lv = gen(li) || gen(li);
+  const cell = Math.floor(Math.min(320 / lv.W, 430 / lv.H));
+  G = { li, ...lv, cell, ox: 195 - lv.W * cell / 2, oy: 118 + (430 - lv.H * cell) / 2, left: lv.blocks.length, timeLeft: lv.time, state: 'play', t: 0, drag: null, fx: [], moves: 0, msg: null, bump: 0 };
+  G.blocks.forEach(b => { b.dx = b.x; b.dy = b.y; b.out = false; b.leave = 0; });
+}
+load(+(q.get('lv') || 1) - 1);
+
+// ───────── 입력: 블록을 손가락 쪽으로 한 칸씩 밀기 ─────────
+const toLocal = e => ({ x: e.clientX / SC - OX, y: e.clientY / SC });
+function cellAt(x, y) { return { cx: Math.floor((x - G.ox) / G.cell), cy: Math.floor((y - G.oy) / G.cell) }; }
+cv.addEventListener('pointerdown', e => {
+  const { x, y } = toLocal(e);
+  if (G.state !== 'play') { if (G.state === 'win' && G.endT > .5) load(G.li + 1); else if (G.state === 'lose') load(G.li); return; }
+  if (y < 64 && x > 320) { load(G.li); return; }
+  const { cx, cy } = cellAt(x, y), g = occ(G.blocks, G.W, G.H);
+  const i = cx >= 0 && cy >= 0 && cx < G.W && cy < G.H ? g[cy][cx] : -1;
+  if (i < 0) return;
+  const b = G.blocks[i]; G.drag = { i, gx: cx - b.x, gy: cy - b.y, moved: false }; cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  const d = G.drag; if (!d || G.state !== 'play') return; const { x, y } = toLocal(e);
+  const b = G.blocks[d.i]; if (b.out) return;
+  const tx = Math.round((x - G.ox) / G.cell - .5 - d.gx), ty = Math.round((y - G.oy) / G.cell - .5 - d.gy);
+  const gg = occ(G.blocks, G.W, G.H, d.i);
+  for (let step = 0; step < 20 && (b.x !== tx || b.y !== ty); step++) {
+    const sx = Math.sign(tx - b.x), sy = Math.sign(ty - b.y);
+    // 먼저 더 많이 벌어진 쪽으로, 막히면 다른 쪽으로
+    const order = Math.abs(tx - b.x) >= Math.abs(ty - b.y) ? [[sx, 0], [0, sy]] : [[0, sy], [sx, 0]];
+    let moved = false;
+    for (const [mx, my] of order) if ((mx || my) && fits(b, b.x + mx, b.y + my, gg, G.W, G.H)) { b.x += mx; b.y += my; moved = true; d.moved = true; break; }
+    if (!moved) { // 문 쪽으로 밀었는데 같은 색 문이면 빠져나감
+      const door = exitDoor(b, b.x, b.y, G.doors, gg, G.W, G.H);
+      const push = { L: tx < b.x, R: tx > b.x, T: ty < b.y, B: ty > b.y };
+      if (door && push[door.side]) leave(b, door);
+      break;
+    }
+  }
+  const door = exitDoor(b, b.x, b.y, G.doors, gg, G.W, G.H); // 문에 닿기만 해도 나감
+  if (door && !b.out) leave(b, door);
+});
+const up = () => {
+  const d = G.drag; if (!d) return; G.drag = null; const b = G.blocks[d.i];
+  if (d.moved) G.moves++;
+  else if (!b.out) { const door = exitDoor(b, b.x, b.y, G.doors, occ(G.blocks, G.W, G.H, d.i), G.W, G.H); if (door) leave(b, door); } // 문 앞 블록은 톡 눌러도 나감
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+function leave(b, door) {
+  b.out = true; b.door = door; b.leave = .001; G.left--; G.drag = null; G.moves++;
+  const [dx, dy] = { L: [-1, 0], R: [1, 0], T: [0, -1], B: [0, 1] }[door.side];
+  b.vx = dx; b.vy = dy;
+  for (let k = 0; k < 14; k++) { const p = doorXY(door); G.fx.push({ x: p.x, y: p.y, vx: (Math.random() - .5) * 220 + dx * 120, vy: (Math.random() - .5) * 220 + dy * 120, c: PAL[b.c], t: .7 }); }
+  if (G.left <= 0) { G.state = 'win'; G.endT = 0; }
+}
+function doorXY(d) { const c = G.cell, m = d.s + d.n / 2; return d.side === 'L' ? { x: G.ox, y: G.oy + m * c } : d.side === 'R' ? { x: G.ox + G.W * c, y: G.oy + m * c } : d.side === 'T' ? { x: G.ox + m * c, y: G.oy } : { x: G.ox + m * c, y: G.oy + G.H * c }; }
+
+function update(dt) {
+  G.t += dt; for (const f of G.fx) { f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 300 * dt; } G.fx = G.fx.filter(f => f.t > 0);
+  for (const b of G.blocks) { const k = Math.min(1, dt * 22); b.dx += (b.x - b.dx) * k; b.dy += (b.y - b.dy) * k; if (b.out && b.leave < 1) b.leave = Math.min(1, b.leave + dt * 2.6); }
+  if (G.state === 'win' || G.state === 'lose') { G.endT += dt; return; }
+  G.timeLeft -= dt; if (G.timeLeft <= 0) { G.timeLeft = 0; G.state = 'lose'; G.endT = 0; G.drag = null; }
+}
+
+// ───────── 그리기 ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; }
+function drawBlock(b, lift) {
+  const c = G.cell, col = PAL[b.c], set = new Set(b.cells.map(([x, y]) => x + ',' + y));
+  let ox = G.ox + b.dx * c, oy = G.oy + b.dy * c, sc = 1, a = 1;
+  if (b.out) { const k = b.leave; ox += b.vx * k * c * 2.2; oy += b.vy * k * c * 2.2; sc = 1 - k * .5; a = 1 - k; }
+  ctx.save(); ctx.globalAlpha = a;
+  const cx0 = ox + c, cy0 = oy + c; ctx.translate(cx0, cy0); ctx.scale(sc, sc); ctx.translate(-cx0, -cy0);
+  const pad = 3, up = lift ? 6 : 0;
+  for (const pass of [0, 1]) { // 0: 아래 그림자 면, 1: 윗면
+    ctx.fillStyle = pass ? col : shade(col, .72);
+    const yo = pass ? -up : 5 - up;
+    for (const [x, y] of b.cells) {
+      const px = ox + x * c, py = oy + y * c + yo;
+      rr(px + pad, py + pad, c - pad * 2, c - pad * 2, 9); ctx.fill();
+      if (set.has((x + 1) + ',' + y)) ctx.fillRect(px + c - pad - 1, py + pad, pad * 2 + 2, c - pad * 2);
+      if (set.has(x + ',' + (y + 1))) ctx.fillRect(px + pad, py + c - pad - 1, c - pad * 2, pad * 2 + 2);
+      if (set.has((x + 1) + ',' + y) && set.has(x + ',' + (y + 1)) && set.has((x + 1) + ',' + (y + 1))) ctx.fillRect(px + c - pad - 1, py + c - pad - 1, pad * 2 + 2, pad * 2 + 2);
+    }
+  }
+  for (const [x, y] of b.cells) { // 장난감 블록 돌기
+    const px = ox + (x + .5) * c, py = oy + (y + .5) * c - up;
+    ctx.fillStyle = shade(col, .85); ctx.beginPath(); ctx.arc(px, py + 1.5, c * .2, 0, 7); ctx.fill();
+    ctx.fillStyle = shade(col, 1.12); ctx.beginPath(); ctx.arc(px, py - 1, c * .2, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+function draw() {
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
+  const bg = ctx.createLinearGradient(0, 0, 0, VH); bg.addColorStop(0, '#bfe0ff'); bg.addColorStop(1, '#e8d8ff'); ctx.fillStyle = bg; ctx.fillRect(0, 0, innerWidth / SC, VH);
+  ctx.translate(OX, 0);
+  // HUD
+  text(`${G.li + 1}단계`, 22, 36, 19, '#2d3a66', 'left', 900);
+  const tl = Math.ceil(G.timeLeft), warn = G.timeLeft < 15;
+  ctx.fillStyle = warn ? '#ff5a6a' : '#fff'; rr(140, 18, 110, 36, 18); ctx.fill();
+  text(`⏱ ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`, 195, 36, 17, warn ? '#fff' : '#2d3a66', 'center', 900);
+  ctx.fillStyle = '#fff'; rr(326, 18, 48, 36, 14); ctx.fill(); text('↻', 350, 36, 20, '#2d3a66', 'center', 900);
+  text(`남은 블록 ${G.left}`, 22, 78, 12.5, '#5a6894', 'left', 800);
+  // 판 + 벽
+  const c = G.cell, bw = G.W * c, bh = G.H * c, WALL = 14;
+  ctx.fillStyle = '#8a96c4'; rr(G.ox - WALL, G.oy - WALL + 6, bw + WALL * 2, bh + WALL * 2, 18); ctx.fill();
+  ctx.fillStyle = '#a9b4df'; rr(G.ox - WALL, G.oy - WALL, bw + WALL * 2, bh + WALL * 2, 18); ctx.fill();
+  ctx.fillStyle = '#eef1fb'; rr(G.ox, G.oy, bw, bh, 8); ctx.fill();
+  for (let y = 0; y < G.H; y++) for (let x = 0; x < G.W; x++) { ctx.fillStyle = (x + y) % 2 ? '#e3e8f7' : '#eef1fb'; ctx.fillRect(G.ox + x * c + 1, G.oy + y * c + 1, c - 2, c - 2); }
+  // 문
+  for (const d of G.doors) {
+    const col = PAL[d.c], v = d.side === 'L' || d.side === 'R';
+    const x = d.side === 'L' ? G.ox - WALL : d.side === 'R' ? G.ox + bw : G.ox + d.s * c;
+    const y = d.side === 'T' ? G.oy - WALL : d.side === 'B' ? G.oy + bh : G.oy + d.s * c;
+    const w = v ? WALL : d.n * c, h = v ? d.n * c : WALL;
+    ctx.fillStyle = shade(col, .75); rr(x, y + 3, w, h, 6); ctx.fill(); ctx.fillStyle = col; rr(x, y, w, h, 6); ctx.fill();
+    // 화살표
+    const p = doorXY(d), a = { L: Math.PI, R: 0, T: -Math.PI / 2, B: Math.PI / 2 }[d.side];
+    ctx.save(); ctx.translate(p.x + (d.side === 'L' ? -WALL / 2 : d.side === 'R' ? WALL / 2 : 0), p.y + (d.side === 'T' ? -WALL / 2 : d.side === 'B' ? WALL / 2 : 0)); ctx.rotate(a);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-3, -5); ctx.lineTo(-3, 5); ctx.fill(); ctx.restore();
+  }
+  // 블록 (끄는 블록은 살짝 들어 올림)
+  G.blocks.forEach((b, i) => { if (!b.out && !(G.drag && G.drag.i === i)) drawBlock(b, false); });
+  if (G.drag && !G.blocks[G.drag.i].out) drawBlock(G.blocks[G.drag.i], true);
+  G.blocks.forEach(b => { if (b.out && b.leave < 1) drawBlock(b, false); });
+  for (const f of G.fx) { ctx.globalAlpha = Math.min(1, f.t * 2); ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(f.x, f.y, 4, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
+  text('블록을 끌어서 같은 색 문으로!', 195, 600, 14, '#5a6894', 'center', 800);
+  text('블록 폭이 문보다 넓으면 못 나가요', 195, 622, 11.5, '#8a96c4', 'center', 700);
+  // 아래 도움 버튼(앱에선 광고)
+  [['⏱ 시간 +30초', 105], ['🔨 블록 하나 부수기', 285]].forEach(([s, x]) => { ctx.fillStyle = 'rgba(255,255,255,.7)'; rr(x - 82, 650, 164, 44, 16); ctx.fill(); text(s, x, 672, 13, '#2d3a66', 'center', 900); text('(앱: 광고 보고)', x, 702, 10.5, '#8a96c4', 'center', 700); });
+  if (G.state !== 'play') {
+    ctx.fillStyle = 'rgba(30,40,80,.5)'; ctx.fillRect(-OX, 0, innerWidth / SC, VH);
+    ctx.fillStyle = '#fff'; rr(55, 260, 280, 180, 24); ctx.fill();
+    if (G.state === 'win') { text('🎉 탈출 성공!', 195, 302, 26, '#3d8bff', 'center', 900); text(`${G.moves}번 움직여서 ${Math.ceil(G.time - G.timeLeft)}초 만에`, 195, 342, 13.5, '#5a6894', 'center', 800); text('눌러서 다음 단계 →', 195, 400, 15, '#3d8bff', 'center', 900); }
+    else { text('⏰ 시간 끝!', 195, 302, 26, '#ff5a6a', 'center', 900); text(`블록 ${G.left}개 남았어요`, 195, 342, 13.5, '#5a6894', 'center', 800); text('눌러서 다시 하기', 195, 400, 15, '#ff5a6a', 'center', 900); }
+  }
+}
+// 도움 버튼 (샘플에서는 바로 적용)
+cv.addEventListener('pointerdown', e => {
+  if (G.state !== 'play' || G.drag) return; const { x, y } = toLocal(e);
+  if (y > 650 && y < 694) {
+    if (Math.abs(x - 105) < 82) { G.timeLeft += 30; G.msg = '+30초'; }
+    else if (Math.abs(x - 285) < 82) { const i = G.blocks.findIndex(b => !b.out); if (i >= 0) { const b = G.blocks[i]; b.out = true; b.vx = 0; b.vy = -1; b.leave = .001; G.left--; if (!G.left) { G.state = 'win'; G.endT = 0; } } }
+  }
+});
+let last = performance.now();
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+if (q.has('test')) window.__be = { get G() { return G; }, gen, solve, load, occ, exitDoor, fits };
+</script>
+</body>
+</html>
