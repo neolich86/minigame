@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>픽셀 컨베이어 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#ffe9d6;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// ───────── 픽셀 컨베이어 (샘플) ─────────
+// 아래 줄에서 대포를 눌러 컨베이어에 올리면, 그림 둘레를 돌면서 바라보는 줄의 맨 앞 픽셀이 같은 색이면 쏜다.
+// 탄을 다 쓰면 사라지고, 한 바퀴 돌고도 남으면 대기칸(5칸)으로. 대기칸이 넘치면 실패, 그림을 다 지우면 성공.
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+let VW = 390, VH = 760, DPR = 1, SC = 1, OX = 0;
+function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; SC = Math.min(innerWidth / 390, innerHeight / 730); VH = innerHeight / SC; OX = (innerWidth / SC - VW) / 2; }
+addEventListener('resize', resize); resize();
+
+const PAL = { R: '#ff4d5e', G: '#3fbf5a', Y: '#ffd447', O: '#ff9a3c', W: '#f6f2ea', K: '#43395a', P: '#ff9ec4', B: '#4aa3ff' };
+const CNAME = { R: '빨강', G: '초록', Y: '노랑', O: '주황', W: '하양', K: '검정', P: '분홍', B: '파랑' };
+const LEVELS = [
+  { name: '딸기', art: [
+    '....GG.G....',
+    '.....GGG....',
+    '...GGGGGG...',
+    '..RRGGGGRR..',
+    '.RRRRRRRRRR.',
+    '.RYRRRYRRYR.',
+    '.RRRRRRRRRR.',
+    '..RRYRRRYR..',
+    '..RRRRRRRR..',
+    '...RRYRRR...',
+    '....RRRR....',
+    '.....RR.....'] },
+  { name: '고양이', art: [
+    '.O..........O.',
+    '.OO........OO.',
+    '.OOO......OOO.',
+    '.OOOOOOOOOOOO.',
+    'OOOOOOOOOOOOOO',
+    'OOOKKOOOOKKOOO',
+    'OOOKWOOOOKWOOO',
+    'OOOOOOOOOOOOOO',
+    'OWWWOOPPOOWWWO',
+    'OWWWWOOOOWWWWO',
+    '.OWWWWKKWWWWO.',
+    '..OWWWWWWWWO..',
+    '...OOOOOOOO...'] },
+  { name: '김밥', art: [
+    '....KKKKKK....',
+    '..KKWWWWWWKK..',
+    '.KWWWWWWWWWWK.',
+    '.KWWGGWWYYWWK.',
+    'KWWWGGWWYYWWWK',
+    'KWWWWWRRWWWWWK',
+    'KWWOOWRRWWGGWK',
+    'KWWOOWWWWWGGWK',
+    'KWWWWWYYWWWWWK',
+    'KWWWWWYYWWWWWK',
+    '.KWWRRWWWOOWK.',
+    '.KWWRRWWWOOWK.',
+    '..KKWWWWWWKK..',
+    '....KKKKKK....'] },
+  // 4단계: 겹겹이 둘러싼 무지개 사탕 (바깥 색을 먼저 지워야 안쪽이 드러남)
+  { name: '무지개 사탕', art: (() => { const N = 16, C = 'RRPPOOYYGGBBKKWW', out = []; for (let y = 0; y < N; y++) { let r = ''; for (let x = 0; x < N; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) + Math.min(Math.abs(x - 7.5), Math.abs(y - 7.5)) * .35; const k = Math.floor(d); r += k > 7 ? '.' : C[Math.min(15, 15 - k * 2)]; } out.push(r); } return out; })() },
+];
+const SPEED = 170, COLS = 3;
+// 단계별 난이도: noise=바깥 색부터 나오는 정도(클수록 뒤죽박죽), chunks=대포 한 개 탄 수, tray=대기칸, belt=컨베이어 동시 대포 수
+const DIFF = [
+  { noise: 1.5, chunks: [10, 10, 15, 20], tray: 5, belt: 5 },
+  { noise: 4, chunks: [15, 20, 20, 30], tray: 5, belt: 4 },
+  { noise: 9, chunks: [20, 30, 30, 40], tray: 4, belt: 4 },
+  { noise: 20, chunks: [20, 30, 40], tray: 4, belt: 3 },
+];
+// 판 배치
+const BOARD = { x: 195, y: 228, size: 236 }, M = 28; // 그림 영역(정사각) 가운데, 컨베이어까지 여백
+const BX0 = BOARD.x - BOARD.size / 2 - M, BX1 = BOARD.x + BOARD.size / 2 + M, BY0 = BOARD.y - BOARD.size / 2 - M, BY1 = BOARD.y + BOARD.size / 2 + M;
+const SW = BX1 - BX0, SH = BY1 - BY0, LOOP = 2 * (SW + SH);
+// 컨베이어 위 위치: 아래 가운데에서 출발 → 오른쪽 → 위로 → 왼쪽 → 아래로 → 아래 가운데
+function beltPos(s) {
+  s = ((s % LOOP) + LOOP) % LOOP; const half = SW / 2;
+  if (s < half) return { x: BOARD.x + s, y: BY1, side: 'B' };
+  s -= half; if (s < SH) return { x: BX1, y: BY1 - s, side: 'R' };
+  s -= SH; if (s < SW) return { x: BX1 - s, y: BY0, side: 'T' };
+  s -= SW; if (s < SH) return { x: BX0, y: BY0 + s, side: 'L' };
+  s -= SH; return { x: BX0 + s, y: BY1, side: 'B' };
+}
+
+let G;
+function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
+function load(li) {
+  const D = DIFF[Math.min(li, DIFF.length - 1)], L = LEVELS[li % LEVELS.length], H = L.art.length, W = Math.max(...L.art.map(r => r.length));
+  const cell = Math.floor(BOARD.size / Math.max(W, H));
+  const ox = BOARD.x - W * cell / 2, oy = BOARD.y - H * cell / 2;
+  const grid = L.art.map(r => [...r.padEnd(W, '.')].map(ch => ch === '.' ? null : ch));
+  // 색마다 픽셀 수 → 탄 묶음(대포)으로 나눔. 바깥에 많이 드러난 색이 앞쪽에 오게 섞음
+  const count = {}, depth = {};
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = grid[y][x]; if (!c) continue; count[c] = (count[c] || 0) + 1; const d = Math.min(x, y, W - 1 - x, H - 1 - y); depth[c] = (depth[c] || 0) + d; }
+  const guns = [];
+  for (const c in count) {
+    let n = count[c];
+    while (n > 0) { let take = Math.min(n, rnd(D.chunks)); if (n - take > 0 && n - take < 6) take = n; guns.push({ c, ammo: take, key: depth[c] / count[c] + Math.random() * D.noise }); n -= take; }
+  }
+  guns.sort((a, b) => a.key - b.key);
+  const cols = Array.from({ length: COLS }, () => []);
+  guns.forEach((g, i) => cols[i % COLS].push({ c: g.c, ammo: g.ammo }));
+  G = { li, name: L.name, W, H, cell, ox, oy, grid, total: Object.values(count).reduce((a, b) => a + b, 0), left: 0, cols, tray: Array(D.tray).fill(null), beltMax: D.belt, belt: [], shots: [], fx: [], pops: [], state: 'play', t: 0, msg: null, shake: 0, taps: 0 };
+  G.left = G.total;
+}
+load(+(q.get('lv') || 1) - 1);
+
+// ───────── 규칙 ─────────
+function launch(g) { // 대포를 컨베이어에 올림
+  if (G.belt.length >= G.beltMax) { say('컨베이어가 꽉 찼어요'); return false; }
+  if (G.belt.some(b => b.s < 52)) { say('잠깐만요, 앞 대포가 출발 중'); return false; }
+  G.belt.push({ c: g.c, ammo: g.ammo, s: 0, lane: null, pop: 0 }); G.taps++; return true;
+}
+function tapCol(i) { const col = G.cols[i]; if (!col.length || G.state !== 'play') return; if (launch(col[0])) col.shift(); }
+function tapTray(i) { const g = G.tray[i]; if (!g || G.state !== 'play') return; if (launch(g)) G.tray[i] = null; }
+function firstCell(side, idx) { // 그 줄에서 바깥쪽부터 처음 만나는 (아직 맞을 예정 아닌) 픽셀
+  const { W, H, grid } = G;
+  if (side === 'T') { for (let y = 0; y < H; y++) if (grid[y][idx]) return { x: idx, y }; }
+  if (side === 'B') { for (let y = H - 1; y >= 0; y--) if (grid[y][idx]) return { x: idx, y }; }
+  if (side === 'L') { for (let x = 0; x < W; x++) if (grid[idx][x]) return { x, y: idx }; }
+  if (side === 'R') { for (let x = W - 1; x >= 0; x--) if (grid[idx][x]) return { x, y: idx }; }
+  return null;
+}
+function update(dt) {
+  G.t += dt; G.shake = Math.max(0, G.shake - dt); if (G.msg) { G.msg.t -= dt; if (G.msg.t <= 0) G.msg = null; }
+  for (const p of G.pops) p.t -= dt; G.pops = G.pops.filter(p => p.t > 0);
+  for (const f of G.fx) { f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 300 * dt; } G.fx = G.fx.filter(f => f.t > 0);
+  // 총알
+  for (const s of G.shots) { s.t += dt; if (s.t >= s.dur && !s.done) { s.done = true; const c = G.grid[s.y]?.[s.x]; if (c) { G.grid[s.y][s.x] = null; G.left--; const p = cellXY(s.x, s.y); G.pops.push({ x: p.x, y: p.y, c, t: .25 }); for (let k = 0; k < 4; k++) G.fx.push({ x: p.x, y: p.y, vx: (Math.random() - .5) * 160, vy: -Math.random() * 140, c: PAL[c], t: .5 }); } } }
+  G.shots = G.shots.filter(s => !s.done);
+  if (G.state !== 'play') return;
+  // 컨베이어
+  for (const b of G.belt) {
+    b.s += SPEED * dt; b.pop = Math.max(0, b.pop - dt);
+    if (b.ammo <= 0) continue;
+    const p = beltPos(b.s);
+    let idx = -1;
+    if (p.side === 'T' || p.side === 'B') idx = Math.floor((p.x - G.ox) / G.cell); else idx = Math.floor((p.y - G.oy) / G.cell);
+    const max = p.side === 'T' || p.side === 'B' ? G.W : G.H;
+    const lane = idx >= 0 && idx < max ? p.side + idx : null;
+    if (lane && lane !== b.lane) {
+      b.lane = lane; const cell = firstCell(p.side, idx);
+      if (cell && G.grid[cell.y][cell.x] === b.c && !G.shots.some(s => s.x === cell.x && s.y === cell.y)) {
+        b.ammo--; b.pop = .12; const t = cellXY(cell.x, cell.y);
+        G.shots.push({ x: cell.x, y: cell.y, fx: p.x, fy: p.y, tx: t.x, ty: t.y, c: b.c, t: 0, dur: Math.hypot(t.x - p.x, t.y - p.y) / 900 });
+      }
+    } else if (!lane) b.lane = null;
+  }
+  // 탄을 다 쓴 대포는 사라지고, 한 바퀴 돈 대포는 대기칸으로
+  for (const b of G.belt) {
+    if (b.ammo <= 0 && !b.gone) { b.gone = true; const p = beltPos(b.s); for (let k = 0; k < 8; k++) G.fx.push({ x: p.x, y: p.y, vx: (Math.random() - .5) * 200, vy: -Math.random() * 180, c: PAL[b.c], t: .6 }); }
+    else if (b.s >= LOOP && !b.gone) {
+      b.gone = true; const i = G.tray.indexOf(null);
+      if (i < 0) { G.state = 'lose'; G.shake = .4; }
+      else G.tray[i] = { c: b.c, ammo: b.ammo, fly: .3 };
+    }
+  }
+  G.belt = G.belt.filter(b => !b.gone);
+  for (const t of G.tray) if (t && t.fly) t.fly = Math.max(0, t.fly - dt);
+  if (G.left <= 0 && !G.shots.length) { G.state = 'win'; G.winT = 0; }
+  // 대기칸이 꽉 찼는데 굴릴 대포가 없으면 경고
+  if (G.tray.every(Boolean) && !G.belt.length && G.state === 'play') say('대기칸이 꽉 찼어요! 한 바퀴만 더 돌면 끝나요');
+}
+const cellXY = (x, y) => ({ x: G.ox + (x + .5) * G.cell, y: G.oy + (y + .5) * G.cell });
+function say(s, t = 1.4) { if (!G.msg || G.msg.s !== s) G.msg = { s, t }; else G.msg.t = t; }
+
+// ───────── 화면 배치 ─────────
+const TRAY_Y = 446, SLOT = 58, COL_Y = 536, COL_W = 104;
+const trayXY = i => ({ x: 195 + (i - (G.tray.length - 1) / 2) * SLOT, y: TRAY_Y });
+const colX = i => 195 + (i - (COLS - 1) / 2) * (COL_W + 12);
+
+// ───────── 입력 ─────────
+cv.addEventListener('pointerdown', e => {
+  const x = e.clientX / SC - OX, y = e.clientY / SC;
+  if (G.state === 'win') { if (G.winT > .6) load(G.li + 1); return; }
+  if (G.state === 'lose') { load(G.li); return; }
+  if (y > 18 && y < 50 && x > 320) { load(G.li); return; } // 다시
+  for (let i = 0; i < G.tray.length; i++) { const p = trayXY(i); if (Math.abs(x - p.x) < SLOT / 2 && Math.abs(y - p.y) < 28) return tapTray(i); }
+  for (let i = 0; i < COLS; i++) if (Math.abs(x - colX(i)) < COL_W / 2 && y > COL_Y - 34 && y < COL_Y + 140) return tapCol(i);
+});
+
+// ───────── 그리기 ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; }
+// 대포: 동글동글한 통 + 안쪽을 보는 포신 + 남은 탄 수
+function drawGun(x, y, c, ammo, dir, scale = 1, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(scale, scale);
+  const col = PAL[c];
+  ctx.save(); ctx.rotate(dir); ctx.fillStyle = shade(col, .7); rr(-6, -24, 12, 16, 4); ctx.fill(); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 15, 16, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = shade(col, .78); rr(-17, -14, 34, 30, 11); ctx.fill();
+  ctx.fillStyle = col; rr(-17, -17, 34, 29, 11); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(-12, -14, 12, 6, 3); ctx.fill();
+  text(String(ammo), 0, -2, ammo >= 100 ? 12 : 14, c === 'W' || c === 'Y' ? '#43395a' : '#fff', 'center', 900);
+  ctx.restore();
+}
+const DIR = { B: 0, R: -Math.PI / 2, T: Math.PI, L: Math.PI / 2 }; // 포신이 그림 쪽을 향하도록
+function draw() {
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
+  const bg = ctx.createLinearGradient(0, 0, 0, VH); bg.addColorStop(0, '#ffe2c6'); bg.addColorStop(1, '#ffd0d8'); ctx.fillStyle = bg; ctx.fillRect(0, 0, innerWidth / SC, VH);
+  const sh = G.shake ? (Math.random() - .5) * 10 * G.shake : 0; ctx.translate(OX + sh, 0);
+  // 위 HUD
+  text(`${G.li + 1}단계 · ${G.name}`, 22, 34, 17, '#5b3b4f', 'left', 900);
+  const k = 1 - G.left / G.total; ctx.fillStyle = 'rgba(91,59,79,.15)'; rr(160, 27, 140, 14, 7); ctx.fill(); ctx.fillStyle = '#ff6f91'; rr(160, 27, Math.max(14, 140 * k), 14, 7); ctx.fill();
+  text(`${Math.round(k * 100)}%`, 230, 34, 10.5, '#fff', 'center', 900, 'rgba(91,59,79,.35)');
+  ctx.fillStyle = '#fff'; rr(326, 18, 48, 32, 12); ctx.fill(); text('↻', 350, 34, 20, '#5b3b4f', 'center', 900);
+  // 컨베이어
+  ctx.fillStyle = '#7c6a8a'; rr(BX0 - 24, BY0 - 24, SW + 48, SH + 48, 30); ctx.fill();
+  ctx.fillStyle = '#5f4f6e'; rr(BX0 - 20, BY0 - 20, SW + 40, SH + 40, 26); ctx.fill();
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 2; ctx.setLineDash([6, 12]); ctx.lineDashOffset = -G.t * SPEED; rr(BX0, BY0, SW, SH, 8); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = '#d8cde0'; rr(BX0 + 18, BY0 + 18, SW - 36, SH - 36, 14); ctx.fill();
+  // 출발점 표시
+  ctx.fillStyle = '#ffd447'; ctx.beginPath(); ctx.moveTo(BOARD.x - 7, BY1 + 18); ctx.lineTo(BOARD.x + 7, BY1 + 18); ctx.lineTo(BOARD.x, BY1 + 26); ctx.fill();
+  // 그림 (모눈)
+  for (let y = 0; y < G.H; y++) for (let x = 0; x < G.W; x++) {
+    const c = G.grid[y][x], px = G.ox + x * G.cell, py = G.oy + y * G.cell;
+    if (!c) { ctx.fillStyle = (x + y) % 2 ? 'rgba(91,59,79,.05)' : 'rgba(91,59,79,.10)'; ctx.fillRect(px, py, G.cell, G.cell); continue; }
+    ctx.fillStyle = PAL[c]; rr(px + 1, py + 1, G.cell - 2, G.cell - 2, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(px + 3, py + 3, G.cell * .35, 2.5);
+  }
+  for (const p of G.pops) { const s = G.cell * (1 + (1 - p.t / .25) * .6); ctx.globalAlpha = p.t / .25; ctx.fillStyle = PAL[p.c]; rr(p.x - s / 2, p.y - s / 2, s, s, 4); ctx.fill(); ctx.globalAlpha = 1; }
+  // 총알
+  for (const s of G.shots) { const k2 = Math.min(1, s.t / s.dur), x = s.fx + (s.tx - s.fx) * k2, y = s.fy + (s.ty - s.fy) * k2; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.fillStyle = PAL[s.c]; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); }
+  // 컨베이어 위 대포
+  for (const b of G.belt) { const p = beltPos(b.s); drawGun(p.x, p.y, b.c, b.ammo, DIR[p.side], 1 + b.pop * 1.5); }
+  for (const f of G.fx) { ctx.globalAlpha = Math.min(1, f.t * 2); ctx.fillStyle = f.c; ctx.fillRect(f.x - 3, f.y - 3, 6, 6); } ctx.globalAlpha = 1;
+  // 대기칸
+  text(`대기칸 ${G.tray.filter(Boolean).length}/${G.tray.length}`, 22, TRAY_Y - 36, 12, '#7a5a6e', 'left', 900);
+  text(`컨베이어 ${G.belt.length}/${G.beltMax}`, 368, TRAY_Y - 36, 12, '#7a5a6e', 'right', 900);
+  for (let i = 0; i < G.tray.length; i++) { const p = trayXY(i), t = G.tray[i];
+    ctx.fillStyle = 'rgba(255,255,255,.65)'; rr(p.x - 25, p.y - 25, 50, 50, 14); ctx.fill();
+    if (!t) { ctx.strokeStyle = 'rgba(91,59,79,.18)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; rr(p.x - 21, p.y - 21, 42, 42, 11); ctx.stroke(); ctx.setLineDash([]); }
+    else drawGun(p.x, p.y + 2, t.c, t.ammo, 0, 1 - t.fly);
+  }
+  const full = G.tray.filter(Boolean).length;
+  const TN = G.tray.length; if (full >= TN - 1 && G.state === 'play') { ctx.strokeStyle = `rgba(255,80,90,${.5 + Math.sin(G.t * 8) * .3})`; ctx.lineWidth = 3; rr(195 - TN * SLOT / 2 - 4, TRAY_Y - 30, TN * SLOT + 8, 60, 16); ctx.stroke(); }
+  // 대포 줄 (맨 앞만 누를 수 있음)
+  for (let i = 0; i < COLS; i++) { const x = colX(i), col = G.cols[i];
+    ctx.fillStyle = 'rgba(255,255,255,.45)'; rr(x - COL_W / 2, COL_Y - 34, COL_W, 172, 18); ctx.fill();
+    col.slice(0, 3).forEach((g, j) => drawGun(x, COL_Y + j * 50, g.c, g.ammo, 0, j ? .86 : 1.12, j ? .55 : 1));
+    if (!col.length) text('비었음', x, COL_Y + 40, 12, '#b49aab', 'center', 800);
+    else if (col.length > 3) text(`+${col.length - 3}`, x, COL_Y + 126, 11, '#9a7a8e', 'center', 900);
+  }
+  text('맨 앞 대포를 눌러 컨베이어에 올려요', 195, COL_Y + 160, 11.5, '#9a7a8e', 'center', 800);
+  if (G.msg) text(G.msg.s, 195, BOARD.y, 16, '#fff', 'center', 900, '#5b3b4f');
+  // 결과
+  if (G.state !== 'play') {
+    if (G.state === 'win') G.winT = (G.winT || 0) + 1 / 60;
+    ctx.fillStyle = 'rgba(60,30,50,.55)'; ctx.fillRect(-OX, 0, innerWidth / SC, VH);
+    ctx.fillStyle = '#fff'; rr(55, 250, 280, 190, 24); ctx.fill();
+    if (G.state === 'win') { text('🎉 완성!', 195, 292, 28, '#ff6f91', 'center', 900); text(`${G.name} 그림을 다 지웠어요`, 195, 332, 14, '#5b3b4f', 'center', 800); text(`대포 ${G.taps}번 출발`, 195, 356, 12, '#9a7a8e', 'center', 700); text('눌러서 다음 단계 →', 195, 400, 15, '#ff6f91', 'center', 900); }
+    else { text('😵 대기칸이 넘쳤어요', 195, 292, 22, '#5b3b4f', 'center', 900); text(`남은 픽셀 ${G.left}개`, 195, 330, 14, '#9a7a8e', 'center', 800); text('(앱에서는 광고 보고 대기칸 +1로 이어하기)', 195, 356, 11, '#b49aab', 'center', 700); text('눌러서 다시 하기', 195, 400, 15, '#ff6f91', 'center', 900); }
+  }
+}
+let last = performance.now();
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!window.__pcPause) update(dt); draw(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+if (q.has('test')) window.__pc = { get G() { return G; }, update, tapCol, tapTray, load, beltPos, firstCell };
+</script>
+</body>
+</html>
