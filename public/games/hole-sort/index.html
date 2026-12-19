@@ -14,8 +14,8 @@ html,body{margin:0;height:100%;background:#bfe6d8;overflow:hidden;touch-action:n
 .pill{background:#fff;border-radius:16px;padding:6px 12px;font-weight:900;color:#244a5a;font-size:15px;box-shadow:0 2px 0 rgba(0,0,0,.08)}
 .pill.warn{background:#ff5a6a;color:#fff}
 #re{border:0;background:#fff;border-radius:12px;width:40px;height:34px;font-size:18px;font-weight:900;color:#244a5a}
-.box{width:100px;height:58px;border-radius:14px;background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;transition:transform .25s}
-.box .lid{width:84px;height:12px;border-radius:6px}
+.box{width:100px;height:66px;border-radius:14px;background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;transition:transform .25s}
+.box .ic{width:34px;height:34px;object-fit:contain;margin-top:-4px}
 .box .slots{display:flex;gap:6px}
 .box .s{width:18px;height:18px;border-radius:50%;background:#e7eef0;box-shadow:inset 0 2px 0 rgba(0,0,0,.08)}
 .box.done{transform:scale(1.15) translateY(-6px);opacity:0}
@@ -23,7 +23,7 @@ html,body{margin:0;height:100%;background:#bfe6d8;overflow:hidden;touch-action:n
 #trayW{margin-top:8px;text-align:center}
 #trayL{font-size:11.5px;font-weight:800;color:#3d6b77;margin-bottom:3px}
 #tray{display:inline-flex;gap:5px;background:rgba(255,255,255,.55);padding:6px 8px;border-radius:14px}
-#tray .t{width:26px;height:26px;border-radius:8px;background:rgba(36,74,90,.08)}
+#tray .t{width:30px;height:30px;border-radius:9px;background:rgba(36,74,90,.08);display:flex;align-items:center;justify-content:center}#tray .t img{width:28px;height:28px;object-fit:contain}
 #tray.warn{background:rgba(255,90,106,.35)}
 #foot{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 10px);text-align:center;color:#2f5f6b;font-weight:800;font-size:12.5px;pointer-events:none}
 #helps{display:flex;justify-content:center;gap:10px;margin-bottom:6px;pointer-events:auto}
@@ -46,38 +46,45 @@ html,body{margin:0;height:100%;background:#bfe6d8;overflow:hidden;touch-action:n
   <div class="row" id="boxes"></div>
   <div id="trayW"><div id="trayL">보관함 (꽉 차면 실패)</div><div id="tray"></div></div>
 </div>
-<div id="foot"><div id="helps"><button id="hT">⏱ +20초<small>(앱: 광고)</small></button><button id="hS">📦 보관함 +2<small>(앱: 광고)</small></button></div>구멍을 끌어서 위 상자 색에 맞는 물건만 쏙!</div>
+<div id="foot"><div id="helps"><button id="hT">⏱ +20초<small>(앱: 광고)</small></button><button id="hS">📦 보관함 +2<small>(앱: 광고)</small></button></div>구멍을 끌어서 위 상자에 맞는 음식만 쏙!</div>
 <div id="toast"></div>
 <div id="ov"><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><div id="ovB"></div></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 // ───────── 쏙쏙 구멍 정리 (샘플) ─────────
 // 구멍을 끌고 다니며 물건을 삼킨다. 삼킨 물건은 위쪽 주문 상자(같은 색 3개)에 들어가고,
 // 맞는 상자가 없으면 보관함으로. 보관함이 꽉 차면 실패. 상자를 채울수록 구멍이 커져 큰 물건도 먹을 수 있다.
 const q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
-const COLORS = { R: 0xff5a6a, B: 0x3d8bff, G: 0x35c46a, Y: 0xffc93c, P: 0xb066ff, O: 0xff8f3a };
+const COLORS = { R: 0xff5a6a, B: 0xff8fc8, G: 0x35c46a, Y: 0xffc93c, P: 0xb066ff, O: 0xff8f3a };
+// 종류마다 음식 하나 (Kenney Food Kit, CC0)
+const FOOD = { R: 'apple', Y: 'banana', G: 'broccoli', O: 'orange', P: 'grapes', B: 'donut-sprinkles' };
+const MODELS = {};
 const CSS = c => '#' + COLORS[c].toString(16).padStart(6, '0');
 const LV = [
   { colors: 'RBGY', per: 6, time: 90, tray: 6, open: 3 },
   { colors: 'RBGYP', per: 6, time: 100, tray: 5, open: 2 },
   { colors: 'RBGYPO', per: 9, time: 130, tray: 3, open: 2 },
 ];
-const BW = 9, BH = 13; // 판 크기 (x: -4.5~4.5, z: -6.5~6.5)
+const BW = 7.6, BH = 11; // 판 크기
 
 // ───────── 3D 장면 ─────────
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0xbfe6d8);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd9c4);
 const camera = new THREE.PerspectiveCamera(42, 1, .1, 100);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa99, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-4, 12, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 9, bottom: -9 }); scene.add(sun);
 // 판 테두리
-const wallMat = new THREE.MeshStandardMaterial({ color: 0x7cc7b0, roughness: .8 });
+const wood = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#c98a4b'; x.fillRect(0, 0, 256, 64); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(110,60,20,${.08 + Math.random() * .12})`; x.lineWidth = 1 + Math.random() * 2; x.beginPath(); const y = Math.random() * 64; x.moveTo(0, y); x.bezierCurveTo(80, y + 6, 170, y - 6, 256, y + 3); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+const wallMat = new THREE.MeshStandardMaterial({ map: wood, roughness: .7 });
 [[0, -BH / 2 - .25, BW + 1, .5], [0, BH / 2 + .25, BW + 1, .5], [-BW / 2 - .25, 0, .5, BH], [BW / 2 + .25, 0, .5, BH]].forEach(([x, z, w, d]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .6, d), wallMat); m.position.set(x, .3, z); m.castShadow = m.receiveShadow = true; scene.add(m); });
 // 바닥(구멍 뚫린 판) — 구멍이 움직일 때마다 다시 만든다
-const groundMat = new THREE.MeshStandardMaterial({ color: 0xf3efe2, roughness: .9 });
+const cloth = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#fff8ee'; x.fillRect(0, 0, 256, 256); x.fillStyle = 'rgba(235,80,90,.45)'; for (let i = 0; i < 4; i++) { x.fillRect(i * 64, 0, 32, 256); x.fillRect(0, i * 64, 256, 32); } x.fillStyle = 'rgba(200,50,60,.35)'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) x.fillRect(i * 64, j * 64, 32, 32);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(.42, .42); t.anisotropy = 4; return t; })();
+const groundMat = new THREE.MeshStandardMaterial({ map: cloth, roughness: .95 });
 let ground = null;
 function buildGround() {
   const s = new THREE.Shape(); s.moveTo(-BW / 2, -BH / 2); s.lineTo(BW / 2, -BH / 2); s.lineTo(BW / 2, BH / 2); s.lineTo(-BW / 2, BH / 2); s.lineTo(-BW / 2, -BH / 2);
@@ -113,16 +120,15 @@ function load(li) {
   // 크기: 작은 것 위주, 큰 것은 상자를 몇 개 채워 구멍이 커져야 먹힘
   for (const c of L.colors) for (let k = 0; k < L.per; k++) {
     const roll = Math.random(), s = roll < .55 ? .5 : roll < .85 ? .8 : 1.3;
-    let x, z, tries = 0; do { x = (Math.random() - .5) * (BW - 1.2); z = (Math.random() - .5) * (BH - 1.2); tries++; } while (tries < 80 && (items.some(o => Math.hypot(o.x - x, o.z - z) < (o.s + s) * .55) || Math.hypot(x, z - 3.5) < 1.4));
-    const mesh = new THREE.Mesh(itemGeo(c, s), mats[c]); mesh.castShadow = true;
-    const it = { c, s, x, z, y: 0, vy: 0, fall: 0, mesh, spin: Math.random() * 6 };
-    it.h = c === 'P' ? s * .3 : s * .45; if (c === 'P') mesh.rotation.x = Math.PI / 2;
+    let x, z, tries = 0; do { x = (Math.random() - .5) * (BW - 1.2); z = (Math.random() - .5) * (BH - 1.2); tries++; } while (tries < 80 && (items.some(o => Math.hypot(o.x - x, o.z - z) < (o.s + s) * .55) || Math.hypot(x, z - 3) < 1.3));
+    const M = MODELS[c], mesh = M.scene.clone(true); mesh.scale.setScalar(s / M.foot);
+    const it = { c, s, x, z, y: 0, vy: 0, fall: 0, mesh, spin: Math.random() * 6, h: 0 };
     mesh.position.set(x, it.h, z); mesh.rotation.y = it.spin; scene.add(mesh); items.push(it);
   }
   // 주문 상자: 색마다 (개수/3)개, 순서는 섞음
   for (const c of L.colors) for (let k = 0; k < L.per / 3; k++) boxes.push({ c, n: 0 });
   for (let i = boxes.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [boxes[i], boxes[j]] = [boxes[j], boxes[i]]; }
-  G = { li, items, queue: boxes, active: [], tray: [], trayMax: L.tray, hole: { x: 0, z: 3.5, r: .55, tr: .55 }, time: L.time, left: L.time, state: 'play', eaten: 0, total: items.length };
+  G = { li, items, queue: boxes, active: [], tray: [], trayMax: L.tray, hole: { x: 0, z: 3, r: .55, tr: .55 }, time: L.time, left: L.time, state: 'play', eaten: 0, total: items.length };
   for (let i = 0; i < L.open; i++) G.active.push(G.queue.shift() || null);
   buildGround(); renderHUD(); $('ov').style.display = 'none'; $('lvl').textContent = `${li + 1}단계`;
 }
@@ -151,8 +157,8 @@ function lose(why) { if (G.state !== 'play') return; G.state = 'lose'; showOv('�
 function showOv(t, p, btns) { $('ovT').textContent = t; $('ovP').textContent = p; const b = $('ovB'); b.innerHTML = ''; btns.forEach(([s, f, cls]) => { const e = document.createElement('button'); e.textContent = s; if (cls) e.className = cls; e.onclick = f; b.appendChild(e); }); $('ov').style.display = 'flex'; }
 let toastT = 0; function toast(s) { const t = $('toast'); t.textContent = s; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 900); }
 function renderHUD() {
-  $('boxes').innerHTML = G.active.map(b => !b ? '<div class="box empty"></div>' : `<div class="box${b.done ? ' done' : ''}"><div class="lid" style="background:${CSS(b.c)}"></div><div class="slots">${[0, 1, 2].map(i => `<div class="s" style="${i < b.n ? `background:${CSS(b.c)}` : ''}"></div>`).join('')}</div></div>`).join('');
-  $('tray').innerHTML = Array.from({ length: G.trayMax }, (_, i) => `<div class="t" style="${G.tray[i] ? `background:${CSS(G.tray[i])}` : ''}"></div>`).join('');
+  $('boxes').innerHTML = G.active.map(b => !b ? '<div class="box empty"></div>' : `<div class="box${b.done ? ' done' : ''}"><img class="ic" src="/games/hole-sort/a/icons/${FOOD[b.c]}.png" alt=""><div class="slots">${[0, 1, 2].map(i => `<div class="s" style="${i < b.n ? `background:${CSS(b.c)}` : ''}"></div>`).join('')}</div></div>`).join('');
+  $('tray').innerHTML = Array.from({ length: G.trayMax }, (_, i) => `<div class="t">${G.tray[i] ? `<img src="/games/hole-sort/a/icons/${FOOD[G.tray[i]]}.png" alt="">` : ''}</div>`).join('');
   $('tray').classList.toggle('warn', G.tray.length >= G.trayMax - 1);
   $('trayL').textContent = `보관함 ${G.tray.length}/${G.trayMax} (꽉 차면 실패)`;
 }
@@ -180,7 +186,7 @@ function step(dt) {
     if (it.fall) { // 구멍으로 빨려 들어감
       it.fall += dt; it.vy -= 22 * dt; it.y += it.vy * dt; it.x += (h.x - it.x) * Math.min(1, dt * 8); it.z += (h.z - it.z) * Math.min(1, dt * 8);
       m.position.set(it.x, it.h + it.y, it.z); m.rotation.x += dt * 6; m.rotation.z += dt * 4;
-      if (it.fall > 1.2 && m.visible) m.visible = false; continue;
+      if ((it.fall > 1.2 || it.y < -1.4) && m.visible) m.visible = false; continue; // 판 아래로 삐져나와 보이지 않게
     }
     const d = Math.hypot(it.x - h.x, it.z - h.z);
     if (G.state === 'play' && it.s * .5 < h.r * .92 && d < h.r - it.s * .18) { it.fall = .001; it.vy = 0; swallow(it.c); continue; }
@@ -204,7 +210,13 @@ function resize() {
   camera.position.set(0, dist * .86, dist * .52 + 1.2); camera.lookAt(0, 0, -1.3); camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-load(+(q.get('lv') || 1) - 1);
+const loader = new GLTFLoader(); let pending = Object.keys(FOOD).length;
+for (const c in FOOD) loader.load(`/games/hole-sort/a/${FOOD[c]}.glb`, g => {
+  g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const box = new THREE.Box3().setFromObject(g.scene), sz = box.getSize(new THREE.Vector3());
+  MODELS[c] = { scene: g.scene, foot: Math.sqrt(sz.x * sz.z) * 1.1 }; // 길쭉한 음식(바나나)도 너무 작아지지 않게
+  if (--pending === 0) load(+(q.get('lv') || 1) - 1);
+});
 let last = performance.now();
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!window.__ahPause) step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);

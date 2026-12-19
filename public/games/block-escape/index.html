@@ -6,23 +6,42 @@
 <title>색 블록 탈출 (샘플)</title>
 <meta name="robots" content="noindex">
 <style>
-html,body{margin:0;height:100%;background:#cfe8ff;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
-canvas{display:block;width:100%;height:100%}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;background:linear-gradient(#9fd3ff,#d9c8ff)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 0;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.pill{background:#fff;border-radius:18px;padding:7px 14px;font-weight:900;color:#2d3a66;font-size:16px;box-shadow:0 3px 0 rgba(45,58,102,.18)}
+.pill.warn{background:#ff5a6a;color:#fff}
+#re{pointer-events:auto;border:0;background:#fff;border-radius:14px;width:44px;height:38px;font-size:19px;font-weight:900;color:#2d3a66;box-shadow:0 3px 0 rgba(45,58,102,.18)}
+#left{position:fixed;left:16px;top:calc(env(safe-area-inset-top) + 56px);font-weight:800;color:#3d4a7a;font-size:13px}
+#foot{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);text-align:center;color:#3d4a7a;font-weight:800;font-size:13px;pointer-events:none}
+#helps{display:flex;justify-content:center;gap:12px;margin-top:8px;pointer-events:auto}
+#helps button{border:0;border-radius:16px;background:#fff;color:#2d3a66;font-weight:900;font-size:14px;padding:10px 16px;box-shadow:0 3px 0 rgba(45,58,102,.18)}
+#helps small{display:block;font-size:10px;color:#8a96c4;font-weight:700}
+#helps button.on{background:#ffc93c}
+#ov{position:fixed;inset:0;background:rgba(30,40,80,.5);display:none;align-items:center;justify-content:center}
+#ov .card{background:#fff;border-radius:26px;padding:26px 30px;text-align:center;min-width:250px}
+#ov h2{margin:0 0 8px;font-size:26px;color:#3d8bff}
+#ov p{margin:4px 0 16px;color:#5a6894;font-weight:700}
+#ov button{border:0;border-radius:14px;background:#3d8bff;color:#fff;font-weight:900;font-size:15px;padding:12px 18px;margin:4px}
+#ov button.sub{background:#e7ecf7;color:#2d3a66}
 </style>
+<script type="importmap">{"imports":{"three":"/games/wizard/vendor/three.module.min.js","three/addons/":"/games/wizard/vendor/jsm/"}}</script>
 </head>
 <body>
-<canvas id="c"></canvas>
-<script>
-'use strict';
-// ───────── 색 블록 탈출 (샘플) ─────────
+<canvas id="gl"></canvas>
+<div id="hud"><span class="pill" id="lvl">1단계</span><span class="pill" id="tm">⏱ 1:30</span><button id="re">↻</button></div>
+<div id="left">남은 블록 0</div>
+<div id="foot">블록을 끌어서 같은 색 문으로! · 블록 폭이 문보다 넓으면 못 나가요<div id="helps"><button id="hT">⏱ 시간 +30초<small>(앱: 광고)</small></button><button id="hH">🔨 블록 하나 부수기<small>(앱: 광고)</small></button></div></div>
+<div id="ov"><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><div id="ovB"></div></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/GLTFLoader.js';
+// ───────── 색 블록 탈출 (샘플, 3D) ─────────
 // 블록을 끌어서 미끄러뜨리고, 같은 색 문에 붙이면 빠져나간다. 블록 폭이 문보다 넓으면 못 나감.
 // 판은 매번 새로 만들고, 컴퓨터가 미리 풀어 본 '깰 수 있는 판'만 낸다.
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+// 3D 블록: Kenney Brick Kit (CC0)
 const q = new URLSearchParams(location.search);
-let VW = 390, VH = 760, DPR = 1, SC = 1, OX = 0;
-function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; SC = Math.min(innerWidth / 390, innerHeight / 730); VH = innerHeight / SC; OX = (innerWidth / SC - VW) / 2; }
-addEventListener('resize', resize); resize();
-
+const $ = id => document.getElementById(id);
 const PAL = { R: '#ff5a6a', B: '#3d8bff', G: '#35c46a', Y: '#ffc93c', P: '#b066ff', O: '#ff8f3a' };
 const SHAPES = [
   [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [0, 1], [1, 1]],
@@ -96,156 +115,144 @@ function gen(li) {
   return null;
 }
 
+
+// ───────── 3D 장면 ─────────
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, .1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a96c4, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-5, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005;
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 }); scene.add(sun);
+const BRICK = { geo: null, plate: null };
+const S = 1 / .08; // 브릭 1칸(0.08) → 1
+const mats = {}; for (const c in PAL) mats[c] = new THREE.MeshStandardMaterial({ color: new THREE.Color(PAL[c]), roughness: .35, metalness: 0 });
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x7d89c2, roughness: .5 });
+const floorMat = new THREE.MeshStandardMaterial({ color: 0xeef1fb, roughness: .7 });
+const board = new THREE.Group(); scene.add(board);
+
 let G;
 function load(li) {
   const lv = gen(li) || gen(li);
-  const cell = Math.floor(Math.min(320 / lv.W, 430 / lv.H));
-  G = { li, ...lv, cell, ox: 195 - lv.W * cell / 2, oy: 118 + (430 - lv.H * cell) / 2, left: lv.blocks.length, timeLeft: lv.time, state: 'play', t: 0, drag: null, fx: [], moves: 0, msg: null, bump: 0 };
-  G.blocks.forEach(b => { b.dx = b.x; b.dy = b.y; b.out = false; b.leave = 0; });
+  G = { li, ...lv, left: lv.blocks.length, timeLeft: lv.time, state: 'play', t: 0, drag: null, moves: 0, hammer: false };
+  G.blocks.forEach(b => { b.dx = b.x; b.dy = b.y; b.out = false; b.leave = 0; b.lift = 0; });
+  buildBoard(); fitCamera();
+  $('lvl').textContent = `${li + 1}단계`; $('ov').style.display = 'none'; hud();
 }
-load(+(q.get('lv') || 1) - 1);
+// 판: 바닥 판(plate), 벽(회색 브릭), 문(색 plate + 화살표), 블록(색 브릭 묶음)
+function inst(geo, mat, list, colorOf) {
+  const m = new THREE.InstancedMesh(geo, mat, list.length); const o = new THREE.Object3D();
+  list.forEach((p, i) => { o.position.set(p[0], p[1], p[2]); o.scale.set(S * (p[3] || 1), S * (p[4] || 1), S * (p[5] || 1)); o.rotation.y = p[6] || 0; o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (colorOf) m.setColorAt(i, colorOf(i)); });
+  m.castShadow = true; m.receiveShadow = true; return m;
+}
+const wx = x => x - G.W / 2 + .5, wz = y => y - G.H / 2 + .5; // 칸 → 월드 좌표
+function buildBoard() {
+  while (board.children.length) board.remove(board.children[0]);
+  const floor = []; for (let y = 0; y < G.H; y++) for (let x = 0; x < G.W; x++) floor.push([wx(x), -.62, wz(y), .98, 1, .98]);
+  const tint = new THREE.Color(); board.add(inst(BRICK.plate, floorMat, floor, i => tint.set((i % G.W + Math.floor(i / G.W)) % 2 ? 0xdfe5f7 : 0xffffff).clone()));
+  // 벽: 문 자리는 비움
+  const doorAt = (side, i) => G.doors.find(d => d.side === side && i >= d.s && i < d.s + d.n);
+  const wall = [];
+  for (let x = -1; x <= G.W; x++) for (const [side, y] of [['T', -1], ['B', G.H]]) if (x < 0 || x >= G.W || !doorAt(side, x)) wall.push([wx(x), -.62, wz(y), 1, .75, 1]);
+  for (let y = 0; y < G.H; y++) for (const [side, x] of [['L', -1], ['R', G.W]]) if (!doorAt(side, y)) wall.push([wx(x), -.62, wz(y), 1, .75, 1]);
+  board.add(inst(BRICK.geo, wallMat, wall));
+  for (const d of G.doors) { // 문: 낮은 색 판 + 흰 화살표
+    const cells = []; for (let i = d.s; i < d.s + d.n; i++) { const x = d.side === 'L' ? -1 : d.side === 'R' ? G.W : i, y = d.side === 'T' ? -1 : d.side === 'B' ? G.H : i; cells.push([wx(x), -.62, wz(y), 1, 1, 1]); }
+    board.add(inst(BRICK.plate, mats[d.c], cells));
+    const mid = d.s + d.n / 2 - .5, ax = d.side === 'L' ? -1 : d.side === 'R' ? G.W : mid, ay = d.side === 'T' ? -1 : d.side === 'B' ? G.H : mid;
+    const arrow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(.32, 0), new THREE.Vector2(-.18, -.28), new THREE.Vector2(-.18, .28)])), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    arrow.rotation.x = -Math.PI / 2; arrow.rotation.z = { R: 0, L: Math.PI, T: Math.PI / 2, B: -Math.PI / 2 }[d.side]; arrow.position.set(wx(ax), .02, wz(ay)); board.add(arrow);
+  }
+  for (const b of G.blocks) { // 블록: 칸마다 브릭 하나 (살짝 작게 → 블록 사이 틈)
+    const g = new THREE.Group(); for (const [cx, cy] of b.cells) { const m = new THREE.Mesh(BRICK.geo, mats[b.c]); m.scale.set(S * .97, S * .8, S * .97); m.position.set(cx, 0, cy); m.castShadow = m.receiveShadow = true; g.add(m); }
+    b.g = g; board.add(g);
+  }
+}
+function fitCamera() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  if (!G) return;
+  const span = Math.max((G.H + 2) * 1.05, (G.W + 2) / camera.aspect * 1.12), dist = span / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.08;
+  camera.position.set(0, dist * .9, dist * .44); camera.lookAt(0, 0, .35); camera.updateProjectionMatrix();
+}
+addEventListener('resize', fitCamera);
 
-// ───────── 입력: 블록을 손가락 쪽으로 한 칸씩 밀기 ─────────
-const toLocal = e => ({ x: e.clientX / SC - OX, y: e.clientY / SC });
-function cellAt(x, y) { return { cx: Math.floor((x - G.ox) / G.cell), cy: Math.floor((y - G.oy) / G.cell) }; }
-cv.addEventListener('pointerdown', e => {
-  const { x, y } = toLocal(e);
-  if (G.state !== 'play') { if (G.state === 'win' && G.endT > .5) load(G.li + 1); else if (G.state === 'lose') load(G.li); return; }
-  if (y < 64 && x > 320) { load(G.li); return; }
-  const { cx, cy } = cellAt(x, y), g = occ(G.blocks, G.W, G.H);
-  const i = cx >= 0 && cy >= 0 && cx < G.W && cy < G.H ? g[cy][cx] : -1;
-  if (i < 0) return;
-  const b = G.blocks[i]; G.drag = { i, gx: cx - b.x, gy: cy - b.y, moved: false }; cv.setPointerCapture(e.pointerId);
+// ───────── 입력: 손가락 위치(바닥 칸)로 블록을 한 칸씩 밀기 ─────────
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
+function cellF(e) { v2.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(v2, camera); if (!ray.ray.intersectPlane(plane, hit)) return null; return { fx: hit.x + G.W / 2 - .5, fy: hit.z + G.H / 2 - .5 }; }
+function pickBlock(e) { // 브릭을 직접 맞히고, 못 맞히면 바닥 칸으로
+  v2.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(v2, camera);
+  const meshes = G.blocks.filter(b => !b.out).flatMap(b => b.g.children.map(m => (m.userData.b = b, m)));
+  const h = ray.intersectObjects(meshes, false)[0]; if (h) return G.blocks.indexOf(h.object.userData.b);
+  const c = cellF(e); if (!c) return -1; const cx = Math.round(c.fx), cy = Math.round(c.fy);
+  if (cx < 0 || cy < 0 || cx >= G.W || cy >= G.H) return -1; return occ(G.blocks, G.W, G.H)[cy][cx];
+}
+$('gl').addEventListener('pointerdown', e => {
+  if (G.state !== 'play') return;
+  const i = pickBlock(e); if (i < 0) return; const b = G.blocks[i], c = cellF(e);
+  if (G.hammer) { G.hammer = false; $('hH').classList.remove('on'); smash(b); return; }
+  G.drag = { i, gx: c.fx - b.x, gy: c.fy - b.y, moved: false }; $('gl').setPointerCapture(e.pointerId);
 });
-cv.addEventListener('pointermove', e => {
-  const d = G.drag; if (!d || G.state !== 'play') return; const { x, y } = toLocal(e);
-  const b = G.blocks[d.i]; if (b.out) return;
-  const tx = Math.round((x - G.ox) / G.cell - .5 - d.gx), ty = Math.round((y - G.oy) / G.cell - .5 - d.gy);
-  const gg = occ(G.blocks, G.W, G.H, d.i);
+$('gl').addEventListener('pointermove', e => {
+  const d = G.drag; if (!d || G.state !== 'play') return; const b = G.blocks[d.i]; if (b.out) return; const c = cellF(e); if (!c) return;
+  const tx = Math.round(c.fx - d.gx), ty = Math.round(c.fy - d.gy), gg = occ(G.blocks, G.W, G.H, d.i);
   for (let step = 0; step < 20 && (b.x !== tx || b.y !== ty); step++) {
     const sx = Math.sign(tx - b.x), sy = Math.sign(ty - b.y);
-    // 먼저 더 많이 벌어진 쪽으로, 막히면 다른 쪽으로
     const order = Math.abs(tx - b.x) >= Math.abs(ty - b.y) ? [[sx, 0], [0, sy]] : [[0, sy], [sx, 0]];
     let moved = false;
     for (const [mx, my] of order) if ((mx || my) && fits(b, b.x + mx, b.y + my, gg, G.W, G.H)) { b.x += mx; b.y += my; moved = true; d.moved = true; break; }
-    if (!moved) { // 문 쪽으로 밀었는데 같은 색 문이면 빠져나감
-      const door = exitDoor(b, b.x, b.y, G.doors, gg, G.W, G.H);
-      const push = { L: tx < b.x, R: tx > b.x, T: ty < b.y, B: ty > b.y };
-      if (door && push[door.side]) leave(b, door);
-      break;
-    }
+    if (!moved) { const door = exitDoor(b, b.x, b.y, G.doors, gg, G.W, G.H); const push = { L: tx < b.x, R: tx > b.x, T: ty < b.y, B: ty > b.y }; if (door && push[door.side]) leave(b, door); break; }
   }
-  const door = exitDoor(b, b.x, b.y, G.doors, gg, G.W, G.H); // 문에 닿기만 해도 나감
-  if (door && !b.out) leave(b, door);
+  const door = exitDoor(b, b.x, b.y, G.doors, gg, G.W, G.H); if (door && !b.out) leave(b, door);
 });
-const up = () => {
-  const d = G.drag; if (!d) return; G.drag = null; const b = G.blocks[d.i];
-  if (d.moved) G.moves++;
-  else if (!b.out) { const door = exitDoor(b, b.x, b.y, G.doors, occ(G.blocks, G.W, G.H, d.i), G.W, G.H); if (door) leave(b, door); } // 문 앞 블록은 톡 눌러도 나감
-};
-cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+const up = () => { const d = G.drag; if (!d) return; G.drag = null; const b = G.blocks[d.i]; if (d.moved) G.moves++; else if (!b.out) { const door = exitDoor(b, b.x, b.y, G.doors, occ(G.blocks, G.W, G.H, d.i), G.W, G.H); if (door) leave(b, door); } };
+$('gl').addEventListener('pointerup', up); $('gl').addEventListener('pointercancel', up);
 function leave(b, door) {
-  b.out = true; b.door = door; b.leave = .001; G.left--; G.drag = null; G.moves++;
-  const [dx, dy] = { L: [-1, 0], R: [1, 0], T: [0, -1], B: [0, 1] }[door.side];
-  b.vx = dx; b.vy = dy;
-  for (let k = 0; k < 14; k++) { const p = doorXY(door); G.fx.push({ x: p.x, y: p.y, vx: (Math.random() - .5) * 220 + dx * 120, vy: (Math.random() - .5) * 220 + dy * 120, c: PAL[b.c], t: .7 }); }
-  if (G.left <= 0) { G.state = 'win'; G.endT = 0; }
+  b.out = true; b.leave = .001; G.left--; G.drag = null; G.moves++;
+  [b.vx, b.vy] = { L: [-1, 0], R: [1, 0], T: [0, -1], B: [0, 1] }[door.side];
+  burst(b, door); hud(); if (G.left <= 0) win();
 }
-function doorXY(d) { const c = G.cell, m = d.s + d.n / 2; return d.side === 'L' ? { x: G.ox, y: G.oy + m * c } : d.side === 'R' ? { x: G.ox + G.W * c, y: G.oy + m * c } : d.side === 'T' ? { x: G.ox + m * c, y: G.oy } : { x: G.ox + m * c, y: G.oy + G.H * c }; }
+function smash(b) { b.out = true; b.leave = .001; b.vx = 0; b.vy = 0; b.smash = true; G.left--; burst(b, null); hud(); if (G.left <= 0) win(); }
+// 빠져나갈 때 색종이
+const confetti = [];
+function burst(b, door) {
+  const p = new THREE.Vector3(wx(b.x + .5), .5, wz(b.y + .5)); if (door) { const m = door.s + door.n / 2 - .5; p.set(wx(door.side === 'L' ? -1 : door.side === 'R' ? G.W : m), .6, wz(door.side === 'T' ? -1 : door.side === 'B' ? G.H : m)); }
+  for (let k = 0; k < 26; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, .03), k % 3 ? mats[b.c] : new THREE.MeshStandardMaterial({ color: 0xffffff })); m.position.copy(p); scene.add(m); confetti.push({ m, v: new THREE.Vector3((Math.random() - .5) * 6 + (b.vx || 0) * 3, 3 + Math.random() * 5, (Math.random() - .5) * 6 + (b.vy || 0) * 3), r: new THREE.Vector3(Math.random() * 9, Math.random() * 9, 0), t: 1.1 }); }
+}
+function win() { G.state = 'win'; setTimeout(() => showOv('🎉 탈출 성공!', `${G.moves}번 움직여서 ${Math.ceil(G.time - G.timeLeft)}초 만에`, [['다음 단계 →', () => load(G.li + 1)]]), 700); }
+function lose() { G.state = 'lose'; G.drag = null; showOv('⏰ 시간 끝!', `블록 ${G.left}개 남았어요`, [['📺 광고 보고 +30초', () => { G.timeLeft += 30; G.state = 'play'; $('ov').style.display = 'none'; }], ['다시 하기', () => load(G.li), 'sub']]); }
+function showOv(t, p, btns) { $('ovT').textContent = t; $('ovP').textContent = p; const b = $('ovB'); b.innerHTML = ''; btns.forEach(([s, f, cls]) => { const e = document.createElement('button'); e.textContent = s; if (cls) e.className = cls; e.onclick = f; b.appendChild(e); }); $('ov').style.display = 'flex'; }
+function hud() { $('left').textContent = `남은 블록 ${G.left}`; }
+$('re').onclick = () => load(G.li);
+$('hT').onclick = () => { if (G.state === 'play') G.timeLeft += 30; };
+$('hH').onclick = () => { if (G.state !== 'play') return; G.hammer = !G.hammer; $('hH').classList.toggle('on', G.hammer); };
 
-function update(dt) {
-  G.t += dt; for (const f of G.fx) { f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 300 * dt; } G.fx = G.fx.filter(f => f.t > 0);
-  for (const b of G.blocks) { const k = Math.min(1, dt * 22); b.dx += (b.x - b.dx) * k; b.dy += (b.y - b.dy) * k; if (b.out && b.leave < 1) b.leave = Math.min(1, b.leave + dt * 2.6); }
-  if (G.state === 'win' || G.state === 'lose') { G.endT += dt; return; }
-  G.timeLeft -= dt; if (G.timeLeft <= 0) { G.timeLeft = 0; G.state = 'lose'; G.endT = 0; G.drag = null; }
+// ───────── 매 프레임 ─────────
+function step(dt) {
+  if (!G) return; G.t += dt;
+  if (G.state === 'play') { G.timeLeft -= dt; if (G.timeLeft <= 0) { G.timeLeft = 0; lose(); } }
+  for (const b of G.blocks) {
+    const k = Math.min(1, dt * 20); b.dx += (b.x - b.dx) * k; b.dy += (b.y - b.dy) * k;
+    const lifted = G.drag && G.blocks[G.drag.i] === b; b.lift += ((lifted ? .45 : 0) - b.lift) * Math.min(1, dt * 14);
+    let x = wx(b.dx), z = wz(b.dy), y = b.lift, s = 1;
+    if (b.out) { b.leave = Math.min(1, b.leave + dt * 2.4); const e = b.leave * b.leave; x += (b.vx || 0) * e * 3.2; z += (b.vy || 0) * e * 3.2; y += b.smash ? e * 2 : Math.sin(b.leave * Math.PI) * .6; s = 1 - e * .85; b.g.visible = b.leave < 1; }
+    b.g.position.set(x, y, z); b.g.scale.setScalar(s);
+  }
+  for (let i = confetti.length - 1; i >= 0; i--) { const c = confetti[i]; c.t -= dt; c.v.y -= 14 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += c.r.x * dt; c.m.rotation.y += c.r.y * dt; if (c.t <= 0) { scene.remove(c.m); c.m.geometry.dispose(); confetti.splice(i, 1); } }
+  const tl = Math.ceil(G.timeLeft); $('tm').textContent = `⏱ ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`; $('tm').classList.toggle('warn', G.timeLeft < 15);
 }
-
-// ───────── 그리기 ─────────
-function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
-function shade(hex, k) { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; }
-function drawBlock(b, lift) {
-  const c = G.cell, col = PAL[b.c], set = new Set(b.cells.map(([x, y]) => x + ',' + y));
-  let ox = G.ox + b.dx * c, oy = G.oy + b.dy * c, sc = 1, a = 1;
-  if (b.out) { const k = b.leave; ox += b.vx * k * c * 2.2; oy += b.vy * k * c * 2.2; sc = 1 - k * .5; a = 1 - k; }
-  ctx.save(); ctx.globalAlpha = a;
-  const cx0 = ox + c, cy0 = oy + c; ctx.translate(cx0, cy0); ctx.scale(sc, sc); ctx.translate(-cx0, -cy0);
-  const pad = 3, up = lift ? 6 : 0;
-  for (const pass of [0, 1]) { // 0: 아래 그림자 면, 1: 윗면
-    ctx.fillStyle = pass ? col : shade(col, .72);
-    const yo = pass ? -up : 5 - up;
-    for (const [x, y] of b.cells) {
-      const px = ox + x * c, py = oy + y * c + yo;
-      rr(px + pad, py + pad, c - pad * 2, c - pad * 2, 9); ctx.fill();
-      if (set.has((x + 1) + ',' + y)) ctx.fillRect(px + c - pad - 1, py + pad, pad * 2 + 2, c - pad * 2);
-      if (set.has(x + ',' + (y + 1))) ctx.fillRect(px + pad, py + c - pad - 1, c - pad * 2, pad * 2 + 2);
-      if (set.has((x + 1) + ',' + y) && set.has(x + ',' + (y + 1)) && set.has((x + 1) + ',' + (y + 1))) ctx.fillRect(px + c - pad - 1, py + c - pad - 1, pad * 2 + 2, pad * 2 + 2);
-    }
-  }
-  for (const [x, y] of b.cells) { // 장난감 블록 돌기
-    const px = ox + (x + .5) * c, py = oy + (y + .5) * c - up;
-    ctx.fillStyle = shade(col, .85); ctx.beginPath(); ctx.arc(px, py + 1.5, c * .2, 0, 7); ctx.fill();
-    ctx.fillStyle = shade(col, 1.12); ctx.beginPath(); ctx.arc(px, py - 1, c * .2, 0, 7); ctx.fill();
-  }
-  ctx.restore();
-}
-function draw() {
-  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
-  const bg = ctx.createLinearGradient(0, 0, 0, VH); bg.addColorStop(0, '#bfe0ff'); bg.addColorStop(1, '#e8d8ff'); ctx.fillStyle = bg; ctx.fillRect(0, 0, innerWidth / SC, VH);
-  ctx.translate(OX, 0);
-  // HUD
-  text(`${G.li + 1}단계`, 22, 36, 19, '#2d3a66', 'left', 900);
-  const tl = Math.ceil(G.timeLeft), warn = G.timeLeft < 15;
-  ctx.fillStyle = warn ? '#ff5a6a' : '#fff'; rr(140, 18, 110, 36, 18); ctx.fill();
-  text(`⏱ ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`, 195, 36, 17, warn ? '#fff' : '#2d3a66', 'center', 900);
-  ctx.fillStyle = '#fff'; rr(326, 18, 48, 36, 14); ctx.fill(); text('↻', 350, 36, 20, '#2d3a66', 'center', 900);
-  text(`남은 블록 ${G.left}`, 22, 78, 12.5, '#5a6894', 'left', 800);
-  // 판 + 벽
-  const c = G.cell, bw = G.W * c, bh = G.H * c, WALL = 14;
-  ctx.fillStyle = '#8a96c4'; rr(G.ox - WALL, G.oy - WALL + 6, bw + WALL * 2, bh + WALL * 2, 18); ctx.fill();
-  ctx.fillStyle = '#a9b4df'; rr(G.ox - WALL, G.oy - WALL, bw + WALL * 2, bh + WALL * 2, 18); ctx.fill();
-  ctx.fillStyle = '#eef1fb'; rr(G.ox, G.oy, bw, bh, 8); ctx.fill();
-  for (let y = 0; y < G.H; y++) for (let x = 0; x < G.W; x++) { ctx.fillStyle = (x + y) % 2 ? '#e3e8f7' : '#eef1fb'; ctx.fillRect(G.ox + x * c + 1, G.oy + y * c + 1, c - 2, c - 2); }
-  // 문
-  for (const d of G.doors) {
-    const col = PAL[d.c], v = d.side === 'L' || d.side === 'R';
-    const x = d.side === 'L' ? G.ox - WALL : d.side === 'R' ? G.ox + bw : G.ox + d.s * c;
-    const y = d.side === 'T' ? G.oy - WALL : d.side === 'B' ? G.oy + bh : G.oy + d.s * c;
-    const w = v ? WALL : d.n * c, h = v ? d.n * c : WALL;
-    ctx.fillStyle = shade(col, .75); rr(x, y + 3, w, h, 6); ctx.fill(); ctx.fillStyle = col; rr(x, y, w, h, 6); ctx.fill();
-    // 화살표
-    const p = doorXY(d), a = { L: Math.PI, R: 0, T: -Math.PI / 2, B: Math.PI / 2 }[d.side];
-    ctx.save(); ctx.translate(p.x + (d.side === 'L' ? -WALL / 2 : d.side === 'R' ? WALL / 2 : 0), p.y + (d.side === 'T' ? -WALL / 2 : d.side === 'B' ? WALL / 2 : 0)); ctx.rotate(a);
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-3, -5); ctx.lineTo(-3, 5); ctx.fill(); ctx.restore();
-  }
-  // 블록 (끄는 블록은 살짝 들어 올림)
-  G.blocks.forEach((b, i) => { if (!b.out && !(G.drag && G.drag.i === i)) drawBlock(b, false); });
-  if (G.drag && !G.blocks[G.drag.i].out) drawBlock(G.blocks[G.drag.i], true);
-  G.blocks.forEach(b => { if (b.out && b.leave < 1) drawBlock(b, false); });
-  for (const f of G.fx) { ctx.globalAlpha = Math.min(1, f.t * 2); ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(f.x, f.y, 4, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
-  text('블록을 끌어서 같은 색 문으로!', 195, 600, 14, '#5a6894', 'center', 800);
-  text('블록 폭이 문보다 넓으면 못 나가요', 195, 622, 11.5, '#8a96c4', 'center', 700);
-  // 아래 도움 버튼(앱에선 광고)
-  [['⏱ 시간 +30초', 105], ['🔨 블록 하나 부수기', 285]].forEach(([s, x]) => { ctx.fillStyle = 'rgba(255,255,255,.7)'; rr(x - 82, 650, 164, 44, 16); ctx.fill(); text(s, x, 672, 13, '#2d3a66', 'center', 900); text('(앱: 광고 보고)', x, 702, 10.5, '#8a96c4', 'center', 700); });
-  if (G.state !== 'play') {
-    ctx.fillStyle = 'rgba(30,40,80,.5)'; ctx.fillRect(-OX, 0, innerWidth / SC, VH);
-    ctx.fillStyle = '#fff'; rr(55, 260, 280, 180, 24); ctx.fill();
-    if (G.state === 'win') { text('🎉 탈출 성공!', 195, 302, 26, '#3d8bff', 'center', 900); text(`${G.moves}번 움직여서 ${Math.ceil(G.time - G.timeLeft)}초 만에`, 195, 342, 13.5, '#5a6894', 'center', 800); text('눌러서 다음 단계 →', 195, 400, 15, '#3d8bff', 'center', 900); }
-    else { text('⏰ 시간 끝!', 195, 302, 26, '#ff5a6a', 'center', 900); text(`블록 ${G.left}개 남았어요`, 195, 342, 13.5, '#5a6894', 'center', 800); text('눌러서 다시 하기', 195, 400, 15, '#ff5a6a', 'center', 900); }
-  }
-}
-// 도움 버튼 (샘플에서는 바로 적용)
-cv.addEventListener('pointerdown', e => {
-  if (G.state !== 'play' || G.drag) return; const { x, y } = toLocal(e);
-  if (y > 650 && y < 694) {
-    if (Math.abs(x - 105) < 82) { G.timeLeft += 30; G.msg = '+30초'; }
-    else if (Math.abs(x - 285) < 82) { const i = G.blocks.findIndex(b => !b.out); if (i >= 0) { const b = G.blocks[i]; b.out = true; b.vx = 0; b.vy = -1; b.leave = .001; G.left--; if (!G.left) { G.state = 'win'; G.endT = 0; } } }
-  }
+// 브릭 모델 불러오기 → 시작
+new GLTFLoader().load('/games/block-escape/a/bevel-hq-brick-1x1.glb', g1 => {
+  BRICK.geo = g1.scene.getObjectByProperty('isMesh', true).geometry;
+  new GLTFLoader().load('/games/block-escape/a/bevel-hq-plate-1x1.glb', g2 => {
+    BRICK.plate = g2.scene.getObjectByProperty('isMesh', true).geometry;
+    load(+(q.get('lv') || 1) - 1);
+    let last = performance.now();
+    const frame = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  });
 });
-let last = performance.now();
-function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); }
-requestAnimationFrame(frame);
-if (q.has('test')) window.__be = { get G() { return G; }, gen, solve, load, occ, exitDoor, fits };
+if (q.has('test')) window.__be = { get G() { return G; }, gen, solve, load, occ, exitDoor, fits, camera };
 </script>
 </body>
 </html>
