@@ -32,7 +32,7 @@ export default function ResetPassword() {
       <div className="panel" style={{ marginTop: 20 }}>
         {!loading && !user ? (
           <div className="notice">
-            {t("loginNeeded")} <Link href="/login" className="linkbtn">{t("navLogin")}</Link>
+            {t("loginNeeded")} <Link prefetch={false} href="/login" className="linkbtn">{t("navLogin")}</Link>
           </div>
         ) : (
           <form onSubmit={onSubmit}>

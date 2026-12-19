@@ -46,7 +46,7 @@ export default async function ChallengePage({ params }: { params: Promise<{ code
           <div className="challenge-icon">⚔️</div>
           <h1>{ko ? "도전장을 찾을 수 없어요" : "Challenge not found"}</h1>
           <p className="muted">{ko ? "링크가 잘못되었거나 만료된 도전장이에요." : "The link may be wrong or expired."}</p>
-          <Link href="/" className="btn primary challenge-go">
+          <Link prefetch={false} href="/" className="btn primary challenge-go">
             {ko ? "게임 보러 가기" : "Browse games"}
           </Link>
         </div>
@@ -94,7 +94,7 @@ export default async function ChallengePage({ params }: { params: Promise<{ code
         </div>
         {c.pct != null && <div className="challenge-pct">🏆 {ko ? `${c.nickname}님은 TOP ${c.pct}%` : `${c.nickname} is TOP ${c.pct}%`}</div>}
         <p className="challenge-q">→ {question ?? (ko ? "이 기록을 깨보세요." : "Can you beat it?")}</p>
-        <Link href={`${itemPath(game)}?challenge=${c.code}`} className="btn primary challenge-go">
+        <Link prefetch={false} href={`${itemPath(game)}?challenge=${c.code}`} className="btn primary challenge-go">
           {ko ? "도전 시작" : "Start challenge"}
         </Link>
       </div>

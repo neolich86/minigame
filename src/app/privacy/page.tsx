@@ -27,7 +27,7 @@ export default async function PrivacyPage() {
       </p>
       <p className="page-sub">
         {en ? "Each Android app has its own privacy policy: " : "앱별 개인정보처리방침: "}
-        {PRIVACY_APPS.map((p, i) => <span key={p.slug}>{i ? " · " : ""}<Link href={`/privacy/${p.slug}`}>{en ? p.name.en : p.name.ko}</Link></span>)}
+        {PRIVACY_APPS.map((p, i) => <span key={p.slug}>{i ? " · " : ""}<Link prefetch={false} href={`/privacy/${p.slug}`}>{en ? p.name.en : p.name.ko}</Link></span>)}
       </p>
       {en ? (
         <>
@@ -53,7 +53,7 @@ export default async function PrivacyPage() {
           <h2>5. How long we keep it</h2>
           <p>Until you delete it or delete your account. Deleting your account removes your profile, records, Passport Map data, photos and public links.</p>
           <h2>6. Deleting your account</h2>
-          <p>Go to <Link href="/account/delete">Delete account</Link> (sign-in required), or contact us at {contact}.</p>
+          <p>Go to <Link prefetch={false} href="/account/delete">Delete account</Link> (sign-in required), or contact us at {contact}.</p>
           <h2>7. Children</h2>
           <p>The service is not directed at children under 14. We do not knowingly collect their personal data.</p>
           <h2>8. Contact</h2>
@@ -83,7 +83,7 @@ export default async function PrivacyPage() {
           <h2>5. 보유 기간</h2>
           <p>이용자가 직접 지우거나 회원 탈퇴할 때까지 보관합니다. 탈퇴하면 프로필, 기록, Passport Map 데이터, 사진, 공개 링크가 모두 삭제됩니다.</p>
           <h2>6. 계정 삭제(회원 탈퇴)</h2>
-          <p><Link href="/account/delete">계정 삭제</Link> 페이지에서 직접 삭제할 수 있습니다(로그인 필요). 또는 {contact}로 요청해 주세요.</p>
+          <p><Link prefetch={false} href="/account/delete">계정 삭제</Link> 페이지에서 직접 삭제할 수 있습니다(로그인 필요). 또는 {contact}로 요청해 주세요.</p>
           <h2>7. 아동</h2>
           <p>만 14세 미만 아동을 대상으로 하지 않으며, 아동의 개인정보를 알면서 수집하지 않습니다.</p>
           <h2>8. 문의</h2>

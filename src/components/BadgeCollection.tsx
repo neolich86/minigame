@@ -65,13 +65,13 @@ function Book({ book, lang }: { book: AnyBook; lang: Lang }) {
   return (
     <div>
       <div className="bd-sum">
-        <Link href={book.href} className="bd-book">{book.icon} {book.title[lang]}</Link>
+        <Link prefetch={false} href={book.href} className="bd-book">{book.icon} {book.title[lang]}</Link>
         <span className="bd-count"><b>{ready ? got : "–"}</b> / {rows.length}</span>
       </div>
       <div className="bd-bar"><i style={{ width: `${ready ? (got / rows.length) * 100 : 0}%` }} /></div>
       {ready && !stats && (
         <p className="muted small" style={{ margin: "10px 0 0" }}>
-          {book.empty[lang]} <Link href={book.href}>{lang === "en" ? "Open →" : "바로 가기 →"}</Link>
+          {book.empty[lang]} <Link prefetch={false} href={book.href}>{lang === "en" ? "Open →" : "바로 가기 →"}</Link>
         </p>
       )}
       {ready && next && stats && (

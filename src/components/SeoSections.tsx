@@ -75,7 +75,7 @@ export function GameAbout({ gameId, lang, subHeading }: { gameId: string; lang: 
       <h2>{ko ? (isGame ? "다른 게임도 해보세요" : "이것도 둘러보세요") : isGame ? "More games" : "More to explore"}</h2>
       <div className="related">
         {related.map((r) => (
-          <Link key={r.id} href={entryPath(r)} className="related-item">
+          <Link prefetch={false} key={r.id} href={entryPath(r)} className="related-item">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={r.thumb} alt={r.title[lang]} loading="lazy" />
             <span>{r.title[lang]}</span>
@@ -101,7 +101,7 @@ export function HomeAbout({ lang }: { lang: Lang }) {
               {it.games.filter((id) => !gameById(id)?.hidden).map((id) => {
                 const g = gameById(id)!;
                 return (
-                  <Link key={id} href={entryPath(g)}>
+                  <Link prefetch={false} key={id} href={entryPath(g)}>
                     {g.title[lang]} →
                   </Link>
                 );
@@ -125,7 +125,7 @@ export function KindStrip({ kind, lang }: { kind: Exclude<Kind, "game">; lang: L
         <h2>
           {kind === "tool" ? "🎲" : "🧭"} {seo.heading}
         </h2>
-        <Link href={KIND_INDEX[kind]} className="kind-strip-all">
+        <Link prefetch={false} href={KIND_INDEX[kind]} className="kind-strip-all">
           {lang === "ko" ? "전체 보기" : "See all"} →
         </Link>
       </div>
@@ -145,7 +145,7 @@ export function KindAbout({ kind, lang }: { kind: Exclude<Kind, "game">; lang: L
         <p key={i}>{p}</p>
       ))}
       <div className="about-links">
-        <Link href="/">{lang === "ko" ? "🎮 게임 보러 가기 →" : "🎮 Browse games →"}</Link>
+        <Link prefetch={false} href="/">{lang === "ko" ? "🎮 게임 보러 가기 →" : "🎮 Browse games →"}</Link>
       </div>
     </section>
   );

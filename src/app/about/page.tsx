@@ -19,7 +19,7 @@ export default async function AboutPage() {
     <ul>
       {items.map((g) => (
         <li key={g.id}>
-          <Link href={entryPath(g)}>{g.title[lang]}</Link> — {g.desc[lang]}
+          <Link prefetch={false} href={entryPath(g)}>{g.title[lang]}</Link> — {g.desc[lang]}
         </li>
       ))}
     </ul>
@@ -46,9 +46,9 @@ export default async function AboutPage() {
           <h2>Services ({apps.length})</h2>
           {list(apps)}
           <h2>How we keep it running</h2>
-          <p>The site is free and supported by advertising. Ads never block gameplay, and we do not sell personal data — see the <Link href="/privacy">Privacy Policy</Link> and <Link href="/terms">Terms of Use</Link>.</p>
+          <p>The site is free and supported by advertising. Ads never block gameplay, and we do not sell personal data — see the <Link prefetch={false} href="/privacy">Privacy Policy</Link> and <Link prefetch={false} href="/terms">Terms of Use</Link>.</p>
           <h2>Feedback</h2>
-          <p>Found a bug or have an idea for a new game? Please tell us on the <Link href="/contact">contact page</Link>. New games and updates are added regularly.</p>
+          <p>Found a bug or have an idea for a new game? Please tell us on the <Link prefetch={false} href="/contact">contact page</Link>. New games and updates are added regularly.</p>
         </>
       ) : (
         <>
@@ -69,9 +69,9 @@ export default async function AboutPage() {
           <h2>서비스 ({apps.length}개)</h2>
           {list(apps)}
           <h2>운영 방식</h2>
-          <p>사이트는 무료이며 광고 수익으로 운영됩니다. 광고가 게임 진행을 가리지 않도록 배치하고, 개인정보는 판매하지 않습니다. 자세한 내용은 <Link href="/privacy">개인정보처리방침</Link>과 <Link href="/terms">이용약관</Link>을 확인해 주세요.</p>
+          <p>사이트는 무료이며 광고 수익으로 운영됩니다. 광고가 게임 진행을 가리지 않도록 배치하고, 개인정보는 판매하지 않습니다. 자세한 내용은 <Link prefetch={false} href="/privacy">개인정보처리방침</Link>과 <Link prefetch={false} href="/terms">이용약관</Link>을 확인해 주세요.</p>
           <h2>의견 보내기</h2>
-          <p>버그를 발견했거나 만들어 줬으면 하는 게임이 있다면 <Link href="/contact">문의하기</Link>로 알려 주세요. 새 게임과 업데이트는 꾸준히 추가됩니다.</p>
+          <p>버그를 발견했거나 만들어 줬으면 하는 게임이 있다면 <Link prefetch={false} href="/contact">문의하기</Link>로 알려 주세요. 새 게임과 업데이트는 꾸준히 추가됩니다.</p>
         </>
       )}
     </div>

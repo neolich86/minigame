@@ -187,7 +187,7 @@ export function LexioRoomClient({ code }: { code: string }) {
     return (
       <div className="wrap narrow">
         <div className="notice err" style={{ marginBottom: 14 }}>{fatal === "__deleted__" ? t("roomDeleted") : fatal}</div>
-        <Link className="btn" href="/online/lexio">{L.back}</Link>
+        <Link prefetch={false} className="btn" href="/online/lexio">{L.back}</Link>
       </div>
     );
   }
@@ -203,7 +203,7 @@ export function LexioRoomClient({ code }: { code: string }) {
 
   return (
     <div className="wrap mid">
-      <Link href="/online/lexio" className="linkbtn small">← {L.title}</Link>
+      <Link prefetch={false} href="/online/lexio" className="linkbtn small">← {L.title}</Link>
       <div className="panel" style={{ margin: "14px 0 18px", textAlign: "center" }}>
         <div className="muted small">{L.share}</div>
         <div className="code-big">{room.code}</div>

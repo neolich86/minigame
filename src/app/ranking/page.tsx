@@ -24,7 +24,7 @@ export default function RankingPage() {
             </h2>
             <div className="sub">
               {board.label[lang]} ·{" "}
-              <Link href={itemPath(game)} className="linkbtn">
+              <Link prefetch={false} href={itemPath(game)} className="linkbtn">
                 {t("play")}
               </Link>
             </div>

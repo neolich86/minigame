@@ -126,9 +126,9 @@ export default async function Page({ params }: Props) {
       <Dir dir="up" c={c} lang={lang} />
       <Dir dir="rev" c={c} lang={lang} />
       <nav className="tarot-pn">
-        <Link href={cardPath(prev)}>← {prev.name[lang]}</Link>
-        <Link href="/apps/tarot/cards">{ko ? "카드 22장 목록" : "All 22 cards"}</Link>
-        <Link href={cardPath(next)}>{next.name[lang]} →</Link>
+        <Link prefetch={false} href={cardPath(prev)}>← {prev.name[lang]}</Link>
+        <Link prefetch={false} href="/apps/tarot/cards">{ko ? "카드 22장 목록" : "All 22 cards"}</Link>
+        <Link prefetch={false} href={cardPath(next)}>{next.name[lang]} →</Link>
       </nav>
       <p className="small dim">
         {ko

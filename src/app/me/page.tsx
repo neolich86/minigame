@@ -71,7 +71,7 @@ export default function MePage() {
                 <li key={board.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={game.thumb} alt="" width={28} height={28} style={{ borderRadius: 6, objectFit: "cover" }} />
-                  <Link href={itemPath(game)} className="nm" style={{ textDecoration: "none" }}>
+                  <Link prefetch={false} href={itemPath(game)} className="nm" style={{ textDecoration: "none" }}>
                     {game.title[lang]}
                     {(game.boards?.length ?? 0) > 1 ? ` · ${board.label[lang]}` : ""}
                   </Link>
@@ -87,8 +87,8 @@ export default function MePage() {
         {t("navLogout")}
       </button>
       <p className="muted small" style={{ marginTop: 18 }}>
-        <Link href="/account/delete">{lang === "en" ? "Delete account" : "계정 삭제"}</Link> ·{" "}
-        <Link href="/privacy">{lang === "en" ? "Privacy Policy" : "개인정보처리방침"}</Link>
+        <Link prefetch={false} href="/account/delete">{lang === "en" ? "Delete account" : "계정 삭제"}</Link> ·{" "}
+        <Link prefetch={false} href="/privacy">{lang === "en" ? "Privacy Policy" : "개인정보처리방침"}</Link>
       </p>
     </div>
   );

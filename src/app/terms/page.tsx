@@ -37,7 +37,7 @@ export default async function TermsPage() {
           <h2>7. Changes and availability</h2>
           <p>Games may be added, changed or removed, and the Service may be interrupted for maintenance. We are not liable for loss of game records caused by such changes, except where required by law.</p>
           <h2>8. Contact</h2>
-          <p>Questions about these terms: <Link href="/contact">Contact</Link>. Personal data is handled under the <Link href="/privacy">Privacy Policy</Link>.</p>
+          <p>Questions about these terms: <Link prefetch={false} href="/contact">Contact</Link>. Personal data is handled under the <Link prefetch={false} href="/privacy">Privacy Policy</Link>.</p>
         </>
       ) : (
         <>
@@ -59,7 +59,7 @@ export default async function TermsPage() {
           <h2>제7조 (변경과 중단)</h2>
           <p>게임은 추가·변경·종료될 수 있고, 점검을 위해 서비스가 일시 중단될 수 있습니다. 법에서 정한 경우를 제외하고, 이로 인한 게임 기록 손실에 대해 책임지지 않습니다.</p>
           <h2>제8조 (문의)</h2>
-          <p>약관 관련 문의는 <Link href="/contact">문의하기</Link>로 보내 주세요. 개인정보는 <Link href="/privacy">개인정보처리방침</Link>에 따라 처리합니다.</p>
+          <p>약관 관련 문의는 <Link prefetch={false} href="/contact">문의하기</Link>로 보내 주세요. 개인정보는 <Link prefetch={false} href="/privacy">개인정보처리방침</Link>에 따라 처리합니다.</p>
         </>
       )}
     </div>

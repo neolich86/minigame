@@ -85,7 +85,7 @@ export function GameList({ children, kind = "game" }: { children?: ReactNode; ki
       {/* 게임 · 추첨·도구 · 서비스 큰 탭 — 홈/목록 첫 화면에서 바로 보이게 */}
       <nav className="kind-tabs" aria-label={t("navGames") + " · " + t("navTools") + " · " + t("navApps")}>
         {KINDS.map((k) => (
-          <Link key={k} href={KIND_INDEX[k]} className={`kind-tab kind-${k}${k === kind ? " active" : ""}`} aria-current={k === kind ? "page" : undefined}>
+          <Link prefetch={false} key={k} href={KIND_INDEX[k]} className={`kind-tab kind-${k}${k === kind ? " active" : ""}`} aria-current={k === kind ? "page" : undefined}>
             <span className="kind-tab-icon" aria-hidden>
               {KIND_ICON[k]}
             </span>
@@ -147,7 +147,7 @@ export function GameList({ children, kind = "game" }: { children?: ReactNode; ki
             </span>
           );
           return (
-            <Link
+            <Link prefetch={false}
               key={g.id}
               href={entryPath(g)}
               className="card"

@@ -180,7 +180,7 @@ export function PickBar() {
       <button type="button" className="btn sm ghost" onClick={clear}>
         {t.reset}
       </button>
-      <Link href={picksUrl(picks, cleanName(name))} className="btn sm primary">
+      <Link prefetch={false} href={picksUrl(picks, cleanName(name))} className="btn sm primary">
         {t.view} →
       </Link>
     </div>
@@ -366,7 +366,7 @@ export function ShareBox({
           🔗 {t.copy}
         </button>
         {mine && (
-          <Link href={editHref} className="btn ghost">
+          <Link prefetch={false} href={editHref} className="btn ghost">
             ✏️ {t.edit}
           </Link>
         )}

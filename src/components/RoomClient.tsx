@@ -320,7 +320,7 @@ export function RoomClient({ gameId, code }: { gameId: string; code: string }) {
     return (
       <div className="wrap narrow">
         <div className="notice err" style={{ marginBottom: 14 }}>{t(fatal)}</div>
-        <Link className="btn" href={`/online/${gameId}`}>{t("backToLobby")}</Link>
+        <Link prefetch={false} className="btn" href={`/online/${gameId}`}>{t("backToLobby")}</Link>
       </div>
     );
   }
@@ -365,7 +365,7 @@ export function RoomClient({ gameId, code }: { gameId: string; code: string }) {
           {finished && (
             <div className="net-banner row spread wrap-row" style={{ background: "rgba(77,219,199,.1)", color: "var(--teal)", borderColor: "var(--teal-dim)" }}>
               <span>🏁 {t("gameOver")}{winnerName ? ` — ${winnerName} 🏆` : ""}</span>
-              <Link className="btn sm teal" href={`/online/${gameId}`}>{t("backToLobby")}</Link>
+              <Link prefetch={false} className="btn sm teal" href={`/online/${gameId}`}>{t("backToLobby")}</Link>
             </div>
           )}
           {err && <div className="net-banner">{t(err)}</div>}
@@ -388,7 +388,7 @@ export function RoomClient({ gameId, code }: { gameId: string; code: string }) {
   const allReady = seats.every((m) => m && (m.is_ai || m.is_ready || m.user_id === room.host_user_id));
   return (
     <div className="wrap mid">
-      <Link href={`/online/${gameId}`} className="linkbtn small">{t("backToLobby")}</Link>
+      <Link prefetch={false} href={`/online/${gameId}`} className="linkbtn small">{t("backToLobby")}</Link>
       <div className="panel" style={{ margin: "14px 0 18px", textAlign: "center" }}>
         <div className="muted small">{t("roomCodeLabel")}</div>
         <div className="code-big">{room.code}</div>

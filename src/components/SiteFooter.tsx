@@ -22,7 +22,7 @@ export function SiteFooter() {
       <div className="wrap global-footer-inner">
         <nav aria-label={ko ? "사이트 정보" : "Site info"}>
           {links.map((l) => (
-            <Link key={l.href} href={l.href}>
+            <Link prefetch={false} key={l.href} href={l.href}>
               {l.label}
             </Link>
           ))}

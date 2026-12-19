@@ -43,9 +43,9 @@ export default async function Page() {
           {ko
             ? "카드를 눌러 정방향·역방향 의미와 애정·재회·금전·사업·직장·학업·인간관계별 해석을 확인해 보세요."
             : "Tap a card to read its upright and reversed meanings for love, reunion, money, business, career, study and relationships."}{" "}
-          <Link href="/apps/tarot/cards">{ko ? "카드 사전 전체 보기 →" : "Open the card dictionary →"}</Link>
+          <Link prefetch={false} href="/apps/tarot/cards">{ko ? "카드 사전 전체 보기 →" : "Open the card dictionary →"}</Link>
           {" · "}
-          <Link href="/apps/tarot/year">{ko ? `${y} 신년운세 타로 →` : `${y} New Year tarot →`}</Link>
+          <Link prefetch={false} href="/apps/tarot/year">{ko ? `${y} 신년운세 타로 →` : `${y} New Year tarot →`}</Link>
         </p>
         <TarotCardGrid lang={lang} />
       </section>

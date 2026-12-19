@@ -94,7 +94,7 @@ export default function DeleteAccountPage() {
         )}
       </div>
       <p className="muted small" style={{ marginTop: 16 }}>
-        <Link href="/privacy">{en ? "Privacy Policy" : "개인정보처리방침"}</Link>
+        <Link prefetch={false} href="/privacy">{en ? "Privacy Policy" : "개인정보처리방침"}</Link>
       </p>
     </div>
   );

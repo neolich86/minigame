@@ -50,7 +50,7 @@ function En({ a }: { a: PrivacyApp }) {
       <h2>4. Keeping and deleting your data</h2>
       {a.login === "none"
         ? <p>Data on your device is deleted when you clear the app&apos;s data or uninstall it. We have no account or copy to delete.</p>
-        : <p>We keep your data until you delete it or delete your account. You can delete your account and all its data at <Link href="/account/delete">playwithme.kr/account/delete</Link>, or by emailing us.</p>}
+        : <p>We keep your data until you delete it or delete your account. You can delete your account and all its data at <Link prefetch={false} href="/account/delete">playwithme.kr/account/delete</Link>, or by emailing us.</p>}
       <h2>5. Children</h2>
       <p>{a.name.en} is not directed at children under 13 (under 14 in Korea), and we do not knowingly collect their personal information.</p>
       <h2>6. Contact</h2>
@@ -87,7 +87,7 @@ function Ko({ a }: { a: PrivacyApp }) {
       <h2>4. 보유와 삭제</h2>
       {a.login === "none"
         ? <p>기기의 데이터는 앱 데이터 삭제 또는 앱 삭제 시 지워집니다. 별도로 보관하는 계정이나 사본은 없습니다.</p>
-        : <p>이용자가 지우거나 회원 탈퇴할 때까지 보관합니다. <Link href="/account/delete">playwithme.kr/account/delete</Link> 에서 계정과 모든 데이터를 삭제하거나 이메일로 요청할 수 있습니다.</p>}
+        : <p>이용자가 지우거나 회원 탈퇴할 때까지 보관합니다. <Link prefetch={false} href="/account/delete">playwithme.kr/account/delete</Link> 에서 계정과 모든 데이터를 삭제하거나 이메일로 요청할 수 있습니다.</p>}
       <h2>5. 아동</h2>
       <p>만 14세 미만 아동을 대상으로 하지 않으며 아동의 개인정보를 알면서 수집하지 않습니다.</p>
       <h2>6. 문의</h2>

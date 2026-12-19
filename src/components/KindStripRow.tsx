@@ -12,7 +12,7 @@ export function KindStripRow({ kind, lang }: { kind: Exclude<Kind, "game">; lang
   return (
     <div className="kind-strip-row">
       {items.map((g) => (
-        <Link key={g.id} href={entryPath(g)} className="kind-chip">
+        <Link prefetch={false} key={g.id} href={entryPath(g)} className="kind-chip">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={g.thumb} alt={g.title[lang]} loading="lazy" />
           <span>

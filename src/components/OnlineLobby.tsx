@@ -117,7 +117,7 @@ export function OnlineLobby({ gameId }: { gameId: string }) {
 
   return (
     <div className="wrap mid">
-      <Link href="/" className="linkbtn small">
+      <Link prefetch={false} href="/" className="linkbtn small">
         {t("back")}
       </Link>
       <div className="row" style={{ gap: 16, margin: "14px 0 24px" }}>
@@ -137,7 +137,7 @@ export function OnlineLobby({ gameId }: { gameId: string }) {
       </div>
 
       <div className="mode-choice" style={{ marginBottom: 20 }}>
-        <Link href={`/play/${gameId}`} className="panel" style={{ textDecoration: "none" }}>
+        <Link prefetch={false} href={`/play/${gameId}`} className="panel" style={{ textDecoration: "none" }}>
           <div style={{ fontSize: 26 }}>🤖</div>
           <h2 style={{ fontSize: 17, margin: "8px 0 4px" }}>{t("soloPlay")}</h2>
           <p className="muted small" style={{ margin: 0 }}>
@@ -213,7 +213,7 @@ export function OnlineLobby({ gameId }: { gameId: string }) {
                     <span style={{ fontFamily: "Space Mono, monospace", fontWeight: 700, letterSpacing: ".2em", color: "var(--gold)" }}>{r.code}</span>
                     <span className={`pill ${r.status === "playing" ? "ok" : "wait"}`}>{r.status === "playing" ? "PLAYING" : "WAITING"}</span>
                     <span className="muted small" style={{ flex: 1 }}>{t("playersN", { n: r.max_players })}</span>
-                    <Link className="btn sm" href={`/online/${gameId}/${r.code}`}>
+                    <Link prefetch={false} className="btn sm" href={`/online/${gameId}/${r.code}`}>
                       {t("enter")}
                     </Link>
                     {r.host_user_id === user.id && (

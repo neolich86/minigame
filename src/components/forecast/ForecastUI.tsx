@@ -311,7 +311,7 @@ export function MatchCard({ m }: { m: MatchRow }) {
   const fin = m.status === "FINISHED";
   return (
     <div className="fc-card">
-    <Link href={`${BASE}/match/${m.id}`} className="fc-card-link">
+    <Link prefetch={false} href={`${BASE}/match/${m.id}`} className="fc-card-link">
       <div className="fc-card-head">
         <span className="fc-comp">{COMP_NAME[m.competition]?.short[lang] ?? m.competition}</span>
         {fin && p?.hit !== null && p?.hit !== undefined && (
@@ -345,9 +345,9 @@ export function SubNav({ active }: { active: "matches" | "leagues" | "accuracy" 
   const { t } = useT();
   return (
     <nav className="fc-subnav">
-      <Link href={BASE} className={active === "matches" ? "on" : ""}>{t.navMatches}</Link>
-      <Link href={`${BASE}/league/PL`} className={active === "leagues" ? "on" : ""}>{t.navLeagues}</Link>
-      <Link href={`${BASE}/accuracy`} className={active === "accuracy" ? "on" : ""}>{t.navAccuracy}</Link>
+      <Link prefetch={false} href={BASE} className={active === "matches" ? "on" : ""}>{t.navMatches}</Link>
+      <Link prefetch={false} href={`${BASE}/league/PL`} className={active === "leagues" ? "on" : ""}>{t.navLeagues}</Link>
+      <Link prefetch={false} href={`${BASE}/accuracy`} className={active === "accuracy" ? "on" : ""}>{t.navAccuracy}</Link>
     </nav>
   );
 }
@@ -448,7 +448,7 @@ export function FcHome({
   return (
     <div className="wrap fc">
       <Head active="matches" />
-      <Link href={`${BASE}/accuracy`} className="fc-banner">
+      <Link prefetch={false} href={`${BASE}/accuracy`} className="fc-banner">
         <span>{useLive ? t.accBannerLive : t.accBannerBt}</span>
         <b>{pct(useLive ? live!.acc : BACKTEST_V1.holdout.acc, 1)}</b>
         <span className="muted small">
@@ -457,15 +457,15 @@ export function FcHome({
       </Link>
       <div className="fc-tabs">
         {(["today", "tomorrow", "weekend", "week", "past"] as RangeKey[]).map((r) => (
-          <Link key={r} href={q(r, comp)} className={`filter-btn${r === range ? " active" : ""}`}>
+          <Link prefetch={false} key={r} href={q(r, comp)} className={`filter-btn${r === range ? " active" : ""}`}>
             {t[r]}
           </Link>
         ))}
       </div>
       <div className="fc-chips">
-        <Link href={q(range, null)} className={`fc-chip${!comp ? " on" : ""}`}>{t.all}</Link>
+        <Link prefetch={false} href={q(range, null)} className={`fc-chip${!comp ? " on" : ""}`}>{t.all}</Link>
         {comps.map((c) => (
-          <Link key={c} href={q(range, c)} className={`fc-chip${comp === c ? " on" : ""}`}>
+          <Link prefetch={false} key={c} href={q(range, c)} className={`fc-chip${comp === c ? " on" : ""}`}>
             {COMP_NAME[c]?.short[lang] ?? c}
           </Link>
         ))}
@@ -501,7 +501,7 @@ function FormDots({ team, ms }: { team: TeamInfo; ms: MatchRow[] }) {
         const r = gf > ga ? "W" : gf === ga ? "D" : "L";
         const opp = home ? m.away : m.home;
         return (
-          <Link key={m.id} href={`${BASE}/match/${m.id}`} className={`fc-dot ${r}`} title={`${opp ? teamName(opp, lang) : ""} ${gf}-${ga}`}>
+          <Link prefetch={false} key={m.id} href={`${BASE}/match/${m.id}`} className={`fc-dot ${r}`} title={`${opp ? teamName(opp, lang) : ""} ${gf}-${ga}`}>
             {lang === "ko" ? { W: "승", D: "무", L: "패" }[r] : r}
           </Link>
         );
@@ -575,7 +575,7 @@ export function FcMatch({ d }: { d: DetailData }) {
       <SubNav active="matches" />
       <div className="fc-detail-head panel">
         <div className="fc-meta">
-          <Link href={`${BASE}/league/${m.competition}`}>{COMP_NAME[m.competition]?.[lang] ?? m.competition}</Link>
+          <Link prefetch={false} href={`${BASE}/league/${m.competition}`}>{COMP_NAME[m.competition]?.[lang] ?? m.competition}</Link>
           {m.matchday ? ` · ${t.matchday} ${m.matchday}` : ""} · {date} {time}{t.kst}
         </div>
         <div className="fc-teams big">
@@ -661,7 +661,7 @@ export function FcMatch({ d }: { d: DetailData }) {
           <ul className="fc-h2h">
             {d.h2h.map((x) => (
               <li key={x.id}>
-                <Link href={`${BASE}/match/${x.id}`}>
+                <Link prefetch={false} href={`${BASE}/match/${x.id}`}>
                   <span className="muted small">{kstParts(x.utc_date, lang, true).date}</span>
                   <span>{x.home ? teamName(x.home, lang) : ""}</span>
                   <b>{x.home_score} - {x.away_score}</b>
@@ -760,7 +760,7 @@ export function FcLeague({
       <Head active="leagues" />
       <div className="fc-chips">
         {comps.map((c) => (
-          <Link key={c} href={`${BASE}/league/${c}`} className={`fc-chip${comp === c ? " on" : ""}`}>
+          <Link prefetch={false} key={c} href={`${BASE}/league/${c}`} className={`fc-chip${comp === c ? " on" : ""}`}>
             {COMP_NAME[c]?.short[lang] ?? c}
           </Link>
         ))}
@@ -1003,7 +1003,7 @@ export function FcPicks({
               const o = m.status === "FINISHED" ? outcomeOf(m.home_score_90, m.away_score_90) : null;
               const mp = modelPick(m.pred);
               return (
-                <Link key={m.id} href={`${BASE}/match/${m.id}`} className="fc-prow">
+                <Link prefetch={false} key={m.id} href={`${BASE}/match/${m.id}`} className="fc-prow">
                   <div>
                     <div className="teams">
                       <TeamBadge team={m.home} size={22} />
@@ -1032,7 +1032,7 @@ export function FcPicks({
         </>
       )}
       <p className="muted small" style={{ marginTop: 18 }}>{t.pkHow}</p>
-      <Link href={`${BASE}?d=week`} className="btn primary" style={{ marginTop: 6 }}>⚽ {t.pkMake}</Link>
+      <Link prefetch={false} href={`${BASE}?d=week`} className="btn primary" style={{ marginTop: 6 }}>⚽ {t.pkMake}</Link>
       <Footer />
     </div>
   );

@@ -261,7 +261,7 @@ export function GamePlayer({ gameId, app }: { gameId: string; app?: string }) {
     <div className={`play-shell${app ? " app-mode" : ""}`}>
       <div className="play-main">
         {!app && <div className="play-bar">
-          <Link className="back" href="/">
+          <Link prefetch={false} className="back" href="/">
             {t("back")}
           </Link>
           <span className="title">{game.title[lang]}</span>
@@ -279,7 +279,7 @@ export function GamePlayer({ gameId, app }: { gameId: string; app?: string }) {
             </a>
           )}
           {game.online && (
-            <Link className="btn sm teal" href={`/online/${game.id}`}>
+            <Link prefetch={false} className="btn sm teal" href={`/online/${game.id}`}>
               {t("onlinePlay")}
             </Link>
           )}
@@ -305,7 +305,7 @@ export function GamePlayer({ gameId, app }: { gameId: string; app?: string }) {
           <div className="side-inner">
             <h3>
               <span>🏆 {t("rankingTitle")}</span>
-              <Link href={`/ranking#${board.id}`} className="linkbtn small">
+              <Link prefetch={false} href={`/ranking#${board.id}`} className="linkbtn small">
                 {t("fullRanking")}
               </Link>
             </h3>

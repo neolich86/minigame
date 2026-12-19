@@ -38,7 +38,7 @@ export default async function ChildSafetyPage() {
           <h2>5. Compliance</h2>
           <p>We comply with applicable child safety laws, including the Korean Act on the Protection of Children and Youth against Sex Offenses. Users under 14 may not create an account.</p>
           <h2>6. Contact</h2>
-          <p>Child safety contact: <a href={`mailto:${EMAIL}`}>{EMAIL}</a> (also via <Link href="/contact">Contact</Link>). See also the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</p>
+          <p>Child safety contact: <a href={`mailto:${EMAIL}`}>{EMAIL}</a> (also via <Link prefetch={false} href="/contact">Contact</Link>). See also the <Link prefetch={false} href="/terms">Terms</Link> and <Link prefetch={false} href="/privacy">Privacy Policy</Link>.</p>
         </>
       ) : (
         <>
@@ -59,7 +59,7 @@ export default async function ChildSafetyPage() {
           <h2>5. 법규 준수</h2>
           <p>「아동·청소년의 성보호에 관한 법률」 등 아동 안전 관련 법규를 준수합니다. 만 14세 미만은 계정을 만들 수 없습니다.</p>
           <h2>6. 연락처</h2>
-          <p>아동 안전 담당 연락처: <a href={`mailto:${EMAIL}`}>{EMAIL}</a> (<Link href="/contact">문의하기</Link>로도 연락할 수 있습니다). <Link href="/terms">이용약관</Link>·<Link href="/privacy">개인정보처리방침</Link>도 함께 확인해 주세요.</p>
+          <p>아동 안전 담당 연락처: <a href={`mailto:${EMAIL}`}>{EMAIL}</a> (<Link prefetch={false} href="/contact">문의하기</Link>로도 연락할 수 있습니다). <Link prefetch={false} href="/terms">이용약관</Link>·<Link prefetch={false} href="/privacy">개인정보처리방침</Link>도 함께 확인해 주세요.</p>
         </>
       )}
     </div>

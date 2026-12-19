@@ -26,7 +26,7 @@ export function SiteHeader() {
 
   return (
     <header className={`site-header${inGame ? " compact" : ""}`}>
-      <Link href="/" className="brand">
+      <Link prefetch={false} href="/" className="brand">
         <span className="brand-icon" aria-hidden>
           🕹️
         </span>
@@ -34,18 +34,18 @@ export function SiteHeader() {
       </Link>
       <nav className="nav">
         <div className="section-nav">
-          <Link href="/" className={`nav-link${section === "game" ? " active" : ""}`} title={t("navGames")} aria-label={t("navGames")}>
+          <Link prefetch={false} href="/" className={`nav-link${section === "game" ? " active" : ""}`} title={t("navGames")} aria-label={t("navGames")}>
             🎮 <span className="hide-sm">{t("navGames")}</span>
           </Link>
-          <Link href="/tools" className={`nav-link${section === "tool" ? " active" : ""}`} title={t("navTools")} aria-label={t("navTools")}>
+          <Link prefetch={false} href="/tools" className={`nav-link${section === "tool" ? " active" : ""}`} title={t("navTools")} aria-label={t("navTools")}>
             🎲 <span className="hide-sm">{t("navTools")}</span>
           </Link>
-          <Link href="/apps" className={`nav-link${section === "app" ? " active" : ""}`} title={t("navApps")} aria-label={t("navApps")}>
+          <Link prefetch={false} href="/apps" className={`nav-link${section === "app" ? " active" : ""}`} title={t("navApps")} aria-label={t("navApps")}>
             🧭 <span className="hide-sm">{t("navApps")}</span>
           </Link>
         </div>
         {online.loaded && <OnlineChip total={online.total} lang={lang} userId={user?.id ?? null} />}
-        <Link href="/ranking" className={`nav-link${path === "/ranking" ? " active" : ""}`}>
+        <Link prefetch={false} href="/ranking" className={`nav-link${path === "/ranking" ? " active" : ""}`}>
           🏆 <span className="hide-sm">{t("navRanking")}</span>
         </Link>
         <div className="lang-toggle" role="group" aria-label="Language">
@@ -59,7 +59,7 @@ export function SiteHeader() {
           (loading ? (
             <span className="nav-user ghost">…</span>
           ) : user ? (
-            <Link href="/me" className="nav-user" title={t("navMe")}>
+            <Link prefetch={false} href="/me" className="nav-user" title={t("navMe")}>
               <span className="avatar" aria-hidden>
                 {(profile?.nickname ?? "?").slice(0, 1)}
               </span>

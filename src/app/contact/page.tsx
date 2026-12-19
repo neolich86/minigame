@@ -26,7 +26,7 @@ export default async function ContactPage() {
           <ul>
             <li><b>Bug reports</b>: the game name, your device and browser, and what happened (a screenshot helps).</li>
             <li><b>Game ideas</b>: what kind of game you would like to see, or how an existing one could be better.</li>
-            <li><b>Ranking or account issues</b>: your nickname and the game. To delete your account, use <Link href="/account/delete">Delete account</Link>.</li>
+            <li><b>Ranking or account issues</b>: your nickname and the game. To delete your account, use <Link prefetch={false} href="/account/delete">Delete account</Link>.</li>
             <li><b>Partnership or advertising</b>: your company and proposal.</li>
           </ul>
           <p>We usually reply within a few business days.</p>
@@ -40,7 +40,7 @@ export default async function ContactPage() {
           <ul>
             <li><b>버그 제보</b>: 게임 이름, 사용 기기와 브라우저, 어떤 상황에서 문제가 생겼는지 (스크린샷이 있으면 더 좋아요)</li>
             <li><b>게임 제안</b>: 만들어 줬으면 하는 게임이나, 기존 게임에서 바뀌었으면 하는 점</li>
-            <li><b>랭킹·계정 문의</b>: 닉네임과 게임 이름. 회원 탈퇴는 <Link href="/account/delete">계정 삭제</Link> 페이지에서 직접 할 수 있어요.</li>
+            <li><b>랭킹·계정 문의</b>: 닉네임과 게임 이름. 회원 탈퇴는 <Link prefetch={false} href="/account/delete">계정 삭제</Link> 페이지에서 직접 할 수 있어요.</li>
             <li><b>제휴·광고 문의</b>: 회사(단체)명과 제안 내용</li>
           </ul>
           <p>보통 영업일 기준 며칠 안에 답장드립니다.</p>

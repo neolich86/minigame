@@ -58,7 +58,7 @@ export default async function Page() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={cardImg(c, 300)} alt="" width={44} height={76} loading="lazy" />
             <div>
-              <Link href={cardPath(c)}>
+              <Link prefetch={false} href={cardPath(c)}>
                 <b>{c.name[lang]}</b>
               </Link>
               <p>{c.readings.year.up[lang]}</p>
