@@ -197,6 +197,32 @@ const CATALOG: Game[] = [
     // playStore: "kr.minigame.snipntie", // 구글 플레이 출시 승인 뒤 주석 해제
   },
   {
+    id: "block-escape",
+    title: { ko: "색 블록 탈출", en: "Brick Escape" },
+    desc: {
+      ko: "장난감 블록을 끌어서 같은 색 문으로 빼내는 3D 퍼즐. 블록 폭이 문보다 넓으면 못 나가니 순서를 잘 생각해요. 단계는 끝없이 이어져요",
+      en: "A 3D toy-brick puzzle: drag each block out through the door of its color — wider blocks won't fit, so plan the order. Endless levels",
+    },
+    genre: "casual",
+    thumb: "/thumbs/block-escape.jpg",
+    src: "/games/block-escape/index.html",
+    hidden: true, // 구글 플레이 앱 먼저 — 웹 공개는 확인 뒤
+    // playStore: "kr.minigame.brickescape", // 구글 플레이 출시 승인 뒤 주석 해제
+  },
+  {
+    id: "hole-sort",
+    title: { ko: "쏙쏙 구멍 정리", en: "Snack Hole Sort" },
+    desc: {
+      ko: "식탁 위 구멍을 끌고 다니며 주문 상자에 맞는 음식만 쏙쏙 삼키는 3D 정리 퍼즐. 엉뚱한 음식은 보관함에 쌓여요. 단계는 끝없이 이어져요",
+      en: "Drag a hole across a picnic table and gulp only the snacks the order boxes want — wrong ones pile up in the spare tray. Endless 3D sorting levels",
+    },
+    genre: "casual",
+    thumb: "/thumbs/hole-sort.jpg",
+    src: "/games/hole-sort/index.html",
+    hidden: true, // 구글 플레이 앱 먼저 — 웹 공개는 확인 뒤
+    // playStore: "kr.minigame.holesort", // 구글 플레이 출시 승인 뒤 주석 해제
+  },
+  {
     id: "toast-tycoon",
     title: { ko: "아삭 토스트", en: "Asak Toast" },
     desc: {

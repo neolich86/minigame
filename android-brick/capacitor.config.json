@@ -1,0 +1,21 @@
+{
+  "appId": "kr.minigame.brickescape",
+  "appName": "색 블록 탈출",
+  "webDir": "www",
+  "backgroundColor": "#9fd3ff",
+  "server": {
+    "url": "https://playwithme.kr/brick-app",
+    "errorPath": "error.html",
+    "cleartext": false,
+    "allowNavigation": [
+      "playwithme.kr",
+      "*.playwithme.kr",
+      "*.kakao.com",
+      "*.kakaocdn.net",
+      "*.supabase.co"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#9fd3ff"
+  }
+}

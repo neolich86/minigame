@@ -37,6 +37,14 @@ export const PRIVACY_APPS: PrivacyApp[] = [
     extra: [{ en: "Multiplayer (optional): when you join a room by invite link, a random nickname, your in-game truck position and your in-game actions are sent in real time to the other players in that room through our realtime server (Supabase). Nothing is stored after you leave.", ko: "멀티플레이(선택): 초대 링크로 방에 들어가면 무작위 닉네임과 게임 속 트럭 위치·작업 내용이 실시간 서버(Supabase)를 거쳐 같은 방 참가자에게만 전달돼요. 방을 나가면 남지 않아요." }],
   },
   {
+    slug: "brick-escape", name: { en: "Brick Escape (색 블록 탈출)", ko: "색 블록 탈출" }, pkg: "kr.minigame.brickescape",
+    login: "none", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-19",
+  },
+  {
+    slug: "snack-hole-sort", name: { en: "Snack Hole Sort (쏙쏙 구멍 정리)", ko: "쏙쏙 구멍 정리" }, pkg: "kr.minigame.holesort",
+    login: "none", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-19",
+  },
+  {
     slug: "asak-toast", name: { en: "Asak Toast (아삭 토스트)", ko: "아삭 토스트" }, pkg: "kr.minigame.toast",
     login: "optional", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-14",
   },

@@ -30,6 +30,9 @@
     }
     return "en";
   }
+  // 기기의 원래 언어 목록 (아래에서 navigator.language 를 덮어쓰기 전에 보관 — 일본어 등 자체 다국어 게임용)
+  var DEVICE_LANGS = [];
+  try { DEVICE_LANGS = ((navigator.languages && navigator.languages.length) ? Array.prototype.slice.call(navigator.languages) : [navigator.language || ""]).map(String); } catch (e) {}
   var LANG = detect();
   try { localStorage.setItem("mgh:lang", LANG); } catch (e) {}
 
@@ -282,6 +285,7 @@
   var timers = {};
 
   W.MGH = {
+    deviceLangs: DEVICE_LANGS,
     lang: LANG,
     embedded: embedded,
     t: tr,

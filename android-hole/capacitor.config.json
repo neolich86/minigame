@@ -1,0 +1,21 @@
+{
+  "appId": "kr.minigame.holesort",
+  "appName": "쏙쏙 구멍 정리",
+  "webDir": "www",
+  "backgroundColor": "#9fd9c4",
+  "server": {
+    "url": "https://playwithme.kr/hole-app",
+    "errorPath": "error.html",
+    "cleartext": false,
+    "allowNavigation": [
+      "playwithme.kr",
+      "*.playwithme.kr",
+      "*.kakao.com",
+      "*.kakaocdn.net",
+      "*.supabase.co"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#9fd9c4"
+  }
+}

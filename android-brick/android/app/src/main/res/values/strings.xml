@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">색 블록 탈출</string>
+    <string name="title_activity_main">색 블록 탈출</string>
+    <string name="package_name">kr.minigame.brickescape</string>
+    <string name="custom_url_scheme">kr.minigame.brickescape</string>
+</resources>

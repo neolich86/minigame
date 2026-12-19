@@ -2,9 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script src="/mgh/bridge.js"></script>
+<link rel="canonical" href="/play/hole-sort">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>쏙쏙 구멍 정리 (샘플)</title>
-<meta name="robots" content="noindex">
+<title>쏙쏙 구멍 정리 · Snack Hole Sort</title>
 <style>
 html,body{margin:0;height:100%;background:#bfe6d8;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -42,11 +43,11 @@ html,body{margin:0;height:100%;background:#bfe6d8;overflow:hidden;touch-action:n
 <body>
 <canvas id="gl"></canvas>
 <div id="hud">
-  <div class="top"><span class="pill" id="lvl">1단계</span><span class="pill" id="tm">⏱ 1:30</span><button id="re">↻</button></div>
+  <div class="top"><span class="pill" id="lvl"></span><span class="pill" id="tm">⏱ 1:30</span><button id="re">↻</button></div>
   <div class="row" id="boxes"></div>
-  <div id="trayW"><div id="trayL">보관함 (꽉 차면 실패)</div><div id="tray"></div></div>
+  <div id="trayW"><div id="trayL"></div><div id="tray"></div></div>
 </div>
-<div id="foot"><div id="helps"><button id="hT">⏱ +20초<small>(앱: 광고)</small></button><button id="hS">📦 보관함 +2<small>(앱: 광고)</small></button></div>구멍을 끌어서 위 상자에 맞는 음식만 쏙!</div>
+<div id="foot"><div id="helps"><button id="hT"></button><button id="hS"></button></div><span id="hint"></span></div>
 <div id="toast"></div>
 <div id="ov"><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><div id="ovB"></div></div></div>
 <script type="module">
@@ -113,34 +114,74 @@ function itemGeo(c, s) {
 const mats = {}; for (const c in COLORS) mats[c] = new THREE.MeshStandardMaterial({ color: COLORS[c], roughness: .45, metalness: .05 });
 
 // ───────── 게임 상태 ─────────
+let RND = Math.random;
+function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// 단계: 처음 3단계는 샘플 그대로, 그 뒤로 끝없이 조금씩 어려워짐 (5단계마다 쉬어가는 판)
+function lvP(li) {
+  if (li < LV.length) return LV[li];
+  const k = li - LV.length, rest = k % 5 === 4;
+  return { colors: 'RBGYPO'.slice(0, Math.min(6, 5 + (k % 2))), per: rest ? 6 : Math.min(9, 6 + 3 * Math.floor((k + 2) / 4)), time: rest ? 100 : Math.max(95, 125 - k), tray: rest ? 5 : Math.max(3, 5 - Math.floor(k / 6)), open: rest ? 3 : 2 };
+}
+// ───────── 다국어 ─────────
+const LANG = (() => { const g = q.get('gl'); if (['ko', 'en', 'ja'].includes(g)) return g; const dev = (window.MGH && MGH.deviceLangs) || navigator.languages || []; if (String(dev[0] || '').toLowerCase().startsWith('ja')) return 'ja'; return window.MGH ? (MGH.lang === 'ko' ? 'ko' : 'en') : (String(navigator.language).startsWith('ko') ? 'ko' : 'en'); })();
+const TX = {
+  ko: { lv: n => `${n}단계`, tray: (a, b) => `보관함 ${a}/${b} (꽉 차면 실패)`, hint: '구멍을 끌어서 위 상자에 맞는 음식만 쏙!', time: '⏱ +20초', slots: '📦 보관함 +2', ad: '광고 보고', free: '이번 단계 1번 무료', used: '이번 단계에서 썼어요', box: '📦 상자 완성!', plusT: '+20초', plusS: '보관함 +2칸', win: '🎉 다 정리했어요!', winP: s => `${s}초 걸렸어요`, next: '다음 단계 →', over: '보관함이 넘쳤어요', timeup: '시간이 끝났어요', left: n => `남은 음식 ${n}개`, cont: '📺 광고 보고 이어하기', cont2: '이어하기', retry: '다시 하기', noad: '광고를 불러오지 못했어요' },
+  en: { lv: n => `Level ${n}`, tray: (a, b) => `Spare tray ${a}/${b} (full = game over)`, hint: 'Drag the hole and gulp only the food the boxes want!', time: '⏱ +20 sec', slots: '📦 Tray +2', ad: 'Watch ad', free: '1 free per level', used: 'Used this level', box: '📦 Box done!', plusT: '+20 sec', plusS: 'Tray +2 slots', win: '🎉 All tidied up!', winP: s => `Cleared in ${s}s`, next: 'Next level →', over: 'The tray overflowed', timeup: 'Time\'s up', left: n => `${n} food left`, cont: '📺 Watch ad to continue', cont2: 'Continue', retry: 'Retry', noad: 'No ad available right now' },
+  ja: { lv: n => `レベル ${n}`, tray: (a, b) => `ストック ${a}/${b}（満杯でゲームオーバー）`, hint: '穴をドラッグして、箱に合う食べ物だけパクッ！', time: '⏱ +20秒', slots: '📦 ストック +2', ad: '広告を見る', free: 'このレベル1回無料', used: 'このレベルで使用済み', box: '📦 箱が完成！', plusT: '+20秒', plusS: 'ストック +2', win: '🎉 ぜんぶ片付いた！', winP: s => `${s}秒でクリア`, next: '次のレベル →', over: 'ストックがあふれた', timeup: '時間切れ', left: n => `のこり ${n}個`, cont: '📺 広告を見て続ける', cont2: '続ける', retry: 'もう一度', noad: '今は広告を表示できません' },
+}[LANG];
+document.documentElement.lang = LANG;
+// ───────── 보상형 광고 (앱에서만; 웹은 단계마다 1번 무료) ─────────
+const AD_UNIT_REWARD = 'ca-app-pub-3940256099942544/5224354917'; // TODO: 실제 보상형 광고 단위 ID 로 교체 (지금은 구글 테스트 ID)
+const AdBridge = (function () {
+  const cap = (() => { try { if (window.Capacitor) return window.Capacitor; } catch (e) {} try { if (window.parent !== window) return window.parent.Capacitor; } catch (e) {} })();
+  const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform()) && !!AD_UNIT_REWARD, fake = /[?&]testads=1/.test(location.search);
+  const AM = native && ((cap.Plugins && cap.Plugins.AdMob) || (cap.registerPlugin && cap.registerPlugin('AdMob')));
+  let ready = fake, loading = false, rewarded = false, pending = null;
+  const settle = ok => { if (pending) { const r = pending; pending = null; r(ok); } };
+  async function load() { if (!AM || loading || ready) return; loading = true; try { await AM.prepareRewardVideoAd({ adId: AD_UNIT_REWARD }); ready = true; } catch (e) { ready = false; } loading = false; }
+  if (AM) (async () => { try { AM.addListener('onRewardedVideoAdReward', () => { rewarded = true; }); AM.addListener('onRewardedVideoAdDismissed', () => { ready = false; settle(rewarded); setTimeout(load, 500); }); AM.addListener('onRewardedVideoAdFailedToShow', () => { ready = false; settle(false); setTimeout(load, 3000); }); AM.addListener('onRewardedVideoAdFailedToLoad', () => { ready = false; loading = false; setTimeout(load, 15000); }); await AM.initialize({}); try { const i = await AM.requestConsentInfo(); if (i && i.isConsentFormAvailable && i.status === 'REQUIRED') await AM.showConsentForm(); } catch (e) {} } catch (e) {} load(); })();
+  return { enabled: native || fake, available: () => (native || fake) && ready,
+    show: () => new Promise(res => { if (fake) { setTimeout(() => res(true), 500); return; } if (!AM || !ready) return res(false); rewarded = false; pending = res; AM.showRewardVideoAd().catch(() => settle(false)); setTimeout(() => settle(false), 120000); }) };
+})();
+async function useHelp(kind) {
+  if (AdBridge.enabled) { const ok = await AdBridge.show(); if (!ok) { toast(TX.noad); return false; } return true; }
+  if (G.free[kind]) { toast(TX.used); return false; } G.free[kind] = true; helpLabels(); return true;
+}
+function helpLabels() { const sub = k => AdBridge.enabled ? TX.ad : (G && G.free[k] ? TX.used : TX.free); $('hT').innerHTML = `${TX.time}<small>${sub('time')}</small>`; $('hS').innerHTML = `${TX.slots}<small>${sub('slots')}</small>`; }
+// ───────── 진행 저장 ─────────
+const SAVE_KEY = 'hole_sort_v1';
+const SV = (() => { try { return Object.assign({ lv: 0, best: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return { lv: 0, best: 0 }; } })();
+const saveSV = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) {} };
+
 let G = null;
 function load(li) {
+  RND = seeded(li * 7919 + 29);
   if (G) for (const it of G.items) scene.remove(it.mesh);
-  const L = LV[Math.min(li, LV.length - 1)], items = [], boxes = [];
+  const L = lvP(li), items = [], boxes = [];
   // 크기: 작은 것 위주, 큰 것은 상자를 몇 개 채워 구멍이 커져야 먹힘
   for (const c of L.colors) for (let k = 0; k < L.per; k++) {
-    const roll = Math.random(), s = roll < .55 ? .5 : roll < .85 ? .8 : 1.3;
-    let x, z, tries = 0; do { x = (Math.random() - .5) * (BW - 1.2); z = (Math.random() - .5) * (BH - 1.2); tries++; } while (tries < 80 && (items.some(o => Math.hypot(o.x - x, o.z - z) < (o.s + s) * .55) || Math.hypot(x, z - 3) < 1.3));
+    const roll = RND(), s = roll < .55 ? .5 : roll < .85 ? .8 : 1.3;
+    let x, z, tries = 0; do { x = (RND() - .5) * (BW - 1.2); z = (RND() - .5) * (BH - 1.2); tries++; } while (tries < 80 && (items.some(o => Math.hypot(o.x - x, o.z - z) < (o.s + s) * .55) || Math.hypot(x, z - 3) < 1.3));
     const M = MODELS[c], mesh = M.scene.clone(true); mesh.scale.setScalar(s / M.foot);
-    const it = { c, s, x, z, y: 0, vy: 0, fall: 0, mesh, spin: Math.random() * 6, h: 0 };
+    const it = { c, s, x, z, y: 0, vy: 0, fall: 0, mesh, spin: RND() * 6, h: 0 };
     mesh.position.set(x, it.h, z); mesh.rotation.y = it.spin; scene.add(mesh); items.push(it);
   }
   // 주문 상자: 색마다 (개수/3)개, 순서는 섞음
   for (const c of L.colors) for (let k = 0; k < L.per / 3; k++) boxes.push({ c, n: 0 });
-  for (let i = boxes.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [boxes[i], boxes[j]] = [boxes[j], boxes[i]]; }
+  for (let i = boxes.length - 1; i > 0; i--) { const j = Math.floor(RND() * (i + 1)); [boxes[i], boxes[j]] = [boxes[j], boxes[i]]; }
   G = { li, items, queue: boxes, active: [], tray: [], trayMax: L.tray, hole: { x: 0, z: 3, r: .55, tr: .55 }, time: L.time, left: L.time, state: 'play', eaten: 0, total: items.length };
   for (let i = 0; i < L.open; i++) G.active.push(G.queue.shift() || null);
-  buildGround(); renderHUD(); $('ov').style.display = 'none'; $('lvl').textContent = `${li + 1}단계`;
+  G.free = {}; SV.lv = li; saveSV(); buildGround(); helpLabels(); renderHUD(); $('ov').style.display = 'none'; $('lvl').textContent = TX.lv(li + 1); $('hint').textContent = TX.hint;
 }
 // 삼킨 물건 처리 (테스트에서도 그대로 씀)
 function swallow(c) {
   const b = G.active.find(b => b && b.c === c && b.n < 3);
   if (b) { b.n++; if (b.n === 3) completeBox(b); }
-  else { G.tray.push(c); if (G.tray.length > G.trayMax) { G.tray.pop(); lose('보관함이 넘쳤어요'); } }
+  else { G.tray.push(c); if (G.tray.length > G.trayMax) { G.tray.pop(); lose('over'); } }
   G.eaten++; renderHUD();
 }
 function completeBox(b) {
-  const i = G.active.indexOf(b); b.done = true; renderHUD(); toast('📦 상자 완성!');
+  const i = G.active.indexOf(b); b.done = true; renderHUD(); toast(TX.box);
   G.hole.tr = Math.min(1.75, G.hole.tr + .12); // 구멍이 커짐
   const next = () => {
     if (!G || G.state !== 'play') return;
@@ -152,15 +193,18 @@ function completeBox(b) {
   if (q.has('sync')) next(); else setTimeout(next, 260);
 }
 function checkWin() { if (G.state === 'play' && G.items.every(it => it.fall) && G.active.every(b => !b || b.done || b.n === 3) && !G.queue.length) win(); }
-function win() { G.state = 'win'; showOv('🎉 다 정리했어요!', `${Math.ceil(G.time - G.left)}초 걸렸어요`, [['다음 단계 →', () => load(G.li + 1)]]); }
-function lose(why) { if (G.state !== 'play') return; G.state = 'lose'; showOv('😵 ' + why, `남은 물건 ${G.items.filter(i => !i.fall).length}개`, [['📺 광고 보고 이어하기', () => { if (why.includes('보관함')) { G.trayMax += 2; } else G.left += 20; G.state = 'play'; $('ov').style.display = 'none'; renderHUD(); }], ['다시 하기', () => load(G.li), 'sub']]); }
+function win() { G.state = 'win'; SV.lv = G.li + 1; SV.best = Math.max(SV.best, G.li + 1); saveSV(); if (window.MGH && MGH.submitScore) try { MGH.submitScore('level', G.li + 1); } catch (e) {} showOv(TX.win, TX.winP(Math.ceil(G.time - G.left)), [[TX.next, () => load(G.li + 1)]]); }
+function lose(why) { if (G.state !== 'play') return; G.state = 'lose'; const kind = why === 'over' ? 'slots' : 'time';
+  const btns = [[TX.retry, () => load(G.li), 'sub']];
+  if (AdBridge.enabled || !G.free[kind]) btns.unshift([AdBridge.enabled ? TX.cont : TX.cont2, async () => { if (await useHelp(kind)) { if (kind === 'slots') G.trayMax += 2; else G.left += 20; G.state = 'play'; $('ov').style.display = 'none'; renderHUD(); } }]);
+  showOv('😵 ' + (why === 'over' ? TX.over : TX.timeup), TX.left(G.items.filter(i => !i.fall).length), btns); }
 function showOv(t, p, btns) { $('ovT').textContent = t; $('ovP').textContent = p; const b = $('ovB'); b.innerHTML = ''; btns.forEach(([s, f, cls]) => { const e = document.createElement('button'); e.textContent = s; if (cls) e.className = cls; e.onclick = f; b.appendChild(e); }); $('ov').style.display = 'flex'; }
 let toastT = 0; function toast(s) { const t = $('toast'); t.textContent = s; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 900); }
 function renderHUD() {
   $('boxes').innerHTML = G.active.map(b => !b ? '<div class="box empty"></div>' : `<div class="box${b.done ? ' done' : ''}"><img class="ic" src="/games/hole-sort/a/icons/${FOOD[b.c]}.png" alt=""><div class="slots">${[0, 1, 2].map(i => `<div class="s" style="${i < b.n ? `background:${CSS(b.c)}` : ''}"></div>`).join('')}</div></div>`).join('');
   $('tray').innerHTML = Array.from({ length: G.trayMax }, (_, i) => `<div class="t">${G.tray[i] ? `<img src="/games/hole-sort/a/icons/${FOOD[G.tray[i]]}.png" alt="">` : ''}</div>`).join('');
   $('tray').classList.toggle('warn', G.tray.length >= G.trayMax - 1);
-  $('trayL').textContent = `보관함 ${G.tray.length}/${G.trayMax} (꽉 차면 실패)`;
+  $('trayL').textContent = TX.tray(G.tray.length, G.trayMax);
 }
 
 // ───────── 입력: 화면을 끌면 구멍이 같은 만큼 따라옴 ─────────
@@ -172,15 +216,15 @@ $('gl').addEventListener('pointermove', e => { if (!drag) return; const p = grou
 addEventListener('pointerup', () => drag = null);
 function moveHole(dx, dz) { const h = G.hole; h.x = Math.max(-BW / 2 + h.r * .6, Math.min(BW / 2 - h.r * .6, h.x + dx)); h.z = Math.max(-BH / 2 + h.r * .6, Math.min(BH / 2 - h.r * .6, h.z + dz)); }
 $('re').onclick = () => load(G.li);
-$('hT').onclick = () => { G.left += 20; toast('+20초'); };
-$('hS').onclick = () => { G.trayMax += 2; renderHUD(); toast('보관함 +2칸'); };
+$('hT').onclick = async () => { if (G.state === 'play' && await useHelp('time')) { G.left += 20; toast(TX.plusT); } };
+$('hS').onclick = async () => { if (G.state === 'play' && await useHelp('slots')) { G.trayMax += 2; renderHUD(); toast(TX.plusS); } };
 
 // ───────── 매 프레임 ─────────
 let lastHole = '';
 function step(dt) {
   if (!G) return;
   const h = G.hole; h.r += (h.tr - h.r) * Math.min(1, dt * 6);
-  if (G.state === 'play') { G.left -= dt; if (G.left <= 0) { G.left = 0; lose('시간이 끝났어요'); } }
+  if (G.state === 'play') { G.left -= dt; if (G.left <= 0) { G.left = 0; lose('time'); } }
   for (const it of G.items) {
     const m = it.mesh;
     if (it.fall) { // 구멍으로 빨려 들어감
@@ -215,12 +259,12 @@ for (const c in FOOD) loader.load(`/games/hole-sort/a/${FOOD[c]}.glb`, g => {
   g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const box = new THREE.Box3().setFromObject(g.scene), sz = box.getSize(new THREE.Vector3());
   MODELS[c] = { scene: g.scene, foot: Math.sqrt(sz.x * sz.z) * 1.1 }; // 길쭉한 음식(바나나)도 너무 작아지지 않게
-  if (--pending === 0) load(+(q.get('lv') || 1) - 1);
+  if (--pending === 0) load(q.get('lv') ? +q.get('lv') - 1 : SV.lv);
 });
 let last = performance.now();
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!window.__ahPause) step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-if (q.has('test')) window.__ah = { get G() { return G; }, load, swallow, step, moveHole, camera };
+if (q.has('test')) window.__ah = { get G() { return G; }, load, swallow, step, moveHole, camera, lvP, LANG };
 </script>
 </body>
 </html>
