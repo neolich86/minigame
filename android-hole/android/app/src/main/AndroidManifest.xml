@@ -34,10 +34,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
-        <!-- AdMob 앱 ID (쏙쏙 구멍 정리) — TODO: 실제 앱 ID 로 교체 (지금은 구글 테스트 ID) -->
+        <!-- AdMob 앱 ID (쏙쏙 구멍 정리) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"/>
+            android:value="ca-app-pub-9826307769121956~1456940798"/>
     </application>
 
     <!-- Permissions -->

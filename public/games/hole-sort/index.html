@@ -131,7 +131,7 @@ const TX = {
 }[LANG];
 document.documentElement.lang = LANG;
 // ───────── 보상형 광고 (앱에서만; 웹은 단계마다 1번 무료) ─────────
-const AD_UNIT_REWARD = 'ca-app-pub-3940256099942544/5224354917'; // TODO: 실제 보상형 광고 단위 ID 로 교체 (지금은 구글 테스트 ID)
+const AD_UNIT_REWARD = 'ca-app-pub-9826307769121956/1731952167';
 const AdBridge = (function () {
   const cap = (() => { try { if (window.Capacitor) return window.Capacitor; } catch (e) {} try { if (window.parent !== window) return window.parent.Capacitor; } catch (e) {} })();
   const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform()) && !!AD_UNIT_REWARD, fake = /[?&]testads=1/.test(location.search);
