@@ -1,0 +1,174 @@
+{
+  "at": "2026-12-26T09:53:50.338Z",
+  "secretFound": [
+    "DASHSCOPE_API_KEY"
+  ],
+  "keyPresent": true,
+  "results": [
+    {
+      "prompt": "soft 3D render of a retro tin toy robot with a square head, light steel blue pai",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/toy-robot.png",
+      "bytes": 1310686,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "785bc727-a471-9cee-9b0b-63df00d61836"
+    },
+    {
+      "prompt": "soft 3D render of a chubby teddy bear sitting upright, warm caramel brown, round",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/toy-bear.png",
+      "bytes": 1320732,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "72fff69b-ec93-9e34-854d-21aa11e88acb"
+    },
+    {
+      "prompt": "soft 3D render of a rubber duck, bright lemon yellow, orange beak, two round bla",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/toy-duck.png",
+      "bytes": 1301472,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "172f7bf1-6106-93fd-8c12-48147e11d49b"
+    },
+    {
+      "prompt": "soft 3D render of a baby dinosaur standing, fresh leaf green, small darker green",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/toy-dino.png",
+      "bytes": 1333343,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "12afd234-f0d5-9bd0-b8be-b72f39f1144b"
+    },
+    {
+      "prompt": "cute stylized 3D cartoon character bust portrait of a kind elderly grandmother w",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/c-grandma.png",
+      "bytes": 1403220,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "b0027df7-9ea5-991c-bf5f-e3470e26964c"
+    },
+    {
+      "prompt": "cute stylized 3D cartoon character bust portrait of a young university student w",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/c-student.png",
+      "bytes": 1365552,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "70b66fe1-875f-9189-9e54-d4636e772249"
+    },
+    {
+      "prompt": "cute stylized 3D cartoon character bust portrait of a shady man in a black suit ",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/c-suit.png",
+      "bytes": 1366583,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "c819766c-78ab-96e7-b630-4d8c2ae0250a"
+    },
+    {
+      "prompt": "cute stylized 3D cartoon character bust portrait of a young man wearing a backwa",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/c-cap.png",
+      "bytes": 1422083,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "10929ab0-fae0-9888-b828-b318c3b51fb0"
+    },
+    {
+      "prompt": "cute stylized 3D cartoon character bust portrait of a friendly middle-aged repai",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/c-repair.png",
+      "bytes": 1366730,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "baa5b624-cb18-9223-8c47-afbd3264aceb"
+    },
+    {
+      "prompt": "cute stylized 3D cartoon character bust portrait of a mysterious person wearing ",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/c-hood.png",
+      "bytes": 1333952,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "9d9f6ce8-665b-912b-a56c-f6a0c2b4691c"
+    },
+    {
+      "prompt": "cozy antique toy shop interior seen from behind the shop counter, tall wooden sh",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/appraiser/bg-shop.png",
+      "bytes": 1843378,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "832*1472"
+      },
+      "request_id": "c625b25c-a399-9dbe-bb69-92db7bd34a74"
+    }
+  ]
+}
