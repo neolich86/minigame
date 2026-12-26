@@ -1,0 +1,60 @@
+{
+ "negative": "text, letters, watermark, logo, signature, frame, border, multiple objects, duplicate, cropped, cut off, blurry, dark background",
+ "items": [
+  {
+   "prompt": "soft 3D render of a retro tin toy robot with a square head, light steel blue painted body, dark navy visor face plate with two round black dot eyes, a red ball antenna on top, short arms, cute chunky vinyl collectible toy figure, glossy painted plastic, pastel studio lighting, front view, whole figure visible and centered with margin, isolated on plain pure white background, no base, no stand, no text, no logo",
+   "out": "tools/wan/out/appraiser/toy-robot.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a chubby teddy bear sitting upright, warm caramel brown, round ears, cream muzzle and round cream belly, two round black dot eyes, tiny black nose, cute chunky vinyl collectible toy figure, glossy painted plastic, pastel studio lighting, front view, whole figure visible and centered with margin, isolated on plain pure white background, no base, no stand, no text, no logo",
+   "out": "tools/wan/out/appraiser/toy-bear.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a rubber duck, bright lemon yellow, orange beak, two round black dot eyes, small folded wing, cute chunky vinyl collectible toy figure, glossy painted plastic, pastel studio lighting, front view, whole figure visible and centered with margin, isolated on plain pure white background, no base, no stand, no text, no logo",
+   "out": "tools/wan/out/appraiser/toy-duck.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a baby dinosaur standing, fresh leaf green, small darker green spikes on its back, pale green belly, two round black dot eyes, short tail, cute chunky vinyl collectible toy figure, glossy painted plastic, pastel studio lighting, front view, whole figure visible and centered with margin, isolated on plain pure white background, no base, no stand, no text, no logo",
+   "out": "tools/wan/out/appraiser/toy-dino.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "cute stylized 3D cartoon character bust portrait of a kind elderly grandmother with grey hair in a bun, warm smile, knitted cardigan, chibi proportions, big expressive eyes, soft studio lighting, head and shoulders, centered, isolated on plain pure white background, no text",
+   "out": "tools/wan/out/appraiser/c-grandma.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "cute stylized 3D cartoon character bust portrait of a young university student with round glasses and a hoodie, tired but polite smile, chibi proportions, big expressive eyes, soft studio lighting, head and shoulders, centered, isolated on plain pure white background, no text",
+   "out": "tools/wan/out/appraiser/c-student.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "cute stylized 3D cartoon character bust portrait of a shady man in a black suit and dark sunglasses, slicked-back hair, confident smirk, chibi proportions, big expressive eyes, soft studio lighting, head and shoulders, centered, isolated on plain pure white background, no text",
+   "out": "tools/wan/out/appraiser/c-suit.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "cute stylized 3D cartoon character bust portrait of a young man wearing a backwards baseball cap and streetwear jacket, cheeky grin, chibi proportions, big expressive eyes, soft studio lighting, head and shoulders, centered, isolated on plain pure white background, no text",
+   "out": "tools/wan/out/appraiser/c-cap.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "cute stylized 3D cartoon character bust portrait of a friendly middle-aged repairman with a mustache, blue work overalls, a wrench in his chest pocket, chibi proportions, big expressive eyes, soft studio lighting, head and shoulders, centered, isolated on plain pure white background, no text",
+   "out": "tools/wan/out/appraiser/c-repair.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "cute stylized 3D cartoon character bust portrait of a mysterious person wearing a dark hood and a face mask, only narrowed eyes visible, suspicious look, chibi proportions, big expressive eyes, soft studio lighting, head and shoulders, centered, isolated on plain pure white background, no text",
+   "out": "tools/wan/out/appraiser/c-hood.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "cozy antique toy shop interior seen from behind the shop counter, tall wooden shelves full of vintage toys and figures in soft focus, warm lamp light, evening mood, painterly stylized 3D illustration, vertical composition, no people, no text, no letters",
+   "out": "tools/wan/out/appraiser/bg-shop.png",
+   "size": "832*1472"
+  }
+ ]
+}
