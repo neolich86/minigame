@@ -36,12 +36,12 @@ const STAMP = k => `★ MOMO TOYS ${KINDS[k].year}`;
 const TYPOS = [s => s.replace('TOYS', 'T0YS'), s => s.replace('MOMO', 'MOM0'), s => s.replace('MOMO', 'NOMO'), s => s.replace('★ ', ''), s => s.replace(/\d{4}/, y => y.slice(0, 2) + y[3] + y[2])];
 const FLAW_NAME = { stamp: '바닥 각인이 달라요', color: '몸 색이 도감과 달라요', eyes: '눈 도색이 삐뚤어요', seal: '홀로그램 씰이 가짜예요', seam: '틀 자국(바리)이 거칠어요' };
 const CUSTOMERS = [
-  { e: '👵', name: '옆집 할머니', honest: 1, lines: ['손주가 어릴 때 갖고 놀던 거라우.', '창고 정리하다 나왔어요.'] },
-  { e: '🧑‍🎓', name: '대학생', honest: 1, lines: ['월세가 급해서요… 아끼던 거예요.', '중고 거래보다 여기가 빠를 것 같아서요.'] },
-  { e: '🕴️', name: '검은 정장', honest: 0, lines: ['물건 확실합니다. 빨리 결정하시죠.', '다른 가게에선 두 배 쳐준다던데?'] },
-  { e: '🧢', name: '모자 쓴 청년', honest: .5, lines: ['벼룩시장에서 건졌어요. 진짜일걸요?', '이거 요즘 시세 꽤 나가던데요.'] },
-  { e: '👨‍🔧', name: '수리공 아저씨', honest: .8, lines: ['손 좀 봤는데 상태 괜찮아요.', '박스는 없어도 물건은 좋아요.'] },
-  { e: '🦹', name: '수상한 손님', honest: 0, lines: ['…진품이에요. 묻지 마세요.', '현금으로 바로 주시면 깎아드리죠.'] },
+  { e: '👵', img: 'grandma', name: '옆집 할머니', honest: 1, lines: ['손주가 어릴 때 갖고 놀던 거라우.', '창고 정리하다 나왔어요.'] },
+  { e: '🧑‍🎓', img: 'student', name: '대학생', honest: 1, lines: ['월세가 급해서요… 아끼던 거예요.', '중고 거래보다 여기가 빠를 것 같아서요.'] },
+  { e: '🕴️', img: 'suit', name: '검은 정장', honest: 0, lines: ['물건 확실합니다. 빨리 결정하시죠.', '다른 가게에선 두 배 쳐준다던데?'] },
+  { e: '🧢', img: 'cap', name: '모자 쓴 청년', honest: .5, lines: ['벼룩시장에서 건졌어요. 진짜일걸요?', '이거 요즘 시세 꽤 나가던데요.'] },
+  { e: '👨‍🔧', img: 'repair', name: '수리공 아저씨', honest: .8, lines: ['손 좀 봤는데 상태 괜찮아요.', '박스는 없어도 물건은 좋아요.'] },
+  { e: '🦹', img: 'hood', name: '수상한 손님', honest: 0, lines: ['…진품이에요. 묻지 마세요.', '현금으로 바로 주시면 깎아드리죠.'] },
 ];
 
 // ───────── 가게 업그레이드 ─────────
@@ -74,7 +74,7 @@ function makeVisit() {
   const value = fake ? 0 : Math.round(K.price * (1 - wear * .12) * rnd(.92, 1.08));
   const bluff = fake ? rnd(.8, 1.15) : rnd(.7, 1.05);
   const ask = Math.round(K.price * bluff * (1 - wear * .05) / 5) * 5;
-  const it = { kind, fake, flaws, wear, value, col: flaws.includes('color') ? shift(K.col) : K.col, stamp: flaws.includes('stamp') ? pick(TYPOS)(STAMP(kind)) : STAMP(kind), eyeOff: flaws.includes('eyes') ? rnd(2.5, 4) * (rng() < .5 ? 1 : -1) : 0, seal: flaws.includes('seal') ? pick(['none', 'flat']) : 'holo', seam: flaws.includes('seam'), scratches: Array.from({ length: wear * 2 }, () => [rnd(-30, 30), rnd(-40, 30), rnd(-.8, .8), rnd(8, 16)]) };
+  const it = { kind, fake, flaws, wear, value, col: flaws.includes('color') ? shift(K.col) : K.col, cv: flaws.includes('color') ? (rng() < .5 ? 1 : 2) : 0, stamp: flaws.includes('stamp') ? pick(TYPOS)(STAMP(kind)) : STAMP(kind), eyeOff: flaws.includes('eyes') ? rnd(2.5, 4) * (rng() < .5 ? 1 : -1) : 0, seal: flaws.includes('seal') ? pick(['none', 'flat']) : 'holo', seam: flaws.includes('seam'), scratches: Array.from({ length: wear * 2 }, () => [rnd(-30, 30), rnd(-40, 30), rnd(-.8, .8), rnd(8, 16)]) };
   if (it.stamp === STAMP(kind) && flaws.includes('stamp')) it.stamp = STAMP(kind).replace('TOYS', 'T0YS');
   return { C: C2, it, ask, line: pick(C2.lines), mood: 3, tries: 0 };
 }
@@ -107,13 +107,33 @@ function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ct
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; if (k < 0) { r *= 1 + k; g *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; } return `rgb(${r | 0},${g | 0},${b | 0})`; }
 function body(col, draw) { const g = ctx.createLinearGradient(-60, -80, 60, 60); g.addColorStop(0, shade(col, .35)); g.addColorStop(1, shade(col, -.15)); ctx.fillStyle = g; draw(); ctx.fill(); ctx.strokeStyle = shade(col, -.4); ctx.lineWidth = 1.6; ctx.stroke(); }
 function eyes(y, gap, r, off) { for (const [d, o] of [[-1, 0], [1, off]]) { ctx.fillStyle = '#1e1a2e'; ctx.beginPath(); ctx.ellipse(d * gap, y + o, r, r * 1.2, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(d * gap - r * .3, y + o - r * .4, r * .35, 0, 7); ctx.fill(); } if (Math.abs(off) > 0) { ctx.fillStyle = 'rgba(30,26,46,.55)'; ctx.beginPath(); ctx.ellipse(gap + r * 1.1, y + off + r * .8, r * .5, r * .3, .6, 0, 7); ctx.fill(); } }
-const EYE = { robot: [0, -40], bear: [0, -42], duck: [-8, -44], dino: [0, -46] };
+// ───────── Wan 그림 (a/ 폴더) ─────────
+// 장난감 사진 픽셀 기준: 눈(x, y, 반지름), 몸 오른쪽 끝(옆선 자리). 몸 색은 사진에서 잰 평균색.
+const TOYMETA = { robot: { w: 293, h: 420, eye: [197, 162, 22], right: 268, col: '#8196ad' }, bear: { w: 337, h: 420, eye: [210, 109, 12], right: 279, col: '#bb8260' }, duck: { w: 371, h: 420, eye: [185, 96, 16], right: 353, col: '#e9c256' }, dino: { w: 325, h: 420, eye: [142, 129, 20], right: 213, col: '#89ab76' } };
+for (const k in TOYMETA) KINDS[k].col = TOYMETA[k].col;
+const ART = {}; const TOYH = 150; // 장난감 높이(장난감 좌표)
+function loadImg(key, src, after) { const im = new Image(); im.onload = () => { ART[key] = im; if (after) after(im); }; im.src = src; }
+function variant(im, hue, light) { // 색 가품: 채도 있는 부분만 색조·밝기를 살짝 바꿈 (눈·흰 부분은 그대로)
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { if (a[i + 3] < 10) continue; let r = a[i] / 255, g = a[i + 1] / 255, b = a[i + 2] / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn; if (dd < .12) continue;
+    const sat = l > .5 ? dd / (2 - mx - mn) : dd / (mx + mn); let h = mx === r ? ((g - b) / dd + (g < b ? 6 : 0)) : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h = (h / 6 + hue / 360 + 1) % 1; const L = Math.min(1, l * light);
+    const q2 = L < .5 ? L * (1 + sat) : L + sat - L * sat, p2 = 2 * L - q2, f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p2 + (q2 - p2) * 6 * t : t < .5 ? q2 : t < 2 / 3 ? p2 + (q2 - p2) * (2 / 3 - t) * 6 : p2; };
+    a[i] = f(h + 1 / 3) * 255; a[i + 1] = f(h) * 255; a[i + 2] = f(h - 1 / 3) * 255; }
+  x.putImageData(d, 0, 0); return c; }
+for (const k in TOYMETA) loadImg('toy-' + k, `a/toy-${k}.webp`, im => { ART['toy-' + k + '-1'] = variant(im, 10, 1.04); ART['toy-' + k + '-2'] = variant(im, -9, .93); });
+for (const c of ['grandma', 'student', 'suit', 'cap', 'repair', 'hood']) loadImg('c-' + c, `a/c-${c}.webp`);
+loadImg('bg', 'a/bg-shop.webp');
+function toyBox(kind) { const M = TOYMETA[kind], k = TOYH / M.h, w = M.w * k; return { k, x0: -w / 2, y0: 64 - TOYH, w, M }; }
+function toyPt(kind, px, py) { const B = toyBox(kind); return [B.x0 + px * B.k, B.y0 + py * B.k]; }
+const EYE = new Proxy({}, { get: (_, kind) => toyPt(kind, TOYMETA[kind].eye[0], TOYMETA[kind].eye[1]) });
 function uvGlow(it) { // 자외선: 덧칠한 곳·틀 자국만 형광으로 빛남 (각인·씰은 못 잡음)
   ctx.save(); ctx.translate(TOY.x, TOY.y); ctx.scale(TOY.s, TOY.s); ctx.globalCompositeOperation = 'lighter'; const pulse = .7 + .3 * Math.sin(G.t * 5);
   const blot = (x, y, r) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(170,255,120,${.85 * pulse})`); g.addColorStop(1, 'rgba(170,255,120,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
-  if (it.flaws.includes('eyes')) { const [x, y] = EYE[it.kind]; blot(x - 12, y, 9); blot(x + 12, y + it.eyeOff, 10); }
-  if (it.flaws.includes('color')) for (let i = 0; i < 7; i++) blot(Math.sin(i * 2.3) * 28, -40 + i * 13, 8 + (i % 3) * 3);
-  if (it.flaws.includes('seam')) { ctx.strokeStyle = `rgba(170,255,120,${pulse})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(36, -60); ctx.lineTo(37, 56); ctx.stroke(); }
+  const B = toyBox(it.kind), er = TOYMETA[it.kind].eye[2] * B.k;
+  if (it.flaws.includes('eyes')) { const [x, y] = EYE[it.kind]; blot(x + it.eyeOff * .6, y + it.eyeOff, er * 2.2); }
+  if (it.flaws.includes('color')) for (let i = 0; i < 9; i++) blot(Math.sin(i * 2.3) * B.w * .28, B.y0 + TOYH * (.18 + i * .08), 9 + (i % 3) * 3);
+  if (it.flaws.includes('seam')) { const sx = B.x0 + (TOYMETA[it.kind].right - 6) * B.k; ctx.strokeStyle = `rgba(170,255,120,${pulse})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx, B.y0 + TOYH * .2); ctx.lineTo(sx + 1, B.y0 + TOYH * .85); ctx.stroke(); }
   ctx.restore(); }
 // 씰: 도감과 상품이 똑같은 함수로 그림 (크기만 다름)
 function drawSeal(x, y, r, kind) {
@@ -131,6 +151,13 @@ function drawToy(it, cx, cy, s) {
   ctx.font = `700 3.4px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#8a8172'; ctx.fillText(it.stamp, -8, 72.5);
   // 홀로그램 씰
   if (it.seal !== 'none') drawSeal(36, 71, 4.2, it.seal);
+  const im = ART['toy-' + it.kind];
+  if (im) { const B = toyBox(it.kind), src = it.cv ? ART['toy-' + it.kind + '-' + it.cv] || im : im;
+    ctx.drawImage(src, 0, 0, B.M.w, B.M.h * .955, B.x0, B.y0, B.w, TOYH * .955);
+    if (it.eyeOff) { const [ex, ey] = EYE[it.kind], er = B.M.eye[2] * B.k; ctx.fillStyle = 'rgba(25,20,30,.6)'; ctx.beginPath(); ctx.ellipse(ex + it.eyeOff * .6, ey + it.eyeOff, er * .95, er * 1.05, .2, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(25,20,30,.35)'; ctx.beginPath(); ctx.ellipse(ex + it.eyeOff * 1.4, ey + it.eyeOff * 1.6, er * .35, er * .25, .6, 0, 7); ctx.fill(); }
+    if (it.seam) { const sx = B.x0 + (B.M.right - 6) * B.k; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = .9; ctx.beginPath(); for (let y = B.y0 + TOYH * .2; y < B.y0 + TOYH * .85; y += 3) ctx.lineTo(sx + Math.sin(y * 1.7) * 1.3 + (Math.round(y) % 9 === 0 ? 1.6 : 0), y); ctx.stroke(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); for (let y = B.y0 + TOYH * .2; y < B.y0 + TOYH * .85; y += 3) ctx.lineTo(sx + 1 + Math.sin(y * 1.7) * 1.3, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1; for (const [x, y, a, l] of it.scratches) { ctx.beginPath(); ctx.moveTo(x * .9, y * .9 - 10); ctx.lineTo(x * .9 + Math.cos(a) * l, y * .9 - 10 + Math.sin(a) * l); ctx.stroke(); }
+    ctx.restore(); return; }
   const c = it.col;
   switch (it.kind) {
     case 'robot': body(c, () => rr(-34, -10, 68, 62, 10)); body(c, () => rr(-30, -64, 60, 50, 9)); ctx.fillStyle = '#ff5a6e'; ctx.fillRect(-2, -82, 4, 18); ctx.beginPath(); ctx.arc(0, -84, 5, 0, 7); ctx.fill();
@@ -172,6 +199,7 @@ addEventListener('pointerup', () => { if (G.lens) G.lens.drag = false; });
 // ───────── 화면 ─────────
 function drawShop() {
   const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#5a4033'); g.addColorStop(1, '#2d2420'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + OX * 2, VH + OY * 2);
+  if (ART.bg) { const W = VW + OX * 2, H = VH + OY * 2, s2 = Math.max(W / 540, H / 956); ctx.drawImage(ART.bg, -OX + (W - 540 * s2) / 2, -OY + (H - 956 * s2) / 2, 540 * s2, 956 * s2); const d = ctx.createLinearGradient(0, 0, 0, VH); d.addColorStop(0, 'rgba(30,18,10,.25)'); d.addColorStop(.22, 'rgba(30,18,10,.45)'); d.addColorStop(1, 'rgba(20,12,8,.88)'); ctx.fillStyle = d; ctx.fillRect(-OX, -OY, VW + OX * 2, VH + OY * 2); ctx.fillStyle = 'rgba(20,12,8,.55)'; ctx.fillRect(-OX, -OY, VW + OX * 2, 34 + OY); }
   ctx.fillStyle = 'rgba(255,220,160,.06)'; for (let x = -OX; x < VW + OX; x += 48) ctx.fillRect(x, 0, 24, 170); // 선반 벽
   ctx.fillStyle = '#3a2a22'; ctx.fillRect(-OX, 40, VW + OX * 2, 6); ctx.fillRect(-OX, 104, VW + OX * 2, 6);
   // 선반 위 오늘 산 물건들 (작게)
@@ -184,8 +212,8 @@ function drawShop() {
 }
 function drawCustomer() {
   const v = G.v; if (!v) return; const out = G.decided ? ease(G.decided.t / .8) : 0, x = 52 - (1 - G.arrive) * 80 - out * 120;
-  ctx.font = `52px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(v.C.e, x, 128);
-  text(v.C.name, x, 162, 10.5, '#ffe7c2', 'center', 800);
+  const pim = ART['c-' + v.C.img]; if (pim) { const h = 92, w = h * pim.naturalWidth / pim.naturalHeight; ctx.drawImage(pim, x - w / 2, 160 - h, w, h); } else { ctx.font = `52px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(v.C.e, x, 128); }
+  text(v.C.name, x, 166, 10.5, '#ffe7c2', 'center', 800, '#2d2420');
   // 말풍선
   ctx.fillStyle = '#fff8ea'; rr(98, 92, 280, 62, 14); ctx.fill(); ctx.beginPath(); ctx.moveTo(98, 118); ctx.lineTo(88, 126); ctx.lineTo(100, 128); ctx.fill();
   wrap(G.say, 238, 112, 260, 12.5, '#3a2a1a');
