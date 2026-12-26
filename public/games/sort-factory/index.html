@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>분류 공장 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#1c2230;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// ───────── 분류 공장 (샘플 v0.1) ─────────
+// 손가락으로 컨베이어 벨트를 그리고, 분류기·교차로를 놓아 색깔 상자를 맞는 통으로 보낸다.
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+const VW = 390, VH = 760; let DPR = 1, SC = 1, OX = 0, OY = 0;
+function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; SC = Math.min(innerWidth / VW, innerHeight / VH); OX = (innerWidth / SC - VW) / 2; OY = Math.max(0, (innerHeight / SC - VH) / 2); }
+addEventListener('resize', resize); resize();
+const FONT = '"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+const ease = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+
+// ───────── 데이터 ─────────
+const COLS = 8, ROWS = 10, CS = 44, BX = 19, BY = 82;
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0]; // 0 위 1 오른쪽 2 아래 3 왼쪽
+const DIRCH = { N: 0, E: 1, S: 2, W: 3 };
+const COL = { r: { c: '#ff5a5f', d: '#b8323a', name: '빨강', shape: 'circle' }, b: { c: '#3d8bff', d: '#1f56b8', name: '파랑', shape: 'square' }, y: { c: '#ffc928', d: '#c08a00', name: '노랑', shape: 'tri' }, g: { c: '#3ddc84', d: '#1e9a55', name: '초록', shape: 'star' } };
+const LEVELS = [
+  { name: '첫 벨트', hint: '나오는 곳에서 통까지 손가락으로 쭉 그어 벨트를 깔아요', par: 11, quota: { r: 5 }, tools: ['belt', 'erase'],
+    map: ['..A.....', '........', '........', '........', '........', '........', '........', '........', '........', '.....r..'], src: { A: { d: 'S', cols: 'r', every: 3 } } },
+  { name: '두 갈래', hint: '벽을 피해서 두 줄을 깔아요. 이미 깐 벨트를 누르면 방향이 돌아가요', par: 22, quota: { r: 5, b: 5 }, tools: ['belt', 'erase'],
+    map: ['A......B', '........', '........', '...##...', '...##...', '........', '........', '........', '........', '...rb...'], src: { A: { d: 'S', cols: 'r', every: 3 }, B: { d: 'S', cols: 'b', every: 3 } } },
+  { name: '분류기', hint: '분류기는 고른 색만 화살표 쪽으로 꺾고, 나머지는 곧장 보내요. 누를 때마다 색·방향이 바뀌어요', par: 12, quota: { r: 6, b: 6 }, tools: ['belt', 'sort', 'erase'],
+    map: ['...A....', '........', '........', '........', '........', '........', '........', '........', '........', '..r..b..'], src: { A: { d: 'S', cols: 'rb', every: 2 } } },
+  { name: '교차로', hint: '두 길이 만나는 곳엔 교차로! 상자가 들어온 방향 그대로 지나가요', par: 13, quota: { r: 5, b: 5 }, tools: ['belt', 'bridge', 'erase'],
+    map: ['....B...', '........', '........', 'A......r', '........', '........', '........', '........', '........', '....b...'], src: { A: { d: 'E', cols: 'r', every: 3 }, B: { d: 'S', cols: 'b', every: 3 } } },
+  { name: '삼색 공장', hint: '분류기를 두 개 이어 세 가지 색을 나눠요', par: 18, quota: { r: 5, b: 5, y: 5 }, tools: ['belt', 'sort', 'bridge', 'erase'],
+    map: ['..A.....', '........', '..#.....', '........', '........', '#......#', '........', '........', '........', 'r..b..y.'], src: { A: { d: 'S', cols: 'rby', every: 2 } } },
+  { name: '큰 공장', hint: '두 기계에서 섞여 나와요. 분류기와 교차로를 모두 써 봐요', par: 30, quota: { r: 6, b: 8, y: 6 }, tools: ['belt', 'sort', 'bridge', 'erase'],
+    map: ['A......B', '........', '........', '..#..#..', '........', '........', '........', '........', '........', 'y..b...r'], src: { A: { d: 'S', cols: 'rb', every: 3 }, B: { d: 'S', cols: 'by', every: 3 } } },
+];
+const TOOLS = { belt: { name: '벨트', icon: '➡️' }, sort: { name: '분류기', icon: '🔀' }, bridge: { name: '교차로', icon: '✚' }, erase: { name: '지우개', icon: '🧽' } };
+const TICK = [.3, .15, .075];
+
+// ───────── 저장 ─────────
+const SAVE = 'sort_factory_v1';
+let P; try { P = JSON.parse(localStorage.getItem(SAVE) || 'null') || { open: 1, stars: {}, tiles: {} }; } catch (e) { P = { open: 1, stars: {}, tiles: {} }; }
+if (q.has('all')) P.open = LEVELS.length;
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(P)); } catch (e) {} };
+
+// ───────── 상태 ─────────
+let L, G;
+function seeded(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function loadLevel(i) {
+  L = LEVELS[i]; const grid = [];
+  for (let r = 0; r < ROWS; r++) { grid.push([]); for (let c = 0; c < COLS; c++) { const ch = L.map[r][c]; let t = null;
+    if (ch === '#') t = { t: 'wall', fixed: 1 };
+    else if (L.src[ch]) { const s = L.src[ch]; t = { t: 'src', fixed: 1, d: DIRCH[s.d], cols: s.cols, every: s.every, k: 0, pulse: 0 }; }
+    else if (COL[ch]) t = { t: 'bin', fixed: 1, col: ch, got: 0, pulse: 0 };
+    grid[r].push(t); } }
+  const saved = P.tiles[i]; if (saved) for (const s of saved) if (!grid[s.r][s.c]) grid[s.r][s.c] = { t: s.t, d: s.d, col: s.col, side: s.side };
+  G = { li: i, grid, items: [], run: false, speed: 0, acc: 0, tickK: 0, ticks: 0, hearts: 3, tool: 'belt', lastDir: 2, fx: [], drag: null, done: null, menu: false, uid: 0, rnd: seeded(i * 7919 + 3), t: G ? G.t : 0, msg: null };
+}
+function resetItems() { G.items = []; G.hearts = 3; G.done = null; G.ticks = 0; G.acc = 0; G.rnd = seeded(G.li * 7919 + 3); eachCell((t) => { if (t && t.t === 'bin') t.got = 0; if (t && t.t === 'src') t.k = 0; }); }
+function eachCell(f) { for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) f(G.grid[r][c], c, r); }
+const tileAt = (c, r) => c < 0 || r < 0 || c >= COLS || r >= ROWS ? undefined : G.grid[r][c];
+function tileCount() { let n = 0; eachCell(t => { if (t && !t.fixed) n++; }); return n; }
+function storeTiles() { const a = []; eachCell((t, c, r) => { if (t && !t.fixed) a.push({ c, r, t: t.t, d: t.d, col: t.col, side: t.side }); }); P.tiles[G.li] = a; save(); }
+
+// ───────── 시뮬레이션 (한 칸씩) ─────────
+function outDir(it, t) {
+  if (t.t === 'belt') return t.d;
+  if (t.t === 'src') return t.d;
+  if (t.t === 'sort') return it.col === t.col ? (t.d + (t.side ? 3 : 1)) % 4 : t.d;
+  if (t.t === 'bridge') return it.dir;
+  return -1;
+}
+function tick() {
+  G.ticks++;
+  for (const it of G.items) { it.pc = it.c; it.pr = it.r; it.moved = false; it.turn = 0; }
+  // 원하는 다음 칸
+  for (const it of G.items) { const t = tileAt(it.c, it.r); it.want = t ? outDir(it, t) : -1; }
+  const occ = new Map(); const key = (c, r) => c * 100 + r;
+  for (const it of G.items) occ.set(key(it.c, it.r), it);
+  const order = G.items.slice().sort((a, b) => a.id - b.id); let changed = true; const claimed = new Set(); const gone = new Set();
+  while (changed) { changed = false;
+    for (const it of order) { if (it.moved || it.want < 0) continue;
+      const nc = it.c + DX[it.want], nr = it.r + DY[it.want], nt = tileAt(nc, nr), k = key(nc, nr);
+      if (nt && nt.t === 'wall' || nt && nt.t === 'src') { it.moved = true; it.blocked = true; continue; }
+      if (claimed.has(k)) continue; const o = occ.get(k); if (o && !o.moved) continue; if (o && o.moved && o.c === nc && o.r === nr) continue;
+      occ.delete(key(it.c, it.r)); claimed.add(k); it.turn = it.want !== it.dir ? 1 : 0; it.c = nc; it.r = nr; it.dir = it.want; it.moved = true; changed = true; it.blocked = false;
+      if (nt === undefined || nt === null) { gone.add(it); fall(it); }
+      else if (nt.t === 'bin') { gone.add(it); deliver(it, nt); }
+      else occ.set(k, it);
+    }
+  }
+  // 기계에서 상자 나오기
+  eachCell((t, c, r) => { if (!t || t.t !== 'src') return; t.k++; if (t.k < t.every) return; if (occ.has(key(c, r))) return; t.k = 0; t.pulse = .3;
+    const col = t.cols[Math.floor(G.rnd() * t.cols.length)]; const it = { id: ++G.uid, col, c, r, pc: c, pr: r, dir: t.d, born: G.t }; G.items.push(it); occ.set(key(c, r), it); });
+  G.items = G.items.filter(it => !gone.has(it));
+}
+function cellXY(c, r) { return { x: BX + c * CS + CS / 2, y: BY + r * CS + CS / 2 }; }
+function fall(it) { const p = cellXY(it.c, it.r); G.fx.push({ k: 'fall', x: p.x, y: p.y, col: it.col, t: .5, T: .5 }); hurt(p, '떨어졌어요!'); }
+function deliver(it, bin) { const p = cellXY(it.c, it.r);
+  if (it.col === bin.col) { bin.got++; bin.pulse = .3; G.fx.push({ k: 'ok', x: p.x, y: p.y, col: COL[it.col].c, t: .45, T: .45 }); burst(p.x, p.y, COL[it.col].c, 8); checkWin(); }
+  else { G.fx.push({ k: 'x', x: p.x, y: p.y, t: .6, T: .6 }); hurt(p, '다른 통이에요!'); } }
+function hurt(p, s) { if (G.done) return; G.hearts--; G.shake = .25; G.msg = { s, t: 1.3 }; if (G.hearts <= 0) { G.done = { win: false, t: 0 }; G.run = false; } }
+function checkWin() { let ok = true; eachCell(t => { if (t && t.t === 'bin' && L.quota[t.col] && t.got < L.quota[t.col]) ok = false; }); if (!ok || G.done) return;
+  const n = tileCount(), st = n <= L.par ? 3 : n <= Math.ceil(L.par * 1.4) ? 2 : 1;
+  G.done = { win: true, t: 0, stars: st, n }; G.run = false; P.stars[G.li] = Math.max(P.stars[G.li] || 0, st); P.open = Math.max(P.open, G.li + 2); storeTiles(); }
+function burst(x, y, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 40 + Math.random() * 90; G.fx.push({ k: 'p', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, col, t: .5, T: .5 }); } }
+
+// ───────── 입력 ─────────
+const toLocal = e => ({ x: e.clientX / SC - OX, y: e.clientY / SC - OY });
+const inR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+const cellAt = (x, y) => { const c = Math.floor((x - BX) / CS), r = Math.floor((y - BY) / CS); return c >= 0 && r >= 0 && c < COLS && r < ROWS ? { c, r } : null; };
+function UIBTN() {
+  const tools = L.tools, w = (VW - 24 - (tools.length - 1) * 8) / tools.length;
+  return { tools: tools.map((id, i) => ({ id, x: 12 + i * (w + 8), y: 534, w, h: 52 })),
+    run: { x: 12, y: 596, w: 120, h: 46 }, speed: { x: 140, y: 596, w: 70, h: 46 }, reset: { x: 218, y: 596, w: 76, h: 46 }, clear: { x: 302, y: 596, w: 76, h: 46 }, menu: { x: 300, y: 12, w: 78, h: 30 } };
+}
+function place(c, r, t) { const cur = tileAt(c, r); if (cur && cur.fixed) return false; G.grid[r][c] = t; return true; }
+function rotSort(t) { // 색 → 방향 순서로 바꿈
+  const cs = Object.keys(L.quota); let i = cs.indexOf(t.col); if (i < cs.length - 1) t.col = cs[i + 1]; else { t.col = cs[0]; t.side = t.side ? 0 : 1; } }
+cv.addEventListener('pointerdown', e => {
+  const { x, y } = toLocal(e);
+  if (G.menu) { const i = menuHit(x, y); if (i >= 0 && i < P.open) { loadLevel(i); } else if (i === -2) G.menu = false; return; }
+  if (G.done && G.done.t > .4) { const B = doneBtns(); if (inR(B.a, x, y)) { if (G.done.win && G.li + 1 < LEVELS.length) loadLevel(G.li + 1); else { resetItems(); } } else if (inR(B.b, x, y)) { resetItems(); } return; }
+  const U = UIBTN();
+  for (const b of U.tools) if (inR(b, x, y)) { G.tool = b.id; return; }
+  if (inR(U.run, x, y)) { G.run = !G.run; if (G.run && G.done) resetItems(); return; }
+  if (inR(U.speed, x, y)) { G.speed = (G.speed + 1) % 3; return; }
+  if (inR(U.reset, x, y)) { resetItems(); G.run = false; return; }
+  if (inR(U.clear, x, y)) { eachCell((t, c, r) => { if (t && !t.fixed) G.grid[r][c] = null; }); resetItems(); G.run = false; storeTiles(); return; }
+  if (inR(U.menu, x, y)) { G.menu = true; return; }
+  const cell = cellAt(x, y); if (!cell) return;
+  G.drag = { c: cell.c, r: cell.r, sc: cell.c, sr: cell.r, moved: false }; cv.setPointerCapture(e.pointerId);
+  if (G.tool === 'erase') { const t = tileAt(cell.c, cell.r); if (t && !t.fixed) { G.grid[cell.r][cell.c] = null; storeTiles(); } }
+});
+cv.addEventListener('pointermove', e => {
+  const d = G.drag; if (!d) return; const { x, y } = toLocal(e); const cell = cellAt(x, y); if (!cell || cell.c === d.c && cell.r === d.r) return;
+  // 대각선이나 건너뛴 칸은 한 칸씩 이어서
+  while (d.c !== cell.c || d.r !== cell.r) {
+    const dc = Math.sign(cell.c - d.c), dr = Math.sign(cell.r - d.r), dir = Math.abs(cell.c - d.c) >= Math.abs(cell.r - d.r) && dc ? (dc > 0 ? 1 : 3) : (dr > 0 ? 2 : 0);
+    const nc = d.c + DX[dir], nr = d.r + DY[dir];
+    if (G.tool === 'belt') { const t = tileAt(d.c, d.r); if (!t || t.t === 'belt') place(d.c, d.r, { t: 'belt', d: dir }); else if (t.t === 'sort' && !d.moved) t.d = dir; }
+    else if (G.tool === 'sort' && !d.moved) { const t = tileAt(d.c, d.r); if (!t || t.t === 'belt') place(d.c, d.r, { t: 'sort', d: dir, col: Object.keys(L.quota)[0], side: 0 }); else if (t.t === 'sort') t.d = dir; }
+    else if (G.tool === 'bridge') { const t = tileAt(d.c, d.r); if (!t) place(d.c, d.r, { t: 'bridge' }); }
+    else if (G.tool === 'erase') { const t = tileAt(nc, nr); if (t && !t.fixed) G.grid[nr][nc] = null; }
+    G.lastDir = dir; d.c = nc; d.r = nr; d.moved = true;
+  }
+});
+const up = () => {
+  const d = G.drag; if (!d) return; G.drag = null; const t = tileAt(d.c, d.r);
+  if (G.tool === 'belt') { if (d.moved) { if (!t) place(d.c, d.r, { t: 'belt', d: G.lastDir }); } else { if (t && t.t === 'belt') t.d = (t.d + 1) % 4; else if (!t) place(d.c, d.r, { t: 'belt', d: G.lastDir }); } }
+  else if (G.tool === 'sort') { if (!d.moved) { if (t && t.t === 'sort') rotSort(t); else if (!t || t.t === 'belt') place(d.c, d.r, { t: 'sort', d: t && t.t === 'belt' ? t.d : G.lastDir, col: Object.keys(L.quota)[0], side: 0 }); } }
+  else if (G.tool === 'bridge') { if (!t || t.t === 'belt') place(d.c, d.r, { t: 'bridge' }); }
+  storeTiles();
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); G.run = !G.run; } });
+
+// ───────── 그리기 ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+function wrap(s, x, y, w, size, color) { ctx.font = `700 ${size}px ${FONT}`; const words = s.split(' '); let line = '', yy = y; for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > w && line) { text(line, x, yy, size, color, 'center', 700); line = wd; yy += size + 5; } else line = t; } text(line, x, yy, size, color, 'center', 700); }
+function arrow(x, y, d, s, col) { ctx.save(); ctx.translate(x, y); ctx.rotate(d * Math.PI / 2); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * .8, s * .2); ctx.lineTo(s * .3, s * .2); ctx.lineTo(s * .3, s); ctx.lineTo(-s * .3, s); ctx.lineTo(-s * .3, s * .2); ctx.lineTo(-s * .8, s * .2); ctx.closePath(); ctx.fill(); ctx.restore(); }
+function shape(sh, x, y, s, col) { ctx.fillStyle = col; ctx.beginPath(); if (sh === 'circle') ctx.arc(x, y, s, 0, 7); else if (sh === 'square') ctx.rect(x - s * .85, y - s * .85, s * 1.7, s * 1.7); else if (sh === 'tri') { ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s * .8); ctx.lineTo(x - s, y + s * .8); ctx.closePath(); } else { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r2 = i % 2 ? s * .45 : s; ctx.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2); } ctx.closePath(); } ctx.fill(); }
+function drawBelt(x, y, d, run, col) {
+  ctx.save(); ctx.translate(x + CS / 2, y + CS / 2); ctx.rotate(d * Math.PI / 2);
+  const w = CS - 6; ctx.fillStyle = '#2b3140'; rr(-w / 2, -CS / 2, w, CS, 4); ctx.fill();
+  ctx.fillStyle = '#9aa4b5'; ctx.fillRect(-w / 2, -CS / 2, 3, CS); ctx.fillRect(w / 2 - 3, -CS / 2, 3, CS);
+  ctx.save(); ctx.beginPath(); ctx.rect(-w / 2 + 3, -CS / 2, w - 6, CS); ctx.clip();
+  const off = run ? ((G.t / TICK[G.speed]) * CS) % 14 : 0; ctx.strokeStyle = col || '#56607a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (let k = -2; k < 5; k++) { const yy = CS / 2 - k * 14 - off; ctx.beginPath(); ctx.moveTo(-9, yy + 6); ctx.lineTo(0, yy - 2); ctx.lineTo(9, yy + 6); ctx.stroke(); }
+  ctx.restore(); ctx.restore();
+}
+function drawTile(t, c, r) {
+  const x = BX + c * CS, y = BY + r * CS, cx = x + CS / 2, cy = y + CS / 2;
+  if (t.t === 'belt') drawBelt(x, y, t.d, G.run);
+  else if (t.t === 'sort') { drawBelt(x, y, t.d, G.run); const C = COL[t.col]; ctx.fillStyle = '#1b2030'; ctx.beginPath(); ctx.arc(cx, cy, 13, 0, 7); ctx.fill(); ctx.strokeStyle = C.c; ctx.lineWidth = 3; ctx.stroke(); shape(C.shape, cx, cy, 5.5, C.c); arrow(cx + DX[(t.d + (t.side ? 3 : 1)) % 4] * 15, cy + DY[(t.d + (t.side ? 3 : 1)) % 4] * 15, (t.d + (t.side ? 3 : 1)) % 4, 6, C.c); }
+  else if (t.t === 'bridge') { ctx.fillStyle = '#4a5368'; rr(x + 3, y + 3, CS - 6, CS - 6, 8); ctx.fill(); ctx.fillStyle = '#6b768f'; rr(x + 3, y + 3, CS - 6, CS - 10, 8); ctx.fill(); ctx.fillStyle = '#c8d2e4'; ctx.fillRect(cx - 2, y + 9, 4, CS - 18); ctx.fillRect(x + 9, cy - 2, CS - 18, 4); for (let d = 0; d < 4; d++) arrow(cx + DX[d] * 13, cy + DY[d] * 13, d, 4, '#c8d2e4'); }
+  else if (t.t === 'wall') { ctx.fillStyle = '#3a3f4b'; rr(x + 1, y + 1, CS - 2, CS - 2, 6); ctx.fill(); ctx.save(); rr(x + 1, y + 1, CS - 2, CS - 2, 6); ctx.clip(); ctx.fillStyle = '#e8b400'; for (let k = -2; k < 6; k++) { ctx.beginPath(); ctx.moveTo(x + k * 14, y + CS); ctx.lineTo(x + k * 14 + 7, y + CS); ctx.lineTo(x + k * 14 + 7 + CS, y); ctx.lineTo(x + k * 14 + CS, y); ctx.fill(); } ctx.restore(); ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(x + 7, y + 7, CS - 14, CS - 14, 4); ctx.fill(); }
+  else if (t.t === 'src') { const p = t.pulse > 0 ? 1 + t.pulse : 1; ctx.fillStyle = '#5b6478'; rr(x + 2, y + 2, CS - 4, CS - 4, 9); ctx.fill(); ctx.fillStyle = '#7d879d'; rr(x + 2, y + 2, CS - 4, CS - 12, 9); ctx.fill();
+    const n = t.cols.length; [...t.cols].forEach((ch, i) => shape(COL[ch].shape, cx + (i - (n - 1) / 2) * 11, cy - 5, 4.2 * p, COL[ch].c));
+    arrow(cx + DX[t.d] * 15, cy + DY[t.d] * 15 + 3, t.d, 5, '#e6ecf5'); ctx.fillStyle = '#1b2030'; ctx.fillRect(x + 8, y + CS - 9, CS - 16, 4); }
+  else if (t.t === 'bin') { const C = COL[t.col], need = L.quota[t.col] || 0, p = t.pulse > 0 ? t.pulse * 10 : 0;
+    ctx.fillStyle = C.d; rr(x + 2, y + 2 - p * .3, CS - 4, CS - 4, 9); ctx.fill(); ctx.fillStyle = C.c; rr(x + 2, y + 2 - p * .3, CS - 4, CS - 10, 9); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(x + 8, y + 7, CS - 16, 14, 5); ctx.fill(); shape(C.shape, cx, y + 14, 4.5, '#fff');
+    const done = t.got >= need; text(done ? '✔' : `${t.got}/${need}`, cx, y + 31, 11, '#fff', 'center', 900, C.d); }
+}
+function drawBoard() {
+  ctx.fillStyle = '#141924'; rr(BX - 8, BY - 8, COLS * CS + 16, ROWS * CS + 16, 14); ctx.fill();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const x = BX + c * CS, y = BY + r * CS; ctx.fillStyle = (r + c) % 2 ? '#262d3c' : '#29303f'; ctx.fillRect(x, y, CS, CS); ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(x + 3, y + 3, 2, 2); ctx.fillRect(x + CS - 5, y + CS - 5, 2, 2); }
+  eachCell((t, c, r) => { if (t) drawTile(t, c, r); });
+}
+function itemPos(it) { const k = G.run ? Math.min(1, G.tickK) : 1, e = k; const a = cellXY(it.pc, it.pr), b = cellXY(it.c, it.r); return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e }; }
+function drawItems() {
+  for (const it of G.items) { const p = itemPos(it), C = COL[it.col], born = Math.min(1, (G.t - it.born) * 6), s = 14 * born;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(p.x - s + 2, p.y - s + 4, s * 2, s * 2, 4); ctx.fill();
+    ctx.fillStyle = C.d; rr(p.x - s, p.y - s, s * 2, s * 2, 4); ctx.fill(); ctx.fillStyle = C.c; rr(p.x - s, p.y - s, s * 2, s * 2 - 4, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x - s + 3, p.y - 2); ctx.lineTo(p.x + s - 3, p.y - 2); ctx.stroke();
+    shape(C.shape, p.x, p.y - 3, 5 * born, 'rgba(255,255,255,.9)');
+    if (it.blocked) { ctx.fillStyle = '#ff5a5f'; text('!', p.x + s, p.y - s, 12, '#fff', 'center', 900, '#b8323a'); } }
+}
+function drawFx(dt) {
+  for (const f of G.fx) { f.t -= dt; const k = Math.max(0, f.t / f.T), e = 1 - k;
+    if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; ctx.globalAlpha = k; ctx.fillStyle = f.col; ctx.fillRect(f.x - 2, f.y - 2, 4, 4); }
+    else if (f.k === 'ok') { ctx.globalAlpha = k; ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, 10 + e * 22, 0, 7); ctx.stroke(); text('+1', f.x, f.y - 20 - e * 14, 13, '#fff', 'center', 900, '#141924'); }
+    else if (f.k === 'x') { ctx.globalAlpha = k; text('✖', f.x, f.y - e * 10, 26, '#ff5a5f', 'center', 900, '#141924'); }
+    else if (f.k === 'fall') { ctx.globalAlpha = k; const s = 14 * k; ctx.fillStyle = COL[f.col].c; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(e * 3); ctx.fillRect(-s, -s, s * 2, s * 2); ctx.restore(); }
+  }
+  G.fx = G.fx.filter(f => f.t > 0); ctx.globalAlpha = 1;
+}
+function drawHUD() {
+  text(`${G.li + 1}. ${L.name}`, 14, 26, 18, '#fff', 'left', 900);
+  text('❤'.repeat(Math.max(0, G.hearts)) + '♡'.repeat(3 - Math.max(0, G.hearts)), 14, 52, 15, '#ff5a5f', 'left', 900);
+  const n = tileCount(); text(`설치 ${n}칸 · 별 3개 ${L.par}칸 이하`, 288, 54, 11, n <= L.par ? '#8ef0b0' : '#c8d2e4', 'right', 800);
+  const U = UIBTN(); ctx.fillStyle = '#323a4e'; rr(U.menu.x, U.menu.y, U.menu.w, U.menu.h, 10); ctx.fill(); text('☰ 레벨', U.menu.x + U.menu.w / 2, U.menu.y + U.menu.h / 2, 12, '#fff', 'center', 900);
+  // 도구
+  for (const b of U.tools) { const on = G.tool === b.id; ctx.fillStyle = on ? '#ffc928' : '#323a4e'; rr(b.x, b.y, b.w, b.h, 12); ctx.fill(); text(TOOLS[b.id].icon, b.x + b.w / 2, b.y + 17, 16, '#fff'); text(TOOLS[b.id].name, b.x + b.w / 2, b.y + 38, 12, on ? '#2b2200' : '#e6ecf5', 'center', 900); }
+  const ru = U.run; ctx.fillStyle = G.run ? '#ff7b54' : '#3ddc84'; rr(ru.x, ru.y, ru.w, ru.h, 12); ctx.fill(); text(G.run ? '⏸ 멈춤' : '▶ 가동', ru.x + ru.w / 2, ru.y + ru.h / 2, 16, '#10251a', 'center', 900);
+  const sp = U.speed; ctx.fillStyle = '#323a4e'; rr(sp.x, sp.y, sp.w, sp.h, 12); ctx.fill(); text(['1배', '2배', '4배'][G.speed], sp.x + sp.w / 2, sp.y + sp.h / 2, 13, '#fff', 'center', 900);
+  const re = U.reset; ctx.fillStyle = '#323a4e'; rr(re.x, re.y, re.w, re.h, 12); ctx.fill(); text('↺ 다시', re.x + re.w / 2, re.y + re.h / 2, 13, '#fff', 'center', 900);
+  const cl = U.clear; ctx.fillStyle = '#323a4e'; rr(cl.x, cl.y, cl.w, cl.h, 12); ctx.fill(); text('🗑 비우기', cl.x + cl.w / 2, cl.y + cl.h / 2, 12, '#fff', 'center', 900);
+  ctx.fillStyle = 'rgba(255,255,255,.06)'; rr(12, 660, VW - 24, 62, 12); ctx.fill(); wrap('💡 ' + L.hint, VW / 2, 678, VW - 50, 12, '#c8d2e4');
+  if (G.msg) { G.msg.t -= FDT; ctx.globalAlpha = Math.min(1, G.msg.t * 3); text(G.msg.s, VW / 2, BY + ROWS * CS / 2, 18, '#ffb3a8', 'center', 900, '#141924'); ctx.globalAlpha = 1; if (G.msg.t <= 0) G.msg = null; }
+  if (!G.run && !G.done && G.items.length === 0 && tileCount() > 0) { ctx.globalAlpha = .7 + .3 * Math.sin(G.t * 5); text('다 깔았으면 ▶ 가동!', ru.x + 4, ru.y + ru.h + 6, 10.5, '#8ef0b0', 'left', 900, '#141924'); ctx.globalAlpha = 1; }
+}
+function doneBtns() { return { a: { x: 70, y: 400, w: 250, h: 50 }, b: { x: 70, y: 460, w: 250, h: 40 } }; }
+function drawDone() {
+  const D = G.done; if (!D) return; D.t += FDT; const k = ease(D.t / .35);
+  ctx.fillStyle = `rgba(8,10,18,${.7 * k})`; ctx.fillRect(-OX, -OY, VW + OX * 2, VH + OY * 2);
+  ctx.save(); ctx.translate(VW / 2, 330); ctx.scale(.8 + .2 * k, .8 + .2 * k); ctx.globalAlpha = k;
+  ctx.fillStyle = '#232a3a'; rr(-150, -110, 300, 300, 22); ctx.fill(); ctx.restore(); ctx.globalAlpha = k;
+  if (D.win) { text('공장 가동 성공!', VW / 2, 252, 24, '#ffc928', 'center', 900);
+    for (let i = 0; i < 3; i++) { const on = i < D.stars, sc2 = on ? ease((D.t - .3 - i * .15) / .25) : 1; ctx.save(); ctx.translate(VW / 2 + (i - 1) * 60, 310); ctx.scale(sc2, sc2); text('★', 0, 0, 48, on ? '#ffc928' : '#3b4458', 'center', 900); ctx.restore(); }
+    text(`설치 ${D.n}칸 (별 3개: ${L.par}칸 이하)`, VW / 2, 362, 12.5, '#c8d2e4', 'center', 800); }
+  else { text('공장이 멈췄어요', VW / 2, 262, 24, '#ff7b72', 'center', 900); text('상자가 떨어지거나 다른 통에 들어가면 ❤가 줄어요', VW / 2, 310, 12, '#c8d2e4', 'center', 800); text('벨트는 그대로 남아 있어요', VW / 2, 336, 12, '#c8d2e4', 'center', 800); }
+  const B = doneBtns(); ctx.fillStyle = '#3ddc84'; rr(B.a.x, B.a.y, B.a.w, B.a.h, 14); ctx.fill(); text(D.win ? (G.li + 1 < LEVELS.length ? '다음 공장 ▶' : '한 번 더') : '다시 가동', VW / 2, B.a.y + 25, 16, '#10251a', 'center', 900);
+  ctx.fillStyle = '#323a4e'; rr(B.b.x, B.b.y, B.b.w, B.b.h, 12); ctx.fill(); text(D.win ? '이 공장 고쳐 보기' : '벨트 고치기', VW / 2, B.b.y + 20, 13, '#fff', 'center', 900);
+  ctx.globalAlpha = 1;
+}
+function menuHit(x, y) { for (let i = 0; i < LEVELS.length; i++) { const b = { x: 40 + (i % 2) * 160, y: 150 + Math.floor(i / 2) * 120, w: 150, h: 108 }; if (inR(b, x, y)) return i; } return -2; }
+function drawMenu() {
+  if (!G.menu) return; ctx.fillStyle = 'rgba(8,10,18,.92)'; ctx.fillRect(-OX, -OY, VW + OX * 2, VH + OY * 2); text('공장 고르기', VW / 2, 110, 22, '#fff', 'center', 900);
+  LEVELS.forEach((lv, i) => { const x = 40 + (i % 2) * 160, y = 150 + Math.floor(i / 2) * 120, open = i < P.open; ctx.fillStyle = open ? '#2c3447' : '#1f2533'; rr(x, y, 150, 108, 14); ctx.fill();
+    text(open ? `${i + 1}` : '🔒', x + 75, y + 32, 26, open ? '#ffc928' : '#566078', 'center', 900); text(lv.name, x + 75, y + 62, 13, open ? '#fff' : '#566078', 'center', 900);
+    const st = P.stars[i] || 0; text('★★★'.slice(0, st) + '☆☆☆'.slice(0, 3 - st), x + 75, y + 86, 15, '#ffc928', 'center', 900); });
+  text('바깥을 누르면 닫혀요', VW / 2, 540, 12, '#8a94aa', 'center', 800);
+}
+let last = performance.now(), FDT = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; FDT = dt; G.t += dt;
+  if (G.run && !window.__sfPause) { G.acc += dt; const T = TICK[G.speed]; while (G.acc >= T) { G.acc -= T; tick(); } G.tickK = G.acc / T; }
+  eachCell(t => { if (t && t.pulse > 0) t.pulse -= dt; });
+  if (G.shake > 0) G.shake -= dt;
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); const sh = G.shake > 0 ? (Math.random() - .5) * 8 * G.shake : 0; ctx.translate(OX + sh, OY);
+  const bg = ctx.createLinearGradient(0, 0, 0, VH); bg.addColorStop(0, '#232b3b'); bg.addColorStop(1, '#161b26'); ctx.fillStyle = bg; ctx.fillRect(-OX, -OY, VW + OX * 2, VH + OY * 2);
+  drawBoard(); drawItems(); drawFx(dt); drawHUD(); drawDone(); drawMenu();
+  requestAnimationFrame(frame);
+}
+loadLevel(Math.min(+(q.get('lv') || 1) - 1, LEVELS.length - 1));
+requestAnimationFrame(frame);
+if (q.has('test')) window.__sf = { get G() { return G; }, get L() { return L; }, tick, loadLevel, place, resetItems, LEVELS, get P() { return P; } };
+</script>
+</body>
+</html>
