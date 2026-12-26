@@ -66,7 +66,7 @@ function makeVisit() {
   return { C, it, ask, line: pick(C.lines), mood: 3, tries: 0 };
 }
 function shift(hex) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const k = rng() < .5 ? 1.13 : .86; const m = [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v * k + (k > 1 ? 8 : -6))))); if (rng() < .5) m.push(m.shift()); return '#' + m.map(v => v.toString(16).padStart(2, '0')).join(''); }
-function nextVisit() { G.v = G.queue.shift(); if (!G.v) { endDay(); return; } G.offer = Math.round(G.v.ask * .6 / 5) * 5; G.say = G.v.line + ` ${G.v.ask}골드에 사 가세요.`; G.lens = { x: 320, y: 420, drag: false }; G.arrive = 0; G.decided = null; }
+function nextVisit() { G.decided = null; G.v = G.queue.shift(); if (!G.v) { endDay(); return; } G.offer = Math.round(G.v.ask * .6 / 5) * 5; G.say = G.v.line + ` ${G.v.ask}골드에 사 가세요.`; G.lens = { x: 320, y: 420, drag: false }; G.arrive = 0; G.decided = null; }
 function propose() {
   const v = G.v; if (G.offer > G.money) { G.say = '(돈이 모자라요)'; return; }
   const need = v.ask * (v.C.honest === 0 ? .92 : .78 + (3 - v.mood) * .04); v.tries++;
@@ -78,6 +78,7 @@ function buy() { const v = G.v; G.money -= G.offer; G.bought.push({ v, paid: G.o
 function refuse() { const v = G.v; G.dayLog.push({ v, paid: 0, act: 'refuse' }); G.say = v.it.fake ? pick(['칫… 들켰네.', '…다음에 오죠.']) : pick(['아쉽네요…', '그래요, 알겠어요.']); G.fx.push({ k: 'stamp', s: '거절', col: '#e5484d', t: 1, T: 1 }); leave(false); }
 function leave(bought, why) { if (why === 'walk') G.dayLog.push({ v: G.v, paid: 0, act: 'walk' }); G.decided = { t: 0 }; }
 function endDay() {
+  if (G.phase !== 'visit') return; // 결산은 하루에 한 번만
   let sales = 0; const rows = [];
   for (const L of G.dayLog) { const it = L.v.it; let profit = 0, note = '';
     if (L.act === 'buy') { profit = it.value - L.paid; sales += it.value; note = it.fake ? `가품이었어요! (${it.flaws.map(f => FLAW_NAME[f]).join(', ')})` : it.wear ? `진품 · 흠집 ${it.wear}단계` : '진품 · 상태 좋음'; if (it.fake) G.rep -= 8; else G.rep += 2; }
@@ -85,7 +86,7 @@ function endDay() {
     rows.push({ L, profit, note }); }
   G.money += sales; G.money -= G.rent; G.report = { rows, sales, rent: G.rent, t: 0 }; G.phase = 'report';
 }
-function update(dt) { G.t += dt; if (G.v) G.arrive = Math.min(1, (G.arrive || 0) + dt * 2.5); if (G.decided) { G.decided.t += dt; if (G.decided.t > 1.1) nextVisit(); } if (G.banner) { G.banner.t += dt; if (G.banner.t > 1.8) G.banner = null; } if (G.report) G.report.t += dt; }
+function update(dt) { G.t += dt; if (G.v) G.arrive = Math.min(1, (G.arrive || 0) + dt * 2.5); if (G.decided && G.phase === 'visit') { G.decided.t += dt; if (G.decided.t > 1.1) nextVisit(); } if (G.banner) { G.banner.t += dt; if (G.banner.t > 1.8) G.banner = null; } if (G.report) G.report.t += dt; }
 
 // ───────── 장난감 그리기 (s: 배율, 작은 글씨는 돋보기로만 읽힘) ─────────
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
