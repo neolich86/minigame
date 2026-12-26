@@ -115,6 +115,13 @@ function uvGlow(it) { // 자외선: 덧칠한 곳·틀 자국만 형광으로 �
   if (it.flaws.includes('color')) for (let i = 0; i < 7; i++) blot(Math.sin(i * 2.3) * 28, -40 + i * 13, 8 + (i % 3) * 3);
   if (it.flaws.includes('seam')) { ctx.strokeStyle = `rgba(170,255,120,${pulse})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(36, -60); ctx.lineTo(37, 56); ctx.stroke(); }
   ctx.restore(); }
+// 씰: 도감과 상품이 똑같은 함수로 그림 (크기만 다름)
+function drawSeal(x, y, r, kind) {
+  const g = ctx.createLinearGradient(x - r * .75, y - r * .75, x + r * .75, y + r * .75);
+  if (kind === 'holo') { g.addColorStop(0, '#ff7ad9'); g.addColorStop(.33, '#7bdff2'); g.addColorStop(.66, '#ffe066'); g.addColorStop(1, '#b28dff'); } else { g.addColorStop(0, '#d0d0d0'); g.addColorStop(1, '#a0a0a0'); }
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = r * .12; ctx.stroke();
+  ctx.fillStyle = kind === 'holo' ? 'rgba(255,255,255,.9)' : '#7a7a7a'; ctx.font = `900 ${r * .9}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('M', x, y + r * .05);
+}
 function drawToy(it, cx, cy, s) {
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
   // 받침대
@@ -123,7 +130,7 @@ function drawToy(it, cx, cy, s) {
   // 바닥 각인 (아주 작게)
   ctx.font = `700 3.4px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#8a8172'; ctx.fillText(it.stamp, -8, 72.5);
   // 홀로그램 씰
-  if (it.seal !== 'none') { const g = ctx.createLinearGradient(30, 66, 40, 76); if (it.seal === 'holo') { g.addColorStop(0, '#ff7ad9'); g.addColorStop(.3, '#7bdff2'); g.addColorStop(.6, '#ffe066'); g.addColorStop(1, '#b28dff'); } else { g.addColorStop(0, '#c9c9c9'); g.addColorStop(1, '#a5a5a5'); } ctx.fillStyle = g; ctx.beginPath(); ctx.arc(36, 71, 4.2, 0, 7); ctx.fill(); ctx.fillStyle = it.seal === 'holo' ? 'rgba(255,255,255,.85)' : '#888'; ctx.font = `900 3.6px ${FONT}`; ctx.fillText('M', 36, 71.3); }
+  if (it.seal !== 'none') drawSeal(36, 71, 4.2, it.seal);
   const c = it.col;
   switch (it.kind) {
     case 'robot': body(c, () => rr(-34, -10, 68, 62, 10)); body(c, () => rr(-30, -64, 60, 50, 9)); ctx.fillStyle = '#ff5a6e'; ctx.fillRect(-2, -82, 4, 18); ctx.beginPath(); ctx.arc(0, -84, 5, 0, 7); ctx.fill();
@@ -192,9 +199,9 @@ function drawMat() {
   // 도감 카드 (오른쪽)
   const K = KINDS[v.it.kind]; ctx.fillStyle = '#fff8ea'; rr(270, 182, 98, 160, 10); ctx.fill(); ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 1.5; rr(274, 186, 90, 152, 8); ctx.stroke();
   text('📘 도감', 319, 200, 11, '#5a4033', 'center', 900); text(K.name, 319, 218, 12, '#3a2a1a', 'center', 900);
-  ctx.fillStyle = K.col; rr(286, 230, 66, 18, 5); ctx.fill(); text('진품 색', 319, 256, 9.5, '#8a6a4a', 'center', 800);
+  { const sw = ctx.createLinearGradient(286, 230, 352, 248); sw.addColorStop(0, shade(K.col, .35)); sw.addColorStop(1, shade(K.col, -.15)); ctx.fillStyle = sw; rr(286, 230, 66, 18, 5); ctx.fill(); } text('진품 색', 319, 256, 9.5, '#8a6a4a', 'center', 800);
   text(STAMP(v.it.kind), 319, 274, 8.5, '#3a2a1a', 'center', 900); text('바닥 각인', 319, 286, 9, '#8a6a4a', 'center', 800);
-  const sg = ctx.createLinearGradient(305, 296, 333, 316); sg.addColorStop(0, '#ff7ad9'); sg.addColorStop(.35, '#7bdff2'); sg.addColorStop(.7, '#ffe066'); sg.addColorStop(1, '#b28dff'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(306, 306, 8, 0, 7); ctx.fill(); text('M', 306, 307, 8, '#fff', 'center', 900); text('씰', 330, 306, 9.5, '#8a6a4a', 'left', 800);
+  drawSeal(306, 306, 8, 'holo'); text('진품 씰', 320, 306, 9.5, '#8a6a4a', 'left', 800);
   text(`시세 ~${K.price}`, 319, 328, 10.5, '#2f9e44', 'center', 900);
   if (G.uv) { ctx.fillStyle = 'rgba(40,0,90,.55)'; rr(MAT.x, MAT.y, 254, MAT.h, 14); ctx.fill(); uvGlow(v.it); }
   if (lv('uv')) { const b = UVB; ctx.fillStyle = G.uv ? '#b26bff' : 'rgba(255,255,255,.15)'; rr(b.x, b.y, b.w, b.h, 10); ctx.fill(); text(G.uv ? '🔦 켜짐' : '🔦 자외선', b.x + b.w / 2, b.y + b.h / 2, 11.5, '#fff', 'center', 900); }
