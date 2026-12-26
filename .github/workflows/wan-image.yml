@@ -1,0 +1,45 @@
+name: Wan image generation
+
+# tools/wan/requests/*.json 을 푸시하면 Wan(알리바바 Model Studio)으로 그림을 만들어
+# 요청에 적힌 경로에 저장하고 커밋한다. API 키는 GitHub Secrets 에만 둔다.
+on:
+  push:
+    branches: [main]
+    paths: ['tools/wan/requests/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wan-image
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generate
+        env:
+          WAN_KEY: ${{ secrets.DASHSCOPE_API_KEY || secrets.WAN_API_KEY || secrets.ALIBABA_API_KEY || secrets.DASHSCOPE_KEY || secrets.WAN_KEY }}
+          WAN_WORKSPACE: ${{ secrets.DASHSCOPE_WORKSPACE_ID || vars.DASHSCOPE_WORKSPACE_ID }}
+          HAS_DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY != '' }}
+          HAS_WAN_API_KEY: ${{ secrets.WAN_API_KEY != '' }}
+          HAS_ALIBABA_API_KEY: ${{ secrets.ALIBABA_API_KEY != '' }}
+          HAS_DASHSCOPE_KEY: ${{ secrets.DASHSCOPE_KEY != '' }}
+          HAS_WAN_KEY: ${{ secrets.WAN_KEY != '' }}
+        run: node tools/wan/generate.mjs
+      - name: Commit results
+        run: |
+          git config user.name "wan-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A tools/wan public
+          git diff --cached --quiet && exit 0
+          git commit -m "Wan 그림 생성 결과 [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main

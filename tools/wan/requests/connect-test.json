@@ -1,0 +1,6 @@
+{
+  "size": "1024*1024",
+  "items": [
+    { "prompt": "Cute 3D game icon of a glossy red toy brick on a soft pastel blue background, centered, clean studio lighting, mobile puzzle game style", "out": "tools/wan/out/connect-test.png" }
+  ]
+}
