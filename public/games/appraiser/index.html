@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>수상한 감정사 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#2d2420;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// ───────── 수상한 감정사 (샘플 v0.1) ─────────
+// 손님이 가져온 장난감을 돋보기로 살펴 진품인지 가품인지 가리고, 흥정해서 사들인다. 하루가 끝나면 결산.
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+const VW = 390, VH = 760; let DPR = 1, SC = 1, OX = 0, OY = 0;
+function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; SC = Math.min(innerWidth / VW, innerHeight / VH); OX = (innerWidth / SC - VW) / 2; OY = Math.max(0, (innerHeight / SC - VH) / 2); }
+addEventListener('resize', resize); resize();
+const FONT = '"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+const ease = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+let rng = Math.random; const rnd = (a, b) => a + rng() * (b - a), pick = a => a[Math.floor(rng() * a.length)];
+
+// ───────── 도감 (진품의 특징) ─────────
+const KINDS = {
+  robot: { name: '메카 보보', col: '#7fa8d6', price: 90, year: 1996 },
+  bear: { name: '말랑 곰', col: '#c98b5a', price: 70, year: 1998 },
+  duck: { name: '꽥꽥 오리', col: '#ffd23f', price: 55, year: 2001 },
+  dino: { name: '꼬마 티노', col: '#62bf6a', price: 110, year: 1994 },
+};
+const STAMP = k => `★ MOMO TOYS ${KINDS[k].year}`;
+const TYPOS = [s => s.replace('TOYS', 'T0YS'), s => s.replace('MOMO', 'MOM0'), s => s.replace('MOMO', 'NOMO'), s => s.replace('★ ', ''), s => s.replace(/\d{4}/, y => y.slice(0, 2) + y[3] + y[2])];
+const FLAW_NAME = { stamp: '바닥 각인이 달라요', color: '몸 색이 도감과 달라요', eyes: '눈 도색이 삐뚤어요', seal: '홀로그램 씰이 가짜예요', seam: '틀 자국(바리)이 거칠어요' };
+const CUSTOMERS = [
+  { e: '👵', name: '옆집 할머니', honest: 1, lines: ['손주가 어릴 때 갖고 놀던 거라우.', '창고 정리하다 나왔어요.'] },
+  { e: '🧑‍🎓', name: '대학생', honest: 1, lines: ['월세가 급해서요… 아끼던 거예요.', '중고 거래보다 여기가 빠를 것 같아서요.'] },
+  { e: '🕴️', name: '검은 정장', honest: 0, lines: ['물건 확실합니다. 빨리 결정하시죠.', '다른 가게에선 두 배 쳐준다던데?'] },
+  { e: '🧢', name: '모자 쓴 청년', honest: .5, lines: ['벼룩시장에서 건졌어요. 진짜일걸요?', '이거 요즘 시세 꽤 나가던데요.'] },
+  { e: '👨‍🔧', name: '수리공 아저씨', honest: .8, lines: ['손 좀 봤는데 상태 괜찮아요.', '박스는 없어도 물건은 좋아요.'] },
+  { e: '🦹', name: '수상한 손님', honest: 0, lines: ['…진품이에요. 묻지 마세요.', '현금으로 바로 주시면 깎아드리죠.'] },
+];
+
+// ───────── 상태 ─────────
+let G;
+function newGame() { G = { day: 0, money: 150, rep: 50, t: 0, phase: 'intro', fx: [], log: [] }; startDay(); }
+function startDay() {
+  G.day++; G.queue = []; G.bought = []; G.dayLog = []; const n = 5;
+  for (let i = 0; i < n; i++) G.queue.push(makeVisit());
+  G.phase = 'visit'; G.rent = 25 + G.day * 15; nextVisit(); G.banner = { s: `${G.day}일째 영업 시작`, t: 0 };
+}
+function makeVisit() {
+  const C = pick(CUSTOMERS), kind = pick(Object.keys(KINDS)), K = KINDS[kind];
+  const fake = rng() > (C.honest === 1 ? .85 : C.honest === 0 ? .1 : C.honest === .8 ? .75 : .5);
+  const flawsN = fake ? (G.day <= 1 ? 2 : G.day <= 3 ? (rng() < .5 ? 2 : 1) : 1) : 0;
+  const flaws = []; const all = ['stamp', 'color', 'eyes', 'seal', 'seam']; while (flaws.length < flawsN) { const f = pick(all); if (!flaws.includes(f)) flaws.push(f); }
+  const wear = Math.floor(rng() * 4); // 흠집 (진품이어도 있을 수 있음, 값만 깎임)
+  const value = fake ? 0 : Math.round(K.price * (1 - wear * .12) * rnd(.92, 1.08));
+  const bluff = fake ? rnd(.8, 1.15) : rnd(.7, 1.05);
+  const ask = Math.round(K.price * bluff * (1 - wear * .05) / 5) * 5;
+  const it = { kind, fake, flaws, wear, value, col: flaws.includes('color') ? shift(K.col) : K.col, stamp: flaws.includes('stamp') ? pick(TYPOS)(STAMP(kind)) : STAMP(kind), eyeOff: flaws.includes('eyes') ? rnd(2.5, 4) * (rng() < .5 ? 1 : -1) : 0, seal: flaws.includes('seal') ? pick(['none', 'flat']) : 'holo', seam: flaws.includes('seam'), scratches: Array.from({ length: wear * 2 }, () => [rnd(-30, 30), rnd(-40, 30), rnd(-.8, .8), rnd(8, 16)]) };
+  if (it.stamp === STAMP(kind) && flaws.includes('stamp')) it.stamp = STAMP(kind).replace('TOYS', 'T0YS');
+  return { C, it, ask, line: pick(C.lines), mood: 3, tries: 0 };
+}
+function shift(hex) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const k = rng() < .5 ? 1.13 : .86; const m = [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v * k + (k > 1 ? 8 : -6))))); if (rng() < .5) m.push(m.shift()); return '#' + m.map(v => v.toString(16).padStart(2, '0')).join(''); }
+function nextVisit() { G.v = G.queue.shift(); if (!G.v) { endDay(); return; } G.offer = Math.round(G.v.ask * .6 / 5) * 5; G.say = G.v.line + ` ${G.v.ask}골드에 사 가세요.`; G.lens = { x: 320, y: 420, drag: false }; G.arrive = 0; G.decided = null; }
+function propose() {
+  const v = G.v; if (G.offer > G.money) { G.say = '(돈이 모자라요)'; return; }
+  const need = v.ask * (v.C.honest === 0 ? .92 : .78 + (3 - v.mood) * .04); v.tries++;
+  if (G.offer >= need || G.offer >= v.ask) { buy(); return; }
+  v.mood--; if (v.mood <= 0 || v.tries >= 3) { G.say = pick(['됐어요, 다른 데 갈게요.', '장난하세요? 안 팔아요.', '흥, 그 돈엔 못 줘요.']); leave(false, 'walk'); return; }
+  v.ask = Math.max(Math.round((v.ask + G.offer) / 2 / 5) * 5, G.offer + 5); G.say = pick([`음… ${v.ask}골드까지는 해 드릴게요.`, `${v.ask}골드! 더는 안 돼요.`, `그럼 ${v.ask}골드로 하죠.`]);
+}
+function buy() { const v = G.v; G.money -= G.offer; G.bought.push({ v, paid: G.offer }); G.dayLog.push({ v, paid: G.offer, act: 'buy' }); G.say = pick(['감사합니다!', '좋은 거래였어요~', '역시 사장님!']); G.fx.push({ k: 'stamp', s: '구매', col: '#2f9e44', t: 1, T: 1 }); leave(true); }
+function refuse() { const v = G.v; G.dayLog.push({ v, paid: 0, act: 'refuse' }); G.say = v.it.fake ? pick(['칫… 들켰네.', '…다음에 오죠.']) : pick(['아쉽네요…', '그래요, 알겠어요.']); G.fx.push({ k: 'stamp', s: '거절', col: '#e5484d', t: 1, T: 1 }); leave(false); }
+function leave(bought, why) { if (why === 'walk') G.dayLog.push({ v: G.v, paid: 0, act: 'walk' }); G.decided = { t: 0 }; }
+function endDay() {
+  let sales = 0; const rows = [];
+  for (const L of G.dayLog) { const it = L.v.it; let profit = 0, note = '';
+    if (L.act === 'buy') { profit = it.value - L.paid; sales += it.value; note = it.fake ? `가품이었어요! (${it.flaws.map(f => FLAW_NAME[f]).join(', ')})` : it.wear ? `진품 · 흠집 ${it.wear}단계` : '진품 · 상태 좋음'; if (it.fake) G.rep -= 8; else G.rep += 2; }
+    else { note = it.fake ? `잘 거절했어요 (${it.flaws.map(f => FLAW_NAME[f]).join(', ')})` : `진품이었어요… 놓친 이익 약 ${Math.max(0, it.value - L.v.ask)}골드`; if (it.fake) G.rep += 3; }
+    rows.push({ L, profit, note }); }
+  G.money += sales; G.money -= G.rent; G.report = { rows, sales, rent: G.rent, t: 0 }; G.phase = 'report';
+}
+function update(dt) { G.t += dt; if (G.v) G.arrive = Math.min(1, (G.arrive || 0) + dt * 2.5); if (G.decided) { G.decided.t += dt; if (G.decided.t > 1.1) nextVisit(); } if (G.banner) { G.banner.t += dt; if (G.banner.t > 1.8) G.banner = null; } if (G.report) G.report.t += dt; }
+
+// ───────── 장난감 그리기 (s: 배율, 작은 글씨는 돋보기로만 읽힘) ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 4; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; if (k < 0) { r *= 1 + k; g *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; } return `rgb(${r | 0},${g | 0},${b | 0})`; }
+function body(col, draw) { const g = ctx.createLinearGradient(-60, -80, 60, 60); g.addColorStop(0, shade(col, .35)); g.addColorStop(1, shade(col, -.15)); ctx.fillStyle = g; draw(); ctx.fill(); ctx.strokeStyle = shade(col, -.4); ctx.lineWidth = 1.6; ctx.stroke(); }
+function eyes(y, gap, r, off) { for (const [d, o] of [[-1, 0], [1, off]]) { ctx.fillStyle = '#1e1a2e'; ctx.beginPath(); ctx.ellipse(d * gap, y + o, r, r * 1.2, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(d * gap - r * .3, y + o - r * .4, r * .35, 0, 7); ctx.fill(); } if (Math.abs(off) > 0) { ctx.fillStyle = 'rgba(30,26,46,.55)'; ctx.beginPath(); ctx.ellipse(gap + r * 1.1, y + off + r * .8, r * .5, r * .3, .6, 0, 7); ctx.fill(); } }
+function drawToy(it, cx, cy, s) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  // 받침대
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 78, 64, 13, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e9e4da'; ctx.beginPath(); ctx.ellipse(0, 70, 58, 12, 0, 0, Math.PI); ctx.lineTo(-58, 62); ctx.ellipse(0, 62, 58, 12, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#f7f3ec'; ctx.beginPath(); ctx.ellipse(0, 62, 58, 12, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#c8c0b2'; ctx.lineWidth = 1; ctx.stroke();
+  // 바닥 각인 (아주 작게)
+  ctx.font = `700 3.4px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#8a8172'; ctx.fillText(it.stamp, -8, 72.5);
+  // 홀로그램 씰
+  if (it.seal !== 'none') { const g = ctx.createLinearGradient(30, 66, 40, 76); if (it.seal === 'holo') { g.addColorStop(0, '#ff7ad9'); g.addColorStop(.3, '#7bdff2'); g.addColorStop(.6, '#ffe066'); g.addColorStop(1, '#b28dff'); } else { g.addColorStop(0, '#c9c9c9'); g.addColorStop(1, '#a5a5a5'); } ctx.fillStyle = g; ctx.beginPath(); ctx.arc(36, 71, 4.2, 0, 7); ctx.fill(); ctx.fillStyle = it.seal === 'holo' ? 'rgba(255,255,255,.85)' : '#888'; ctx.font = `900 3.6px ${FONT}`; ctx.fillText('M', 36, 71.3); }
+  const c = it.col;
+  switch (it.kind) {
+    case 'robot': body(c, () => rr(-34, -10, 68, 62, 10)); body(c, () => rr(-30, -64, 60, 50, 9)); ctx.fillStyle = '#ff5a6e'; ctx.fillRect(-2, -82, 4, 18); ctx.beginPath(); ctx.arc(0, -84, 5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#2b3a55'; rr(-22, -54, 44, 28, 6); ctx.fill(); ctx.save(); ctx.translate(0, -40); eyes(0, 10, 4.2, it.eyeOff); ctx.restore(); ctx.fillStyle = shade(c, -.25); for (let i = 0; i < 3; i++) ctx.fillRect(-18 + i * 13, 8, 9, 6); body(c, () => rr(-48, -4, 14, 40, 6)); body(c, () => rr(34, -4, 14, 40, 6)); break;
+    case 'bear': body(c, () => { ctx.beginPath(); ctx.arc(-30, -62, 13, 0, 7); }); body(c, () => { ctx.beginPath(); ctx.arc(30, -62, 13, 0, 7); }); body(c, () => { ctx.beginPath(); ctx.ellipse(0, 22, 40, 36, 0, 0, 7); }); body(c, () => { ctx.beginPath(); ctx.arc(0, -36, 36, 0, 7); });
+      ctx.fillStyle = shade(c, .5); ctx.beginPath(); ctx.ellipse(0, -24, 15, 11, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#2b1d1a'; ctx.beginPath(); ctx.ellipse(0, -28, 5, 3.5, 0, 0, 7); ctx.fill(); eyes(-42, 13, 4, it.eyeOff); ctx.fillStyle = shade(c, .4); ctx.beginPath(); ctx.ellipse(0, 28, 20, 18, 0, 0, 7); ctx.fill(); break;
+    case 'duck': body(c, () => { ctx.beginPath(); ctx.ellipse(4, 22, 46, 34, 0, 0, 7); }); body(c, () => { ctx.beginPath(); ctx.arc(-6, -36, 30, 0, 7); }); ctx.fillStyle = '#ff9f1c'; ctx.beginPath(); ctx.ellipse(-36, -30, 16, 7, -.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#c46a00'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.save(); ctx.translate(-8, -44); eyes(0, 9, 3.8, it.eyeOff); ctx.restore(); body(shade(c, -.05).replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g, b) => '#' + [r, g, b].map(v => (+v).toString(16).padStart(2, '0')).join('')), () => { ctx.beginPath(); ctx.ellipse(18, 18, 22, 14, -.4, 0, 7); }); break;
+    case 'dino': body(c, () => { ctx.beginPath(); ctx.moveTo(30, 30); ctx.quadraticCurveTo(70, 40, 62, 10); ctx.quadraticCurveTo(50, 30, 28, 10); ctx.closePath(); }); body(c, () => { ctx.beginPath(); ctx.ellipse(0, 22, 38, 36, 0, 0, 7); }); body(c, () => { ctx.beginPath(); ctx.ellipse(-8, -40, 32, 28, -.15, 0, 7); });
+      ctx.fillStyle = shade(c, -.25); for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(8 + i * 10, -62 + i * 14); ctx.lineTo(18 + i * 10, -66 + i * 14); ctx.lineTo(14 + i * 10, -54 + i * 14); ctx.fill(); }
+      ctx.fillStyle = shade(c, .45); ctx.beginPath(); ctx.ellipse(-2, 28, 20, 20, 0, 0, 7); ctx.fill(); eyes(-46, 12, 4, it.eyeOff); ctx.strokeStyle = '#2b1d1a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(-10, -30, 10, .3, 2.6); ctx.stroke(); break;
+  }
+  if (it.seam) { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = .9; ctx.beginPath(); for (let y = -60; y < 56; y += 3) ctx.lineTo(36 + Math.sin(y * 1.7) * 1.3 + (y % 9 === 0 ? 1.6 : 0), y); ctx.stroke(); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); for (let y = -60; y < 56; y += 3) ctx.lineTo(37 + Math.sin(y * 1.7) * 1.3, y); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1; for (const [x, y, a, l] of it.scratches) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke(); }
+  ctx.restore();
+}
+
+// ───────── 입력 ─────────
+const toLocal = e => ({ x: e.clientX / SC - OX, y: e.clientY / SC - OY });
+const inR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+const MAT = { x: 12, y: 170, w: 366, h: 290 }, TOY = { x: 150, y: 318, s: 1.25 }, LR = 54, ZOOM = 3.2;
+const BTN = { m10: { x: 14, y: 640, w: 56, h: 44 }, m5: { x: 74, y: 640, w: 56, h: 44 }, p5: { x: 260, y: 640, w: 56, h: 44 }, p10: { x: 320, y: 640, w: 56, h: 44 }, offer: { x: 14, y: 692, w: 220, h: 54 }, refuse: { x: 242, y: 692, w: 134, h: 54 }, next: { x: 95, y: 690, w: 200, h: 50 } };
+cv.addEventListener('pointerdown', e => {
+  const { x, y } = toLocal(e);
+  if (G.phase === 'report') { if (G.report.t > .6 && inR(BTN.next, x, y)) { if (G.money < 0 || G.day >= 5) { G.phase = 'end'; } else { G.report = null; startDay(); } } return; }
+  if (G.phase === 'end') { newGame(); return; }
+  if (!G.v || G.decided) return;
+  if (inR(MAT, x, y)) { G.lens.drag = true; G.lens.x = x; G.lens.y = y - 40; cv.setPointerCapture(e.pointerId); return; }
+  if (inR(BTN.m10, x, y)) G.offer = Math.max(0, G.offer - 10); else if (inR(BTN.m5, x, y)) G.offer = Math.max(0, G.offer - 5); else if (inR(BTN.p5, x, y)) G.offer += 5; else if (inR(BTN.p10, x, y)) G.offer += 10;
+  else if (inR(BTN.offer, x, y)) propose(); else if (inR(BTN.refuse, x, y)) refuse();
+});
+cv.addEventListener('pointermove', e => { if (!G.lens || !G.lens.drag) return; const { x, y } = toLocal(e); G.lens.x = Math.max(MAT.x, Math.min(MAT.x + MAT.w, x)); G.lens.y = Math.max(MAT.y - 20, Math.min(MAT.y + MAT.h, y - 40)); });
+addEventListener('pointerup', () => { if (G.lens) G.lens.drag = false; });
+
+// ───────── 화면 ─────────
+function drawShop() {
+  const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#5a4033'); g.addColorStop(1, '#2d2420'); ctx.fillStyle = g; ctx.fillRect(-OX, -OY, VW + OX * 2, VH + OY * 2);
+  ctx.fillStyle = 'rgba(255,220,160,.06)'; for (let x = -OX; x < VW + OX; x += 48) ctx.fillRect(x, 0, 24, 170); // 선반 벽
+  ctx.fillStyle = '#3a2a22'; ctx.fillRect(-OX, 40, VW + OX * 2, 6); ctx.fillRect(-OX, 104, VW + OX * 2, 6);
+  // 선반 위 오늘 산 물건들 (작게)
+  G.bought.forEach((b, i) => { drawToy(b.v.it, 250 + (i % 5) * 26, 88 - 0, .18); });
+  text(`${G.day}일째`, 14, 20, 15, '#ffe7c2', 'left', 900); text(`💰 ${G.money}`, 100, 20, 15, '#ffd34a', 'left', 900); text(`월세 ${G.rent} · 남은 손님 ${G.queue.length + (G.v && !G.decided ? 1 : 0)}`, 376, 20, 11, '#d9c2a0', 'right', 800);
+  text(`평판 ${G.rep}`, 14, 62, 11, '#d9c2a0', 'left', 800);
+}
+function drawCustomer() {
+  const v = G.v; if (!v) return; const out = G.decided ? ease(G.decided.t / .8) : 0, x = 52 - (1 - G.arrive) * 80 - out * 120;
+  ctx.font = `52px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(v.C.e, x, 128);
+  text(v.C.name, x, 162, 10.5, '#ffe7c2', 'center', 800);
+  // 말풍선
+  ctx.fillStyle = '#fff8ea'; rr(98, 92, 280, 62, 14); ctx.fill(); ctx.beginPath(); ctx.moveTo(98, 118); ctx.lineTo(88, 126); ctx.lineTo(100, 128); ctx.fill();
+  wrap(G.say, 238, 112, 260, 12.5, '#3a2a1a');
+  ctx.fillStyle = '#8a6a4a'; for (let i = 0; i < 3; i++) { ctx.globalAlpha = i < v.mood ? 1 : .25; text('😐', 300 + i * 16, 146, 10, '#000'); } ctx.globalAlpha = 1;
+}
+function wrap(s, x, y, w, size, col) { ctx.font = `800 ${size}px ${FONT}`; const out = []; let line = ''; for (const ch of s) { if (ctx.measureText(line + ch).width > w) { out.push(line); line = ch; } else line += ch; } out.push(line); const y0 = y - (out.length - 1) * (size + 4) / 2; out.forEach((l, i) => text(l, x, y0 + i * (size + 4), size, col, 'center', 800)); }
+function drawMat() {
+  ctx.fillStyle = '#1f4a3a'; rr(MAT.x, MAT.y, MAT.w, MAT.h, 14); ctx.fill(); ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 2; rr(MAT.x + 6, MAT.y + 6, MAT.w - 12, MAT.h - 12, 10); ctx.stroke();
+  const v = G.v; if (!v) return; const out = G.decided ? ease(G.decided.t / .8) : 0;
+  ctx.save(); ctx.globalAlpha = 1 - out; drawToy(v.it, TOY.x - out * 60, TOY.y, TOY.s * (.85 + .15 * G.arrive)); ctx.restore();
+  // 도감 카드 (오른쪽)
+  const K = KINDS[v.it.kind]; ctx.fillStyle = '#fff8ea'; rr(270, 182, 98, 160, 10); ctx.fill(); ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 1.5; rr(274, 186, 90, 152, 8); ctx.stroke();
+  text('📘 도감', 319, 200, 11, '#5a4033', 'center', 900); text(K.name, 319, 218, 12, '#3a2a1a', 'center', 900);
+  ctx.fillStyle = K.col; rr(286, 230, 66, 18, 5); ctx.fill(); text('진품 색', 319, 256, 9.5, '#8a6a4a', 'center', 800);
+  text(STAMP(v.it.kind), 319, 274, 8.5, '#3a2a1a', 'center', 900); text('바닥 각인', 319, 286, 9, '#8a6a4a', 'center', 800);
+  const sg = ctx.createLinearGradient(305, 296, 333, 316); sg.addColorStop(0, '#ff7ad9'); sg.addColorStop(.35, '#7bdff2'); sg.addColorStop(.7, '#ffe066'); sg.addColorStop(1, '#b28dff'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(306, 306, 8, 0, 7); ctx.fill(); text('M', 306, 307, 8, '#fff', 'center', 900); text('씰', 330, 306, 9.5, '#8a6a4a', 'left', 800);
+  text(`시세 ~${K.price}`, 319, 328, 10.5, '#2f9e44', 'center', 900);
+  text('🔍 매트를 끌면 돋보기가 따라와요 — 눈·각인·씰·옆선·색을 살펴봐요', VW / 2, MAT.y + MAT.h - 14, 10, '#bfe0cf', 'center', 700);
+  // 돋보기
+  const L = G.lens; ctx.save(); ctx.beginPath(); ctx.arc(L.x, L.y, LR, 0, 7); ctx.clip(); ctx.fillStyle = '#1f4a3a'; ctx.fillRect(L.x - LR, L.y - LR, LR * 2, LR * 2);
+  ctx.translate(L.x, L.y); ctx.scale(ZOOM, ZOOM); ctx.translate(-L.x, -L.y); drawToy(v.it, TOY.x, TOY.y, TOY.s); ctx.restore();
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(L.x, L.y, LR, 0, 7); ctx.stroke(); ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.ellipse(L.x - 20, L.y - 22, 16, 8, -.7, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(L.x + LR * .72, L.y + LR * .72); ctx.lineTo(L.x + LR * 1.25, L.y + LR * 1.25); ctx.stroke(); ctx.lineCap = 'butt';
+}
+function drawDeal() {
+  const v = G.v; ctx.fillStyle = '#3a2a22'; rr(10, 470, 370, 280, 14); ctx.fill();
+  if (!v) return;
+  text(`부르는 값 ${v.ask}골드`, VW / 2, 494, 14, '#ffe7c2', 'center', 900);
+  text('흠집은 값만 깎여요 · 가품은 결산 때 0골드', VW / 2, 516, 10.5, '#bfa080', 'center', 700);
+  // 제안 금액
+  ctx.fillStyle = '#fff8ea'; rr(136, 640, 118, 44, 12); ctx.fill(); text(`${G.offer}`, 195, 662, 22, '#3a2a1a', 'center', 900);
+  text('내 제안', 195, 620, 11, '#bfa080', 'center', 800);
+  const k = Math.min(1.4, G.offer / v.ask); ctx.fillStyle = 'rgba(255,255,255,.1)'; rr(40, 556, 310, 12, 6); ctx.fill(); ctx.fillStyle = k >= .9 ? '#3ddc84' : k >= .7 ? '#ffd34a' : '#ff7b72'; rr(40, 556, Math.max(12, 310 * k / 1.4), 12, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(40 + 310 / 1.4 - 1, 552, 2, 20); text('부르는 값', 40 + 310 / 1.4, 584, 9.5, '#bfa080', 'center', 800);
+  text(k >= 1 ? '바로 팔 거예요' : k >= .85 ? '받아들일지도' : k >= .7 ? '흥정해 볼 만해요' : '화낼 수도 있어요', VW / 2, 600, 11, '#ffe7c2', 'center', 800);
+  for (const [b, s] of [[BTN.m10, '−10'], [BTN.m5, '−5'], [BTN.p5, '+5'], [BTN.p10, '+10']]) { ctx.fillStyle = '#5a4033'; rr(b.x, b.y, b.w, b.h, 12); ctx.fill(); text(s, b.x + b.w / 2, b.y + b.h / 2, 15, '#fff', 'center', 900); }
+  const o = BTN.offer; ctx.fillStyle = '#2f9e44'; rr(o.x, o.y, o.w, o.h, 14); ctx.fill(); text(`🤝 ${G.offer}골드에 살게요`, o.x + o.w / 2, o.y + o.h / 2, 15, '#fff', 'center', 900);
+  const r = BTN.refuse; ctx.fillStyle = '#b8342a'; rr(r.x, r.y, r.w, r.h, 14); ctx.fill(); text('🙅 안 사요', r.x + r.w / 2, r.y + r.h / 2 - 7, 14, '#fff', 'center', 900); text('가품 같으면', r.x + r.w / 2, r.y + r.h / 2 + 12, 9.5, '#ffd6d0', 'center', 800);
+}
+function drawFx(dt) { for (const f of G.fx) { f.t -= dt; const k = f.t / f.T, sc = 1 + Math.max(0, k - .8) * 4; ctx.save(); ctx.globalAlpha = Math.min(1, k * 2); ctx.translate(150, 300); ctx.rotate(-.25); ctx.scale(sc, sc); ctx.strokeStyle = f.col; ctx.lineWidth = 5; rr(-70, -30, 140, 60, 10); ctx.stroke(); text(f.s, 0, 2, 32, f.col, 'center', 900); ctx.restore(); } G.fx = G.fx.filter(f => f.t > 0); ctx.globalAlpha = 1;
+  if (G.banner) { const a = Math.min(1, G.banner.t * 4, (1.8 - G.banner.t) * 3); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(20,12,8,.85)'; ctx.fillRect(0, 290, VW, 50); text(G.banner.s, VW / 2, 315, 18, '#ffe7c2', 'center', 900); ctx.globalAlpha = 1; } }
+function drawReport() {
+  if (G.phase !== 'report' && G.phase !== 'end') return; const R = G.report;
+  ctx.fillStyle = 'rgba(15,10,6,.88)'; ctx.fillRect(-OX, -OY, VW + OX * 2, VH + OY * 2); ctx.fillStyle = '#fff8ea'; rr(14, 40, VW - 28, 690, 16); ctx.fill();
+  if (G.phase === 'end') { const ok = G.money >= 0; text(ok ? '🏆 5일 영업 끝!' : '💸 가게 문을 닫았어요', VW / 2, 300, 22, '#3a2a1a', 'center', 900); text(`남은 돈 ${G.money}골드 · 평판 ${G.rep}`, VW / 2, 344, 15, '#8a6a4a', 'center', 900); text('누르면 처음부터', VW / 2, 400, 12, '#8a6a4a', 'center', 800); return; }
+  text(`📒 ${G.day}일째 결산`, VW / 2, 70, 19, '#3a2a1a', 'center', 900);
+  R.rows.forEach((row, i) => { const y = 104 + i * 92, it = row.L.v.it, show = R.t > .3 + i * .25; if (!show) return;
+    const good = row.L.act === 'buy' ? !it.fake : it.fake; ctx.fillStyle = good ? '#eaf7ee' : '#ffe9e6'; rr(26, y, VW - 52, 84, 10); ctx.fill();
+    drawToy(it, 62, y + 40, .36);
+    text(`${KINDS[it.kind].name} · ${row.L.v.C.name}`, 100, y + 16, 12, '#3a2a1a', 'left', 900);
+    text(row.L.act === 'buy' ? `${row.L.paid}골드에 삼 → 가치 ${it.value}` : row.L.act === 'walk' ? '흥정 실패 (손님이 떠남)' : '안 삼', 100, y + 36, 11, '#5a4033', 'left', 800);
+    wrapLeft(row.note, 100, y + 56, 250, 10.5, good ? '#2f7a44' : '#b8342a');
+    if (row.L.act === 'buy') text(`${row.profit >= 0 ? '+' : ''}${row.profit}`, VW - 36, y + 18, 15, row.profit >= 0 ? '#2f9e44' : '#e5484d', 'right', 900); });
+  const y = 104 + R.rows.length * 92; text(`판매 +${R.sales} · 월세 −${R.rent} → 💰 ${G.money}`, VW / 2, y + 14, 13, '#3a2a1a', 'center', 900);
+  const b = BTN.next; ctx.fillStyle = '#2f9e44'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill(); text(G.money < 0 ? '결과 보기' : G.day >= 5 ? '마지막 결산 보기' : '다음 날 ▶', b.x + b.w / 2, b.y + b.h / 2, 15, '#fff', 'center', 900);
+}
+function wrapLeft(s, x, y, w, size, col) { ctx.font = `800 ${size}px ${FONT}`; let line = '', yy = y; for (const ch of s) { if (ctx.measureText(line + ch).width > w) { text(line, x, yy, size, col, 'left', 800); line = ch; yy += size + 3; } else line += ch; } text(line, x, yy, size, col, 'left', 800); }
+let last = performance.now();
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!window.__apPause) update(dt);
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); ctx.translate(OX, OY);
+  drawShop(); drawCustomer(); drawMat(); drawDeal(); drawFx(dt); drawReport(); requestAnimationFrame(frame); }
+if (q.has('seed')) { let s = +q.get('seed'); rng = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+newGame(); requestAnimationFrame(frame);
+if (q.has('test')) window.__ap = { get G() { return G; }, propose, refuse, buy, endDay, makeVisit, nextVisit, KINDS };
+</script>
+</body>
+</html>
