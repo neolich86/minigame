@@ -1,0 +1,24 @@
+{
+  "at": "2026-12-26T04:34:48.349Z",
+  "secretFound": [
+    "DASHSCOPE_API_KEY"
+  ],
+  "keyPresent": true,
+  "results": [
+    {
+      "prompt": "Cute 3D game icon of a glossy red toy brick on a soft pastel blue background, ce",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/connect-test.png",
+      "bytes": 1287096,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "4366a029-e433-9928-9989-765ca91edeee"
+    }
+  ]
+}
