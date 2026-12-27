@@ -83,7 +83,7 @@ const PACKS = [
 function rollRarity() {
   G.pity++;
   if (G.pity >= 40) { G.pity = 0; return 3; } // 카드 40장 안에 전설 보장
-  let r = Math.random(), acc = 0;
+  let r = Math.random() * (1 - .06 * lv('rare')), acc = 0; // 행운의 손: 작은 값일수록 높은 등급
   for (let i = RAR.length - 1; i >= 0; i--) { acc += RAR[i].p; if (r < acc) { if (i === 3) G.pity = 0; return i; } }
   return 0;
 }
@@ -472,13 +472,23 @@ const NODE = {
   fight: { name: '전투', col: '#e6e0ff' }, elite: { name: '정예', col: '#ff7b72' }, treasure: { name: '보물', col: '#ffd34a' },
   shop: { name: '상점', col: '#7ee787' }, mystery: { name: '???', col: '#c77dff' }, camp: { name: '야영', col: '#ff9f43' }, boss: { name: '보스', col: '#ff4d4d' },
 };
-const SUPPLY = [4, 16, 28], SHOP = [2, 10, 18], HEAL = { cost: 6, hp: 6 }, REST_HP = 8;
+const SUPPLY = [4, 16, 28], SHOP = [2, 10, 18], HEAL = { cost: 6, hp: 6 }, REST_BASE = 8;
+const restHp = () => REST_BASE + lv('fire') * 3;
 const UPG = [
   { id: 'hp', name: '튼튼한 몸', txt: '시작 체력 +4', cost: [5, 10, 16] },
   { id: 'gold', name: '비상금', txt: '시작 골드 +5', cost: [4, 8, 14] },
   { id: 'luck', name: '행운의 첫 팩', txt: '첫 팩에 영웅 이상 1장', cost: [12] },
   { id: 'cap', name: '넓은 진형', txt: '판 인원 +1', cost: [18] },
+  { id: 'atk', name: '날카로운 무기', txt: '병력 공격 +5%', cost: [10, 18, 28] },
+  { id: 'armor', name: '단단한 갑옷', txt: '병력 체력 +6%', cost: [10, 18, 28] },
+  { id: 'hunter', name: '보스 사냥꾼', txt: '보스·정예에게 피해 +8%', cost: [12, 22] },
+  { id: 'fire', name: '따뜻한 모닥불', txt: '야영 휴식 체력 +3', cost: [6, 12] },
+  { id: 'discount', name: '단골 할인', txt: '카드팩·회복 값 −10%', cost: [16, 30] },
+  { id: 'bounty', name: '전리품 주머니', txt: '전투 승리 골드 +1', cost: [8, 14, 22] },
+  { id: 'harvest', name: '영혼 수확', txt: '얻는 영혼석 +15%', cost: [12, 24] },
+  { id: 'rare', name: '행운의 손', txt: '카드 좋은 등급 확률 ↑', cost: [14, 26] },
 ];
+const UPG_PAGES = ['시작', '전투', '살림']; let UPAGE = 0; // 4개씩 한 쪽
 const SAVE_KEY = 'dungeon_run_v1';
 let META = (() => { const d = { souls: 0, up: {}, best: 0, clears: 0, runs: 0 }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return d; } })();
 const lv = id => META.up[id] || 0;
@@ -550,7 +560,7 @@ function synergies() { const races = {}; const seen = new Set(); for (const u of
 function stats(u) { const B = BASE[u.u], m = RMUL[u.r] * STAR(u.star), S = synergies(), race = UNITS[u.u].race;
   const atk = race === '인간형' ? [1, 1.15, 1.35][S[race].lv] : 1, hpm = race === '동물형' ? [1, 1.2, 1.45][S[race].lv] : 1, spd = race === '곤충형' && S[race].lv ? 1 / 1.35 : 1;
   const sh = u.shiny ? 1.5 : 1;
-  return { hp: B.hp * m * hpm * sh * (hasF('hp') ? 1.25 : 1), dmg: B.dmg * m * atk * sh * (hasF('atk') ? 1.2 : 1), cd: B.cd * spd * (u.r >= 2 ? .9 : 1), range: B.range }; }
+  return { hp: B.hp * m * hpm * sh * (hasF('hp') ? 1.25 : 1) * (1 + .06 * lv('armor')), dmg: B.dmg * m * atk * sh * (hasF('atk') ? 1.2 : 1) * (1 + .05 * lv('atk')), cd: B.cd * spd * (u.r >= 2 ? .9 : 1), range: B.range }; }
 // 전투력: 체력 × 초당 공격의 기하평균, 필살기(영웅 +20%, 전설 +35%)·반짝이 포함 → 등급·별이 달라도 한 숫자로 비교
 function power(u) { const t = stats(u); return Math.round(Math.sqrt(t.hp * t.dmg / t.cd) * (u.r === 3 ? 1.35 : u.r === 2 ? 1.2 : 1)); }
 function sellValue(u) { return [1, 2, 4, 6][u.r] * Math.pow(3, u.star - 1) * (u.shiny ? 3 : 1); }
@@ -664,7 +674,7 @@ function enterNode(nd) {
   else if (T === 'camp') { G.phase = 'camp'; }
 }
 function leaveRoom() { G.pos.done = true; G.phase = 'map'; G.sel = null; }
-function rest() { const h = Math.min(REST_HP, G.maxLife - G.life); G.life += h; toast(`체력 +${h}`, '#7ee787'); burst(195, 330, '#7ee787', 20, { up: 1 }); leaveRoom(); }
+function rest() { const h = Math.min(restHp(), G.maxLife - G.life); G.life += h; toast(`체력 +${h}`, '#7ee787'); burst(195, 330, '#7ee787', 20, { up: 1 }); leaveRoom(); }
 function train(u) {
   if (u.star >= 3) return toast('이미 ★3이에요', '#ffb3a8');
   u.star++; u.pop = .5; const p = homeXY(u); G.fx.push({ k: 'pillar', x: p.x, y: p.y, col: '#ffd34a', w: 30, t: .8, T: .8 }); burst(p.x, p.y - 20, '#ffd34a', 30, { star: 1 });
@@ -694,7 +704,7 @@ const enemyXY = e => e;
 const alive = L => L.filter(x => !x.dead);
 function nearest(a, L) { let b = null, bd = 1e9; for (const o of L) { if (o.dead) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d < bd) { bd = d; b = o; } } return [b, bd]; }
 function damage(e, dmg, color, crit, quiet) { // 몬스터가 맞음 (필살기 코드에서도 사용)
-  if (e.dead) return; const EB = ENEMY[e.type]; if (e.shieldT > 0) dmg *= .4;
+  if (e.dead) return; const EB = ENEMY[e.type]; if (e.shieldT > 0) dmg *= .4; if (lv('hunter') && (EB.boss || (G.pos && (G.pos.type === 'elite' || G.pos.mimic)))) dmg *= 1 + .08 * lv('hunter');
   if (EB.sheet && EB.boss && !e.aegisUsed && e.hp - dmg < e.max * .5) { e.aegisUsed = true; e.shieldT = 3; G.fx.push({ k: 'name', x: e.x, y: e.y - EB.size * 1.25 - 16, s: '수정 방패! 3초간 피해 감소', col: '#8ccaff', t: 1.6, T: 1.6 }); }
   e.hp -= dmg;
   if (!quiet) { e.hit = .12; if (G.nums.length < 70) popNum(e.x + (Math.random() - .5) * 14, e.y - 40 - (crit ? 8 : 0), Math.round(dmg) + (crit ? '!' : ''), crit ? '#ffe14a' : color || '#fff', crit);
@@ -757,7 +767,7 @@ function afterResult() {
   if (G.life <= 0) { G.life = 0; return endRun(false); }
   if (!G.reward) { if (T === 'boss') { G.phase = 'prep'; banner('다시 도전', '병력을 정비하고 다시 싸우세요', '#ffb3a8', false, 1.6); return; } nd.done = true; G.phase = 'map'; return; }
   nd.done = true; G.phase = 'map';
-  const gold = (T === 'boss' ? 20 : T === 'elite' || nd.mimic ? 10 : 4 + Math.floor(nd.r / 2)) * (hasF('gold') ? 2 : 1); G.gold += gold; G.goldPop = .3; toast(`+${gold}골드`, '#ffd34a');
+  const gold = (T === 'boss' ? 20 : T === 'elite' || nd.mimic ? 10 : 4 + Math.floor(nd.r / 2)) * (hasF('gold') ? 2 : 1) + lv('bounty'); G.gold += gold; G.goldPop = .3; toast(`+${gold}골드`, '#ffd34a');
   if (T === 'boss') { G.bosses++; if (lastFloor()) return endRun(true); return startPick('boss', nextFloor); }
   if (nd.mimic) return openPack(1, { guar: 2 });
   if (T === 'elite') return startPick('elite');
@@ -765,7 +775,7 @@ function afterResult() {
 }
 function nextFloor() { G.fmods = []; G.curse = false; G.fi++; G.map = makeMap(); G.pos = null; G.path = []; const h = Math.min(6, G.maxLife - G.life); G.life += h; banner(`${FNAME()} · ${FL().theme}`, `더 깊은 곳으로…${h ? ` 체력 +${h}` : ''}${FLOOP() ? ` · 적 강화 ${FLOOP()}단계` : ''}`, FL().col, false, 2); }
 function endRun(clear) {
-  const MD = MODES[G.mode], souls = Math.round((G.round + G.bosses * 5 + (clear ? 10 : 0) + (G.shinies || 0) * 3) * MD.souls); META.souls += souls; META.best = Math.max(META.best, G.round);
+  const MD = MODES[G.mode], souls = Math.round((G.round + G.bosses * 5 + (clear ? 10 : 0) + (G.shinies || 0) * 3) * MD.souls * (1 + .15 * lv('harvest'))); META.souls += souls; META.best = Math.max(META.best, G.round);
   META.bestFloor = META.bestFloor || {}; META.bestFloor[G.mode] = Math.max(META.bestFloor[G.mode] || 0, G.fi + (clear ? 1 : 0)); META.unlock = META.unlock || {};
   let unlockMsg = '';
   if (clear) { META.clears++; if (G.mode === 'normal' && !META.unlock.hard) { META.unlock.hard = true; unlockMsg = '하드 모드가 열렸어요!'; } if (G.mode === 'hard' && !META.unlock.endless) { META.unlock.endless = true; unlockMsg = '무한 모드가 열렸어요!'; } }
@@ -831,7 +841,7 @@ const FORTUNE = [
   { id: 'weak', n: '불운', d: '적 체력 +20%', good: 0, col: '#ff5a5f' }, { id: 'poor', n: '가난', d: '팩·회복 가격 +50%', good: 0, col: '#8f86b3' },
 ];
 const hasF = id => G.fmods && G.fmods.includes(id);
-const priceOf = b => Math.ceil(b * (hasF('poor') ? 1.5 : 1));
+const priceOf = b => Math.max(1, Math.round(b * (hasF('poor') ? 1.5 : 1) * (1 - .1 * lv('discount'))));
 
 // ── 물음표 방 ──
 const ROUL = [{ n: '2배', col: '#ffd34a', w: 24 }, { n: '꽝', col: '#3e3260', w: 22 }, { n: '카드 5장', col: '#a86aff', w: 12 }, { n: '저주', col: '#b3261e', w: 16 }, { n: '3배', col: '#ff9f43', w: 8 }, { n: '카드 1장', col: '#4a9cff', w: 18 }];
@@ -997,7 +1007,7 @@ function czSlot(x, y, w, h, sel) { return nine(czTint(sel ? 'slot-sel' : 'slot',
 
 // ───────── 입력 ─────────
 const BTN = { packs: [0, 1, 2].map(i => ({ x: 12 + i * 124, y: 564, w: 118, h: 74 })), fight: { x: 12, y: 648, w: 240, h: 46 }, sell: { x: 260, y: 648, w: 118, h: 46 }, speed: { x: 300, y: 12, w: 78, h: 30 },
-  upg: [0, 1, 2, 3].map(i => ({ x: 16 + (i % 2) * 183, y: 328 + Math.floor(i / 2) * 84, w: 175, h: 76 })), start: { x: 40, y: 556, w: 310, h: 58 }, mode: ['normal', 'hard', 'endless'].map((m, i) => ({ m, x: 16 + i * 121, y: 498, w: 115, h: 48 })),
+  upg: [0, 1, 2, 3].map(i => ({ x: 16 + (i % 2) * 183, y: 328 + Math.floor(i / 2) * 84, w: 175, h: 76 })), start: { x: 40, y: 556, w: 310, h: 58 }, upPrev: { x: 16, y: 288, w: 72, h: 28 }, upNext: { x: 302, y: 288, w: 72, h: 28 }, mode: ['normal', 'hard', 'endless'].map((m, i) => ({ m, x: 16 + i * 121, y: 498, w: 115, h: 48 })),
   shop: [0, 1, 2, 3].map(i => ({ x: 38, y: 222 + i * 74, w: 314, h: 64 })), leave: { x: 95, y: 534, w: 200, h: 48 }, bet5: { x: 40, y: 490, w: 150, h: 48 }, betAll: { x: 200, y: 490, w: 150, h: 48 }, tier: [0, 1, 2].map(i => ({ x: 40 + i * 106, y: 462, w: 98, h: 40 })), spin: { x: 70, y: 514, w: 250, h: 44 },
   rest: { x: 38, y: 262, w: 152, h: 166 }, train: { x: 200, y: 262, w: 152, h: 166 }, cancel: { x: 12, y: 648, w: 366, h: 46 }, legend: { x: 300, y: 64, w: 82, h: 26 }, save: { x: 246, y: 10, w: 44, h: 34 }, cont: { x: 40, y: 556, w: 200, h: 58 }, fresh: { x: 248, y: 556, w: 102, h: 58 }, cfYes: { x: 205, y: 440, w: 140, h: 48 }, cfNo: { x: 45, y: 440, w: 140, h: 48 } };
 const hitR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
@@ -1026,7 +1036,8 @@ cv.addEventListener('pointerdown', e => {
   if (ph !== 'menu' && ph !== 'over' && hitR(BTN.save, x, y)) return askSave();
   if (ph === 'myst') return mystDown(x, y);
   if (ph === 'pick') return pickDown(x, y);
-  if (ph === 'menu') { UPG.forEach((U, i) => { if (hitR(BTN.upg[i], x, y)) buyUpg(U); }); for (const b of BTN.mode) if (hitR(b, x, y)) { if (unlocked(b.m)) { META.mode = b.m; saveMeta(); } else toast(b.m === 'hard' ? '노말 모드를 정복하면 열려요' : '하드 모드를 정복하면 열려요', '#ffb3a8'); return; } if (savedRun()) { if (hitR(BTN.cont, x, y)) return loadRun(); if (hitR(BTN.fresh, x, y)) { G.confirm = { title: '새로 시작할까요?', sub: '저장된 원정이 지워져요', icon: '⚠️', yesTxt: '새 원정', noTxt: '취소', lines: [], yes: startRun }; return; } return; } if (hitR(BTN.start, x, y)) startRun(); return; }
+  if (ph === 'menu') { if (hitR(BTN.upPrev, x, y)) { UPAGE = (UPAGE + UPG_PAGES.length - 1) % UPG_PAGES.length; return; } if (hitR(BTN.upNext, x, y)) { UPAGE = (UPAGE + 1) % UPG_PAGES.length; return; }
+    UPG.slice(UPAGE * 4, UPAGE * 4 + 4).forEach((U, i) => { if (hitR(BTN.upg[i], x, y)) buyUpg(U); }); for (const b of BTN.mode) if (hitR(b, x, y)) { if (unlocked(b.m)) { META.mode = b.m; saveMeta(); } else toast(b.m === 'hard' ? '노말 모드를 정복하면 열려요' : '하드 모드를 정복하면 열려요', '#ffb3a8'); return; } if (savedRun()) { if (hitR(BTN.cont, x, y)) return loadRun(); if (hitR(BTN.fresh, x, y)) { G.confirm = { title: '새로 시작할까요?', sub: '저장된 원정이 지워져요', icon: '⚠️', yesTxt: '새 원정', noTxt: '취소', lines: [], yes: startRun }; return; } return; } if (hitR(BTN.start, x, y)) startRun(); return; }
   if (ph === 'over') { if (G.end.t > .8) newGame(); return; }
   if (ph === 'map') { for (const nd of reachable()) if (Math.hypot(x - nd.x, y - nd.y) < (nd.type === 'boss' ? 44 : 30)) return enterNode(nd); return; }
   if (ph === 'shop') { for (let i = 0; i < 3; i++) if (hitR(BTN.shop[i], x, y)) return buyPack(i, priceOf(SHOP[i])); if (hitR(BTN.shop[3], x, y)) return heal(); if (hitR(BTN.leave, x, y)) return leaveRoom(); return; }
@@ -1225,8 +1236,13 @@ function drawMenu() {
   text('팩에서 나온 병력으로 던전 끝까지!', VW / 2, 176, 12, '#e6e0ff', 'center', 700, '#120d22');
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(195, 268, 150, 14, 0, 0, 7); ctx.fill();
   spr('archer0', 64, 268, 54, false); spr('knight0', 118, 270, 60, false); spr('mage0', 170, 268, 56, false); spr('demonknight1', 290, 272, 86, true);
-  text(`💎 영혼석 ${META.souls}`, VW / 2, 308, 17, '#d7a8ff', 'center', 900, '#120d22');
-  UPG.forEach((U, i) => { const b = BTN.upg[i], l = lv(U.id), maxed = l >= U.cost.length, c = U.cost[l], can = !maxed && META.souls >= c;
+  text(`💎 영혼석 ${META.souls}`, VW / 2, 302, 17, '#d7a8ff', 'center', 900, '#120d22');
+  // 쪽 넘기기: 다른 쪽에 살 수 있는 강화가 있으면 화살표가 반짝
+  const canBuy = pg => UPG.slice(pg * 4, pg * 4 + 4).some(U => lv(U.id) < U.cost.length && META.souls >= U.cost[lv(U.id)]);
+  for (const [b, d, ch] of [[BTN.upPrev, -1, '◀'], [BTN.upNext, 1, '▶']]) { const pg = (UPAGE + d + UPG_PAGES.length) % UPG_PAGES.length, hot = canBuy(pg);
+    pbtn(b.x, b.y, b.w, b.h, hot ? '#8a4fd6' : '#4a3d78'); text(`${d < 0 ? ch + ' ' : ''}${UPG_PAGES[pg]}${d > 0 ? ' ' + ch : ''}`, b.x + b.w / 2, b.y + b.h / 2, 11.5, hot ? '#fff' : '#cfc6ff', 'center', 700); }
+  UPG_PAGES.forEach((n, i) => { ctx.fillStyle = i === UPAGE ? '#d7a8ff' : 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.arc(VW / 2 + (i - 1) * 12, 318, 3.5, 0, 7); ctx.fill(); });
+  UPG.slice(UPAGE * 4, UPAGE * 4 + 4).forEach((U, i) => { const b = BTN.upg[i], l = lv(U.id), maxed = l >= U.cost.length, c = U.cost[l], can = !maxed && META.souls >= c;
     ctx.fillStyle = maxed ? 'rgba(126,231,135,.16)' : can ? 'rgba(199,125,255,.3)' : 'rgba(40,30,70,.85)'; rr(b.x, b.y, b.w, b.h, 12); ctx.fill();
     ctx.strokeStyle = maxed ? '#7ee787' : can ? '#d7a8ff' : '#4a3d78'; ctx.lineWidth = 2; ctx.stroke();
     text(U.name, b.x + 12, b.y + 18, 13, '#fff', 'left', 700); text(U.txt, b.x + 12, b.y + 38, 11, '#cfc6ff', 'left', 400);
@@ -1264,7 +1280,7 @@ function drawShop() {
 }
 function drawCamp() {
   panel(190, 330, '야영지', '하나만 고를 수 있어요', '#ff9f43');
-  for (const [b, ic, t1, t2] of [[BTN.rest, iconFire, '휴식', `체력 +${Math.min(REST_HP, G.maxLife - G.life)}`], [BTN.train, iconStar, '훈련', '병력 하나 ★+1']]) {
+  for (const [b, ic, t1, t2] of [[BTN.rest, iconFire, '휴식', `체력 +${Math.min(restHp(), G.maxLife - G.life)}`], [BTN.train, iconStar, '훈련', '병력 하나 ★+1']]) {
     pbtn(b.x, b.y, b.w, b.h, '#ffe2c2');
     ic(b.x + b.w / 2, b.y + 52, 4); text(t1, b.x + b.w / 2, b.y + 106, 19, '#5a2e14', 'center', 700); text(t2, b.x + b.w / 2, b.y + 132, 13, '#8a4a22', 'center', 700); }
 }
@@ -1323,7 +1339,7 @@ function frame(now) {
   drawOpen(); drawDiscard(); drawConfirm(); if (TOAST && G.discard && !G.open) text(TOAST.s, VW / 2, 640, 15, TOAST.col, 'center', 900, '#1b1530'); drawOver(); requestAnimationFrame(frame);
 }
 newGame(); if (q.has('run')) startRun(); requestAnimationFrame(frame);
-if (q.has('test')) window.__dr = { MODES, FLOORS, BAL, makeMap, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, rouletteBet, rouletteTier, BET_TIERS, mimicOpen, mimicFight, fortunePick, mystLeave, pickReward, takeReward, updateMyst, UNITS, BASE, saveMeta, runSnap, askSave, loadRun, savedRun, clearRun };
+if (q.has('test')) window.__dr = { MODES, FLOORS, BAL, makeMap, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, rouletteBet, rouletteTier, BET_TIERS, mimicOpen, mimicFight, fortunePick, mystLeave, pickReward, takeReward, updateMyst, UNITS, BASE, saveMeta, UPG, runSnap, askSave, loadRun, savedRun, clearRun };
 
 function drawBanner() {
   const b = G.banner; if (!b || G.open) return; const t = b.t, T = b.T, inK = ease(t / .25), outK = t > T - .3 ? ease((t - (T - .3)) / .3) : 0, y = 100;
