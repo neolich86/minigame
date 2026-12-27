@@ -1,0 +1,25 @@
+{
+ "negative": "text, letters, watermark, logo, frame, border, objects, people, characters, landscape, color noise, grain, gradient background, gray background",
+ "items": [
+  {
+   "prompt": "Radial burst of glowing light rays, about 16 thin sharp god rays shooting outward from the exact center of the image, bright white center fading to transparent at the ends, soft bloom glow, game VFX texture, pure black background, perfectly centered, symmetric, high contrast",
+   "out": "tools/wan/out/pack-light/rays-thin.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "Radial burst of 10 wide soft volumetric light beams fanning out from the exact center like a sunburst, white glowing beams with soft edges that fade out smoothly toward the edges, bright glowing core in the center, game VFX texture, pure black background, perfectly centered",
+   "out": "tools/wan/out/pack-light/rays-wide.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "Single vertical pillar of holy light beam shooting straight up, bright white hot core line in the middle with soft glowing edges, sparkles and small light particles drifting around it, wider glowing burst at the bottom, fades out toward the top, game VFX texture, pure black background, centered, vertical composition",
+   "out": "tools/wan/out/pack-light/pillar.png",
+   "size": "720*1280"
+  },
+  {
+   "prompt": "Soft circular glowing light flash burst with a ring of tiny sparkles, white light, bright center fading smoothly outward, lens flare style, game VFX texture, pure black background, perfectly centered",
+   "out": "tools/wan/out/pack-light/flash.png",
+   "size": "1024*1024"
+  }
+ ]
+}
