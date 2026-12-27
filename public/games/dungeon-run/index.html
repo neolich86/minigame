@@ -142,10 +142,15 @@ const ART = {}, BGA = new Image(); BGA.src = '/games/pack-battler/px/bg-arena.pn
 for (const id of ['knight', 'mage', 'archer', 'wolf', 'bear', 'dragon', 'bee', 'spider', 'slime', 'goblin', 'bat', 'zombie', 'skeleton', 'orc', 'devil', 'golem', 'slimeking', 'demonknight']) { const im = new Image(); im.onload = () => { ART[id] = im; if (ENEMY[id]) ENEMY[id].face = 1; }; im.src = `/games/pack-battler/px/${id}.png`; }
 const ATK_R = {"knight": 0.963, "mage": 0.954, "archer": 1.001, "wolf": 0.936, "bear": 1.089, "dragon": 0.861, "bee": 0.935, "spider": 0.967, "slime": 0.931, "goblin": 0.926, "bat": 0.952, "zombie": 0.916, "skeleton": 0.981, "orc": 0.896, "devil": 0.958, "golem": 0.939, "slimeking": 0.821, "demonknight": 0.957}; // 공격 그림 크기 보정
 for (const id in ATK_R) { const im = new Image(); im.onload = () => { ART['atk-' + id] = im; }; im.src = `/games/pack-battler/px/atk-${id}.png`; }
+// 근접 병력 휘두르기 2장 (준비 → 휘두름), Wan 도트
+const SW_R = {"wind-knight": 0.964, "slash-knight": 0.975, "wind-wolf": 1.03, "slash-wolf": 0.999, "wind-bear": 1.07, "slash-bear": 0.917, "wind-bee": 0.8, "slash-bee": 0.8};
+for (const k in SW_R) { const im = new Image(); im.onload = () => { ART[k] = im; }; im.src = `/games/pack-battler/px/${k}.png`; }
+const SWING = { knight: 'slash_03', wolf: 'slash_03', bear: 'slash_02', bee: null };
 function spr(name, cx, by, h, flip, alpha = 1, filter, rot = 0) {
-  const m = /^(.*?)([01])$/.exec(name), im = m && ART[m[1]];
-  const ai = m && m[2] === '1' && ART['atk-' + m[1]];
-  if (ai) { const H = h * 1.12 * (ATK_R[m[1]] || 1), w = H * ai.naturalWidth / ai.naturalHeight; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (flip ? -3 : 3), by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(ai, -w / 2, -H, w, H); ctx.restore(); return; }
+  let m = /^(.*?)([0-3])$/.exec(name); if (m && +m[2] >= 2 && !ART[(m[2] === '2' ? 'wind-' : 'slash-') + m[1]]) m = [0, m[1], '1'];
+  const im = m && ART[m[1]], pre = m && (m[2] === '1' ? 'atk-' : m[2] === '2' ? 'wind-' : m[2] === '3' ? 'slash-' : '');
+  const ai = m && pre && ART[pre + m[1]];
+  if (ai) { const H = h * 1.12 * (pre === 'atk-' ? (ATK_R[m[1]] || 1) : (SW_R[pre + m[1]] || 1)), w = H * ai.naturalWidth / ai.naturalHeight; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (flip ? -3 : 3), by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(ai, -w / 2, -H, w, H); ctx.restore(); return; }
   if (im) { const atk = m[2] === '1', H = h * 1.12, w = H * im.naturalWidth / im.naturalHeight; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (atk ? (flip ? -5 : 5) : 0), by); if (rot) ctx.rotate(rot); if (atk) ctx.rotate(flip ? -.12 : .12); if (flip) ctx.scale(-1, 1); if (atk) ctx.scale(1.06, 1.06); ctx.drawImage(im, -w / 2, -H, w, H); ctx.restore(); return; }
   if (!FR || !FR[name] || !IMG.complete) return; const [sx, sy, sw, sh] = FR[name], w = h * sw / sh;
   ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx, by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG, sx, sy, sw, sh, -w / 2, -h, w, h); ctx.restore();
@@ -153,7 +158,7 @@ function spr(name, cx, by, h, flip, alpha = 1, filter, rot = 0) {
 function star(x, y, r, rot) { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, rr2 = i % 2 ? r * .38 : r; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } ctx.closePath(); ctx.fill(); }
 // 빛 스프라이트 (Kenney Particle Pack, CC0) — 등급 색을 입혀 'lighter'로 겹침
 const FXI = {}, FXT = {};
-for (const n of ['light_01', 'light_03', 'magic_01', 'magic_02', 'magic_03', 'star_06', 'star_07', 'star_09', 'twirl_02', 'circle_05', 'rays_thin', 'rays_wide', 'flash', 'pillar']) { const im = new Image(); im.onload = () => { FXI[n] = im; }; im.src = `/games/dungeon-run/fx/${n}.png`; }
+for (const n of ['light_01', 'light_03', 'magic_01', 'magic_02', 'magic_03', 'star_06', 'star_07', 'star_09', 'twirl_02', 'circle_05', 'rays_thin', 'rays_wide', 'flash', 'pillar', 'slash_02', 'slash_03']) { const im = new Image(); im.onload = () => { FXI[n] = im; }; im.src = `/games/dungeon-run/fx/${n}.png`; }
 function fxTint(n, col) { const key = n + col; if (FXT[key]) return FXT[key]; const im = FXI[n]; if (!im) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return (FXT[key] = c); }
 function glow(n, x, y, size, col, a = 1, rot = 0, core = 0) { const im = fxTint(n, col); if (!im || a <= 0 || size <= 0) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.drawImage(im, -size / 2, -size / 2, size, size);
   if (core) { const w = fxTint(n, '#ffffff'); ctx.globalAlpha = Math.min(1, a * core); ctx.drawImage(w, -size * .3, -size * .3, size * .6, size * .6); } ctx.restore(); }
@@ -645,13 +650,17 @@ function castSkill(u) {
 }
 function act(a, foes, mine, dt) { // 한 병력의 행동: 다가가기 → 공격
   if (a.dead) return; a.hit = Math.max(0, a.hit - dt); a.atk = Math.max(0, (a.atk || 0) - dt);
+  if (a.sw !== undefined) { a.sw += dt; // 휘두르는 순간 칼 궤적
+    if (!a.swHit && a.sw >= a.swT * .38) { a.swHit = true; const n = SWING[a.u], col = a.shiny ? rb() : RAR[a.r].glow; const an = a.swAng ?? (a.face < 0 ? Math.PI : 0), cx = Math.cos(an), cy = Math.sin(an); if (n) G.fx.push({ k: 'img', n, x: a.x + cx * 24, y: a.y - 22 + cy * 20, s0: 58, s1: 80, col, a: 1, t: .2, T: .2, rot: n === 'slash_03' ? an : an - Math.PI / 2, core: .8 }); else G.fx.push({ k: 'img', n: 'star_07', x: a.x + cx * 34, y: a.y - 22 + cy * 28, s0: 34, s1: 14, col, a: 1, t: .15, T: .15, core: 1 }); }
+    if (a.sw > a.swT) a.sw = undefined; }
   if (a.stun > 0) { a.stun -= dt; return; } if (a.burn > 0) { a.burn -= dt; damage(a, a.burnDmg * dt, '#ff9f43', false, true); if (a.dead) return; }
   const [t, d] = nearest(a, foes); if (!t) return;
   if (mine && a.r >= 2) { a.sk -= dt; if (a.sk <= 0 && castSkill(a)) return; }
   if (d > a.range) { const sp = (mine ? 62 : 48) * (a.slow > 0 ? .5 : 1); a.slow = Math.max(0, (a.slow || 0) - dt); a.x += (t.x - a.x) / d * sp * dt; a.y += (t.y - a.y) / d * sp * dt; a.walk = (a.walk || 0) + dt; a.face = t.x >= a.x ? 1 : -1; return; }
   a.t -= dt; if (a.t > 0) return; a.t = a.cd; a.atk = .2; a.face = t.x >= a.x ? 1 : -1;
   if (mine) { const B = BASE[a.u], crit = Math.random() < .08 + a.r * .04, fx = SKILL_FX[a.u], ranged = B.range > 80;
-    G.shots.push({ fx, x: a.x, y: a.y - 22, tgt: t, dmg: a.dmg * (crit ? 2 : 1), crit, r: a.r, B, t: 0, dur: ranged ? Math.min(.4, d / 520) : .1, mine: true }); }
+    if (!ranged && SW_R['wind-' + a.u]) { a.swT = Math.min(.42, a.cd * .85); a.sw = 0; a.swAng = Math.atan2(t.y - a.y, t.x - a.x); a.swHit = false; a.atk = 0; }
+    G.shots.push({ fx, x: a.x, y: a.y - 22, tgt: t, dmg: a.dmg * (crit ? 2 : 1), crit, r: a.r, B, t: 0, dur: ranged ? Math.min(.4, d / 520) : a.sw !== undefined ? a.swT * .38 : .1, mine: true }); }
   else { const X = EST[a.type]; G.shots.push({ fx: X.shot ? (a.type === 'devil' ? 'fire' : 'arrow') : 'claw', x: a.x, y: a.y - 22, tgt: t, dmg: a.dmg, splash: X.splash, t: 0, dur: X.shot ? Math.min(.4, d / 480) : .1, mine: false }); }
 }
 function updateBattle(dt) {
@@ -675,7 +684,7 @@ function endBattle(win) {
   else { G.reward = null; const dmgL = (T === 'boss' ? 7 : T === 'elite' || G.pos.mimic ? 5 : 3) + left; G.life -= dmgL; banner('패배…', `체력 −${dmgL}${T === 'boss' && G.life > 0 ? ' · 다시 도전할 수 있어요' : ''}`, '#ff7b72', false, 1.6); G.shake = .4; }
   G.phase = 'result'; G.resultT = 1.8;
 }
-function resetUnits() { for (const u of G.units) { u.dead = false; const p = homeXY(u); u.x = p.x; u.y = p.y; u.hp = undefined; u.stun = 0; u.burn = 0; u.atk = 0; } G.enemies = []; G.shots = []; }
+function resetUnits() { for (const u of G.units) { u.dead = false; const p = homeXY(u); u.x = p.x; u.y = p.y; u.hp = undefined; u.stun = 0; u.burn = 0; u.atk = 0; u.sw = undefined; } G.enemies = []; G.shots = []; }
 function afterResult() {
   resetUnits(); const nd = G.pos, T = nd.type;
   if (G.life <= 0) { G.life = 0; return endRun(false); }
@@ -951,7 +960,7 @@ function drawUnitAt(u, x, y, ghost) {
   if (u.shiny) shinyAura(x, y - h * .45, h * 2, ghost ? .5 : 1);
   const sold = G.sellMode && G.sellMode.has(u);
   if (G.sellMode && !ghost) { ctx.strokeStyle = sold ? '#ff5a5f' : 'rgba(255,255,255,.35)'; ctx.lineWidth = sold ? 3 : 1.5; ctx.setLineDash(sold ? [] : [4, 4]); ctx.beginPath(); ctx.ellipse(x, y, 22, 8, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
-  spr(u.u + (u.atk > 0 ? '1' : '0'), x, y + 2 + bob, h, u.face < 0, ghost ? .5 : 1, u.hit > 0 ? 'brightness(2.2)' : null);
+  spr(u.u + (battle && u.sw !== undefined ? (u.sw < u.swT * .38 ? '2' : '3') : u.atk > 0 ? '1' : '0'), x, y + 2 + bob, h, u.face < 0, ghost ? .5 : 1, u.hit > 0 ? 'brightness(2.2)' : null);
   raceIcon(race, x - (bench ? 14 : 18), y + (bench ? 0 : -2), bench ? 1.1 : 1.3);
   ctx.fillStyle = R.col; ctx.font = '900 10px sans-serif'; text('★'.repeat(u.star), x, y - h - 4 + bob, 11, u.shiny ? rb() : R.col, 'center', 900, '#1b1530');
   if (!sold && !battle && G.phase === 'prep' && !ghost && u.landed) { const pw = power(u), best = Math.max(...G.units.filter(o => o.loc.b !== 'new').map(power)); text(`⚔${pw}`, x, y + (bench ? 7 : 14), bench ? 9.5 : 10, pw === best ? '#ffd34a' : '#e6e0ff', 'center', 700, '#1b1530'); }
