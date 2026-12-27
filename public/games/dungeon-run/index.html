@@ -306,11 +306,13 @@ function drawOpen() {
     const packY = PK.y + spreadK * 420, packA = 1 - spreadK;
     // 카드 뭉치
     const stackY = PK.y + 40 - outK * 150, n = o.cards.length;
+    ctx.save(); ctx.beginPath(); ctx.rect(-50, -50, VW + 100, packY + PK.h / 2 - 6 + 50); ctx.clip();
     o.cards.forEach((c, i) => {
       const off = (n - 1 - i) * 2, sx = PK.x + off * .6, sy = stackY - off, sw = 150, sh = 210;
       const kk = Math.max(0, Math.min(1, spreadK * 1.4 - (i / n) * .4)), e2 = ease(kk);
       drawCardFace(c, sx + (c.x - sx) * e2, sy + (c.y - sy) * e2, sw + (c.w - sw) * e2, sh + (c.h - sh) * e2, 0);
     });
+    ctx.restore();
     if (packA > 0) drawPack(o, P, PK.x, packY, 1, packA, 'body');
     if (o.phase === 'rip') { // 띠가 오른쪽 위로 휙
       const k = ease(t / .45); ctx.save(); ctx.translate(PK.x + k * 200, top - k * 230); ctx.rotate(k * 1.3); drawPack(o, P, 0, PK.h / 2 - PK.strip, 1, 1 - k, 'strip'); ctx.restore();
@@ -466,7 +468,7 @@ const cap = () => Math.min(8, 3 + lv('cap') + Math.floor(G.round / 2));
 const onBoard = () => G.units.filter(u => u.loc.b === 'board');
 const benchFree = () => { for (let i = 0; i < BENCH; i++) if (!G.units.some(u => u.loc.b === 'bench' && u.loc.i === i)) return i; return -1; };
 const boardFree = () => { for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) if (!G.units.some(u => u.loc.b === 'board' && u.loc.c === c && u.loc.r === r)) return { c, r }; return null; };
-function homeXY(u) { return u.loc.b === 'board' ? cellPos(u.loc.c, u.loc.r) : { x: BENCH_X(u.loc.i), y: BENCH_Y }; }
+function homeXY(u) { if (u.loc.b === 'new') return { x: u.cx || 195, y: u.cy || 300 }; return u.loc.b === 'board' ? cellPos(u.loc.c, u.loc.r) : { x: BENCH_X(u.loc.i), y: BENCH_Y }; }
 function synergies() { const races = {}; const seen = new Set(); for (const u of onBoard()) { if (seen.has(u.u)) continue; seen.add(u.u); const r = UNITS[u.u].race; races[r] = (races[r] || 0) + 1; }
   const act = {}; for (const r in SYN) { const n = races[r] || 0; let lv = 0; SYN[r].need.forEach((k, i) => { if (n >= k) lv = i + 1; }); act[r] = { n, lv }; } return act; }
 function stats(u) { const B = BASE[u.u], m = RMUL[u.r] * STAR(u.star), S = synergies(), race = UNITS[u.u].race;
@@ -490,15 +492,49 @@ function buyPack(i, price) {
 }
 // 카드 → 판 위(자리가 있으면) → 대기석 → 그래도 없으면 자동 판매
 function summonAll() {
-  const o = G.open; if (!o) return; let sold = 0;
-  o.cards.forEach((c, k) => {
+  const o = G.open; if (!o) return;
+  o.cards.forEach(c => { G.units.push({ id: ++UID, u: c.u, r: c.r, star: 1, loc: { b: 'new' }, cx: c.x, cy: c.y, landed: false, face: 1, atk: 0, x: c.x, y: c.y }); });
+  G.open = null; G.after2 = G.after; G.after = null; mergeAll(); placeNew();
+}
+// 새 카드 → 판 위 빈자리(인원 제한 안) → 대기석. 자리가 모자라면 버릴 병력 고르기
+function placeNew() {
+  let k = 0;
+  for (const u of G.units.filter(u => u.loc.b === 'new')) {
     let loc = null; const f = boardFree(); if (f && onBoard().length < cap()) loc = { b: 'board', ...f }; else { const bi = benchFree(); if (bi >= 0) loc = { b: 'bench', i: bi }; }
-    if (!loc) { sold += [1, 1, 2, 3][c.r]; return; }
-    const u = { id: ++UID, u: c.u, r: c.r, star: 1, loc, born: G.t + .35 + k * .07, landed: false, face: 1, atk: 0 }; G.units.push(u); const p = homeXY(u); u.x = p.x; u.y = p.y;
-    G.fx.push({ k: 'comet', x0: c.x, y0: c.y, x1: p.x, y1: p.y - 20, col: RAR[c.r].glow, r: c.r, t: u.born - G.t, T: u.born - G.t });
-  });
-  if (sold) { G.gold += sold; toast(`자리가 없어 ${sold}골드에 팔았어요`, '#ffd34a'); }
-  G.open = null; mergeAll(); const a = G.after; G.after = null; if (a) a();
+    if (!loc) continue;
+    u.loc = loc; u.born = G.t + .35 + k++ * .07; const p = homeXY(u); u.x = p.x; u.y = p.y;
+    G.fx.push({ k: 'comet', x0: u.cx, y0: u.cy, x1: p.x, y1: p.y - 20, col: RAR[u.r].glow, r: u.r, t: u.born - G.t, T: u.born - G.t });
+  }
+  const left = G.units.filter(u => u.loc.b === 'new').length;
+  if (left) { G.discard = { need: left, sel: new Set() }; return; }
+  G.discard = null; const a = G.after2; G.after2 = null; if (a) a();
+}
+// 버릴 병력 고르기 화면
+const DIS = { cols: 5, x0: 20, y0: 176, w: 66, h: 82, gx: 4, gy: 6, ok: { x: 40, y: 662, w: 310, h: 50 } };
+function discardList() { const pw = u => { const s2 = stats(u); return s2.hp * s2.dmg / s2.cd; }; const ord = { new: 0, bench: 1, board: 2 }; return G.units.slice().sort((a, b) => ord[a.loc.b] - ord[b.loc.b] || pw(a) - pw(b)); }
+function discardTile(i) { const c = i % DIS.cols, r = Math.floor(i / DIS.cols); return { x: DIS.x0 + c * (DIS.w + DIS.gx), y: DIS.y0 + r * (DIS.h + DIS.gy), w: DIS.w, h: DIS.h }; }
+function discardDown(x, y) { const D = G.discard, L = discardList();
+  for (let i = 0; i < L.length; i++) if (hitR(discardTile(i), x, y)) { const u = L[i]; if (D.sel.has(u)) D.sel.delete(u); else if (D.sel.size < D.need) D.sel.add(u); else toast(`${D.need}명만 고르면 돼요`, '#ffb3a8'); return; }
+  if (hitR(DIS.ok, x, y) && D.sel.size === D.need) discardConfirm(); }
+function discardConfirm() { const D = G.discard; let g = 0; for (const u of D.sel) g += sellValue(u); G.units = G.units.filter(u => !D.sel.has(u)); G.gold += g; G.goldPop = .3; if (g) toast(`${D.sel.size}명 판매 +${g}골드`, '#ffd34a'); G.sel = null; placeNew(); }
+function autoDiscard() { const D = G.discard; if (!D) return; const L = discardList().sort((a, b) => { const p = u => { const s2 = stats(u); return s2.hp * s2.dmg / s2.cd; }; return p(a) - p(b); }); for (let i = 0; i < D.need; i++) D.sel.add(L[i]); discardConfirm(); }
+function drawDiscard() {
+  const D = G.discard; if (!D || G.open) return; const L = discardList();
+  ctx.fillStyle = 'rgba(10,5,25,.9)'; ctx.fillRect(0, 0, VW, VH);
+  text('자리가 부족해요!', VW / 2, 104, 22, '#ffd34a', 'center', 700, '#1b1530');
+  text(`판매할 병력 ${D.need}명을 고르세요`, VW / 2, 134, 14, '#fff', 'center', 700);
+  text(`판 위 ${cap()}명 + 대기석 ${BENCH}칸 · 새 카드도 고를 수 있어요`, VW / 2, 156, 11, '#a99fd6', 'center', 400);
+  L.forEach((u, i) => { const t = discardTile(i), R = RAR[u.r], on = D.sel.has(u), cx = t.x + t.w / 2, race = UNITS[u.u].race;
+    ctx.fillStyle = on ? 'rgba(229,72,77,.25)' : 'rgba(255,255,255,.06)'; rr(t.x, t.y, t.w, t.h, 9); ctx.fill(); ctx.strokeStyle = on ? '#e5484d' : R.col; ctx.lineWidth = on ? 3 : 2; ctx.stroke();
+    if (u.loc.b === 'new') { ctx.fillStyle = '#ffd34a'; rr(t.x + 3, t.y + 3, 30, 14, 6); ctx.fill(); text('NEW', t.x + 18, t.y + 10.5, 10, '#1b1530', 'center', 700); }
+    else text(u.loc.b === 'board' ? '판 위' : '대기', t.x + 5, t.y + 11, 10, '#a99fd6', 'left', 400);
+    spr(u.u + '0', cx, t.y + 58, 40, false, on ? .45 : 1); raceIcon(race, t.x + t.w - 9, t.y + 10, 1);
+    text('★'.repeat(u.star), cx, t.y + 66, 10, u.star === 3 ? '#ffd34a' : u.star === 2 ? '#e0e6ee' : R.col, 'center', 700, '#1b1530');
+    text(`+${sellValue(u)}G`, cx, t.y + 76, 10, '#ffd34a', 'center', 700);
+    if (on) { ctx.strokeStyle = '#ff5a5f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 14, t.y + 22); ctx.lineTo(cx + 14, t.y + 50); ctx.moveTo(cx + 14, t.y + 22); ctx.lineTo(cx - 14, t.y + 50); ctx.stroke(); } });
+  const ok = DIS.ok, can = D.sel.size === D.need; let g = 0; for (const u of D.sel) g += sellValue(u);
+  ctx.fillStyle = can ? '#e5484d' : '#3e3656'; rr(ok.x, ok.y, ok.w, ok.h, 14); ctx.fill();
+  text(can ? `판매 확정 (+${g}골드)` : `${D.sel.size} / ${D.need}명 골랐어요`, ok.x + ok.w / 2, ok.y + ok.h / 2, 15, can ? '#fff' : '#a99fd6', 'center', 700);
 }
 
 // 같은 병력·같은 별 3장 → 별 +1 (판 위에 있는 것을 남김)
@@ -635,6 +671,7 @@ function endRun(clear) {
 }
 function update(dt) {
   if (G.open) { updateOpen(dt); return; }
+  if (G.discard) { G.t += dt; return; }
   dt *= G.phase === 'battle' ? G.speed : 1; G.t += dt; G.shake = Math.max(0, G.shake - dt);
   if (G.banner) { G.banner.t += dt; if (G.banner.t > G.banner.T) G.banner = null; }
   for (const u of G.units) if (!u.landed && G.t >= u.born) { u.landed = true; const R = RAR[u.r]; G.fx.push({ k: 'pillar', x: u.x, y: u.y, col: R.glow, w: 14 + u.r * 7, t: .5, T: .5 }); burst(u.x, u.y - 20, R.glow, 6 + u.r * 8, { up: 1 }); }
@@ -653,7 +690,7 @@ const BTN = { packs: [0, 1, 2].map(i => ({ x: 12 + i * 124, y: 564, w: 118, h: 7
   rest: { x: 38, y: 262, w: 152, h: 166 }, train: { x: 200, y: 262, w: 152, h: 166 }, cancel: { x: 12, y: 648, w: 366, h: 46 } };
 const hitR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 const toLocal = e => ({ x: e.clientX / SC - OX, y: e.clientY / SC });
-function unitAt(x, y) { let hit = null, bd = 1e9; for (const u of G.units) { if (!u.landed) continue; const p = homeXY(u), dx = x - p.x, dy = y - (p.y - 22); if (Math.abs(dx) < 26 && dy > -30 && dy < 28) { const d = Math.hypot(dx, dy); if (d < bd) { bd = d; hit = u; } } } return hit; }
+function unitAt(x, y) { let hit = null, bd = 1e9; for (const u of G.units) { if (!u.landed || u.loc.b === 'new') continue; const p = homeXY(u), dx = x - p.x, dy = y - (p.y - 22); if (Math.abs(dx) < 26 && dy > -30 && dy < 28) { const d = Math.hypot(dx, dy); if (d < bd) { bd = d; hit = u; } } } return hit; }
 function slotAt(x, y) { // 놓을 자리
   for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const p = cellPos(c, r); if (Math.abs(x - p.x) < 40 && y > p.y - 60 && y < p.y + 12) return { b: 'board', c, r }; }
   for (let i = 0; i < BENCH; i++) if (Math.abs(x - BENCH_X(i)) < 24 && y > BENCH_Y - 54 && y < BENCH_Y + 10) return { b: 'bench', i };
@@ -669,6 +706,7 @@ function dropUnit(u, loc) {
 cv.addEventListener('pointerdown', e => {
   const { x, y } = toLocal(e);
   if (G.open) return openDown(x, y);
+  if (G.discard) return discardDown(x, y);
   const ph = G.phase;
   if (ph === 'menu') { UPG.forEach((U, i) => { if (hitR(BTN.upg[i], x, y)) buyUpg(U); }); if (hitR(BTN.start, x, y)) startRun(); return; }
   if (ph === 'over') { if (G.end.t > .8) newGame(); return; }
@@ -728,7 +766,7 @@ function drawEnemy(e) {
 }
 function drawActors() {
   const list = [];
-  for (const u of G.units) { if (G.drag && G.drag.u === u && G.drag.moved) continue; const p = G.phase === 'prep' || u.loc.b === 'bench' ? homeXY(u) : u; list.push({ y: p.y, f: () => drawUnitAt(u, p.x, p.y) }); }
+  for (const u of G.units) { if (u.loc.b === 'new' || (G.drag && G.drag.u === u && G.drag.moved)) continue; const p = G.phase === 'prep' || u.loc.b === 'bench' ? homeXY(u) : u; list.push({ y: p.y, f: () => drawUnitAt(u, p.x, p.y) }); }
   if (G.phase !== 'prep') for (const e of G.enemies) list.push({ y: e.y, f: () => drawEnemy(e) });
   else { // 준비 중엔 다음 적 미리 보기
     const R = G.enc || [], order = [[1, 0], [2, 0], [0, 0], [3, 0], [1, 1], [2, 1], [0, 1], [3, 1]]; let i = 0;
@@ -905,10 +943,10 @@ function frame(now) {
   if (ph === 'shop') drawShop(); else if (ph === 'camp') drawCamp();
   if (ph !== 'menu') drawBanner();
   if (TOAST && !G.open) text(TOAST.s, VW / 2, arena ? 262 : ph === 'menu' ? 600 : 626, 17, TOAST.col, 'center', 900, '#1b1530');
-  drawOpen(); drawOver(); requestAnimationFrame(frame);
+  drawOpen(); drawDiscard(); if (TOAST && G.discard && !G.open) text(TOAST.s, VW / 2, 640, 15, TOAST.col, 'center', 900, '#1b1530'); drawOver(); requestAnimationFrame(frame);
 }
 newGame(); if (q.has('run')) startRun(); requestAnimationFrame(frame);
-if (q.has('test')) window.__dr = { BAL, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, UNITS, BASE, saveMeta };
+if (q.has('test')) window.__dr = { BAL, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, UNITS, BASE, saveMeta };
 
 function drawBanner() {
   const b = G.banner; if (!b || G.open) return; const t = b.t, T = b.T, inK = ease(t / .25), outK = t > T - .3 ? ease((t - (T - .3)) / .3) : 0, y = 100;
