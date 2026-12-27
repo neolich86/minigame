@@ -120,7 +120,12 @@ function openMove(x) { const o = G.open; if (o.phase === 'pack' && o.tearing) o.
 function openUp() { const o = G.open; if (o.phase === 'pack' && o.tearing) { o.tearing = false; o.auto = true; } }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 3.5; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+// Wan 그림 (없으면 예전 스프라이트 시트)
+const ART = {}, BGA = new Image(); BGA.src = '/games/pack-battler/a/bg-arena.webp';
+for (const id of ['knight', 'mage', 'archer', 'wolf', 'bear', 'dragon', 'bee', 'spider', 'slime', 'goblin', 'bat', 'zombie', 'skeleton', 'orc', 'devil', 'golem', 'slimeking', 'demonknight']) { const im = new Image(); im.onload = () => { ART[id] = im; if (ENEMY[id]) ENEMY[id].face = 1; }; im.src = `/games/pack-battler/a/${id}.webp`; }
 function spr(name, cx, by, h, flip, alpha = 1, filter, rot = 0) {
+  const m = /^(.*?)([01])$/.exec(name), im = m && ART[m[1]];
+  if (im) { const atk = m[2] === '1', H = h * 1.12, w = H * im.naturalWidth / im.naturalHeight; ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (atk ? (flip ? -5 : 5) : 0), by); if (rot) ctx.rotate(rot); if (atk) ctx.rotate(flip ? -.12 : .12); if (flip) ctx.scale(-1, 1); if (atk) ctx.scale(1.06, 1.06); ctx.drawImage(im, -w / 2, -H, w, H); ctx.restore(); return; }
   if (!FR || !FR[name] || !IMG.complete) return; const [sx, sy, sw, sh] = FR[name], w = h * sw / sh;
   ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx, by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG, sx, sy, sw, sh, -w / 2, -h, w, h); ctx.restore();
 }
@@ -540,12 +545,13 @@ addEventListener('keydown', e => { if (G.open && (e.code === 'Space' || e.code =
 // ───────── 그리기 ─────────
 function drawArena() {
   const g = ctx.createLinearGradient(0, 60, 0, 450); g.addColorStop(0, '#3a2a4f'); g.addColorStop(.5, '#2b5a3c'); g.addColorStop(1, '#22482f'); ctx.fillStyle = g; ctx.fillRect(0, 60, VW, 390);
-  ctx.fillStyle = 'rgba(255,90,70,.08)'; ctx.fillRect(0, 60, VW, 196); // 적 진영
+  if (BGA.complete && BGA.naturalWidth) { ctx.drawImage(BGA, 0, 150, 540, 540, 0, 60, VW, 390); ctx.fillStyle = 'rgba(10,8,25,.28)'; ctx.fillRect(0, 60, VW, 390); }
+  else { ctx.fillStyle = 'rgba(255,90,70,.08)'; ctx.fillRect(0, 60, VW, 196); } // 적 진영
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([6, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(14, 256); ctx.lineTo(VW - 14, 256); ctx.stroke(); ctx.setLineDash([]);
   const prep = G.phase === 'prep';
   for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { // 내 칸
-    const p = cellPos(c, r); ctx.fillStyle = prep ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.04)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 34, 13, 0, 0, 7); ctx.fill();
-    if (prep) { ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.5; ctx.stroke(); } }
+    const p = cellPos(c, r); ctx.fillStyle = prep ? 'rgba(120,200,255,.18)' : 'rgba(255,255,255,.06)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 34, 13, 0, 0, 7); ctx.fill();
+    if (prep) { ctx.strokeStyle = 'rgba(170,225,255,.7)'; ctx.lineWidth = 2; ctx.stroke(); } }
   for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const p = ecellPos(c, r); ctx.fillStyle = 'rgba(255,120,100,.08)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 30, 11, 0, 0, 7); ctx.fill(); }
   if (prep) { text(`판 위 ${onBoard().length} / ${cap()}`, VW / 2, 438, 11, onBoard().length >= cap() ? '#ffd34a' : '#cfe8d4', 'center', 800); }
   // 대기석

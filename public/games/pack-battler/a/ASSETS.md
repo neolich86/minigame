@@ -1,0 +1,7 @@
+# 카드팩 배틀러 그림
+
+- 병력 8종(knight, mage, archer, wolf, bear, dragon, bee, spider), 몬스터 10종(slime, goblin, bat, zombie, skeleton, orc, devil, golem, slimeking, demonknight), 전장 배경 bg-arena
+- 만든 곳: Alibaba Cloud Model Studio — Wan(wan2.6-t2i), 2026-12-27, 저장소 워크플로 `tools/wan` 로 생성
+- 원본: `tools/wan/out/pack-battler/*.png` → 배경 제거·잘라내기·축소해 webp로 저장
+- 저작권: 제임스웹(미니게임천국)이 직접 생성한 그림. 다른 게임·브랜드 캐릭터를 참고하지 않음
+- 그림을 못 불러오면 카드팩 디펜스의 스프라이트 시트(`/games/card-defense/a/units.webp`)로 대신 그림
