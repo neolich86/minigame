@@ -1,0 +1,53 @@
+{
+ "negative": "text, letters, watermark, logo, frame, border, multiple characters, duplicate, cropped, blurry, smooth 3D render, realistic, motion blur, speed lines, slash effect",
+ "items": [
+  {
+   "imageFile": "tools/wan/out/pack-battler-px/knight.png",
+   "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art game sprite, keeping exactly the same character design, colors, outfit and equipment, facing right. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur, no motion lines, no effects. Full body, isolated on plain pure white background, centered with margin, no text. Pose: wind-up before a big sword slash: sword raised high above and behind the head with both arms, body twisted back, shield held close, knees bent, weight on the back foot",
+   "out": "tools/wan/out/pack-battler-px/wind-knight.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler-px/knight.png",
+   "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art game sprite, keeping exactly the same character design, colors, outfit and equipment, facing right. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur, no motion lines, no effects. Full body, isolated on plain pure white background, centered with margin, no text. Pose: mid-swing of a powerful downward diagonal sword slash: sword swung forward and down in front of the body at waist height pointing forward-down, body leaning forward, front foot stepping forward, shield pulled back",
+   "out": "tools/wan/out/pack-battler-px/slash-knight.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler-px/wolf.png",
+   "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art game sprite, keeping exactly the same character design, colors, outfit and equipment, facing right. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur, no motion lines, no effects. Full body, isolated on plain pure white background, centered with margin, no text. Pose: wind-up before a sword slash: sword raised high over the shoulder behind the head, body coiled back, crouched on bent legs, tail up",
+   "out": "tools/wan/out/pack-battler-px/wind-wolf.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler-px/wolf.png",
+   "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art game sprite, keeping exactly the same character design, colors, outfit and equipment, facing right. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur, no motion lines, no effects. Full body, isolated on plain pure white background, centered with margin, no text. Pose: mid-swing of a fast horizontal sword slash: sword swept forward to the front at chest height, arm fully extended forward, body lunging forward, front foot stepping forward",
+   "out": "tools/wan/out/pack-battler-px/slash-wolf.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler-px/bear.png",
+   "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art game sprite, keeping exactly the same character design, colors, outfit and equipment, facing right. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur, no motion lines, no effects. Full body, isolated on plain pure white background, centered with margin, no text. Pose: wind-up before a heavy axe smash: big axe raised high above the head with both paws, body leaning back, chest out, feet planted wide",
+   "out": "tools/wan/out/pack-battler-px/wind-bear.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler-px/bear.png",
+   "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art game sprite, keeping exactly the same character design, colors, outfit and equipment, facing right. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur, no motion lines, no effects. Full body, isolated on plain pure white background, centered with margin, no text. Pose: heavy axe smash impact: axe swung all the way down in front of the body with the blade near the ground, body bent forward, both paws gripping the handle, knees bent",
+   "out": "tools/wan/out/pack-battler-px/slash-bear.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler-px/bee.png",
+   "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art game sprite, keeping exactly the same character design, colors, outfit and equipment, facing right. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur, no motion lines, no effects. Full body, isolated on plain pure white background, centered with margin, no text. Pose: wind-up before a spear thrust: spear pulled far back with the tip behind the body, body coiled back, wings spread, crouched",
+   "out": "tools/wan/out/pack-battler-px/wind-bee.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler-px/bee.png",
+   "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art game sprite, keeping exactly the same character design, colors, outfit and equipment, facing right. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur, no motion lines, no effects. Full body, isolated on plain pure white background, centered with margin, no text. Pose: full spear lunge: spear thrust straight forward with arms fully extended, body leaning far forward, front leg stepping forward, wings spread",
+   "out": "tools/wan/out/pack-battler-px/slash-bee.png",
+   "size": "1024*1024"
+  }
+ ]
+}
