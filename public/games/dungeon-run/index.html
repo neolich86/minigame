@@ -437,7 +437,7 @@ const SYN = { '인간형': { need: [2, 3], txt: ['공격 +15%', '공격 +35%'] }
 const PACK_COST = [3, 12, 22], BENCH = 8, START_LIFE = 30;
 const BAL = { hp: 2.1, grow: .28, dmg: .16, elite: 1.15, boss: [.5, .3], mob: 2.3, mobDmg: 1.5 }; // 적 강해지는 속도
 // 판 자리 (발 위치)
-const COLX = [75, 155, 235, 315], EROW = [148, 222], MROW = [318, 390], BENCH_Y = 506, BENCH_X = i => 26 + i * 48.3;
+const COLX = [75, 155, 235, 315], EROW = [148, 222], MROW = [310, 398], BENCH_Y = 506, BENCH_X = i => 26 + i * 48.3;
 const cellPos = (c, r) => ({ x: COLX[c], y: MROW[r] }), ecellPos = (c, r) => ({ x: COLX[c], y: EROW[r] });
 // ───────── 던전 · 영구 성장 ─────────
 // 층 5개 (노말 1~3층 · 하드 1~5층 · 무한은 5개를 돌며 점점 강해짐)
