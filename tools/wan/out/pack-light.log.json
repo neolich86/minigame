@@ -1,0 +1,69 @@
+{
+  "at": "2026-12-27T07:25:25.662Z",
+  "secretFound": [
+    "DASHSCOPE_API_KEY"
+  ],
+  "keyPresent": true,
+  "results": [
+    {
+      "prompt": "Radial burst of glowing light rays, about 16 thin sharp god rays shooting outwar",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-light/rays-thin.png",
+      "bytes": 1416757,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "96d0e6f7-e564-9b42-a1b7-335eb96f54fc"
+    },
+    {
+      "prompt": "Radial burst of 10 wide soft volumetric light beams fanning out from the exact c",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-light/rays-wide.png",
+      "bytes": 1392706,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "fd8e43c1-59c7-9203-9a54-deab7e0b9de2"
+    },
+    {
+      "prompt": "Single vertical pillar of holy light beam shooting straight up, bright white hot",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-light/pillar.png",
+      "bytes": 1192734,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "720*1280"
+      },
+      "request_id": "522d9b6e-98eb-9b94-9973-9aa1fe9375fa"
+    },
+    {
+      "prompt": "Soft circular glowing light flash burst with a ring of tiny sparkles, white ligh",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-light/flash.png",
+      "bytes": 1490001,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "e7e87f34-8c6d-9f38-8030-40b2dce0b002"
+    }
+  ]
+}
