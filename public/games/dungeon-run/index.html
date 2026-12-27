@@ -61,6 +61,9 @@ const ENEMY = {
   orc: { name: '오크', hp: 140, sp: 38, face: 1, size: 50, gold: 5 },
   devil: { name: '악마', hp: 120, sp: 58, face: 1, size: 52, gold: 6 },
   golem: { name: '골렘', hp: 320, sp: 26, face: 1, size: 58, gold: 8 },
+  golemking: { name: '골렘 왕', hp: 2600, sp: 26, face: 1, size: 66, gold: 80, boss: 1, art: 'golem', filt: 'hue-rotate(200deg) saturate(1.5) brightness(1.1)' },
+  slimeemperor: { name: '슬라임 황제', hp: 3200, sp: 30, face: 1, size: 76, gold: 100, boss: 1, art: 'slimeking', filt: 'hue-rotate(190deg) saturate(1.6) brightness(1.15)' },
+  demonlord: { name: '마왕', hp: 5200, sp: 34, face: 1, size: 82, gold: 150, boss: 1, art: 'demonknight', filt: 'hue-rotate(300deg) saturate(1.8) brightness(.95)' },
   mimic: { name: '미믹', hp: 170, sp: 46, face: 1, size: 56, gold: 0 },
   slimeking: { name: '슬라임킹', hp: 1800, sp: 28, face: 1, size: 70, gold: 60, boss: 1 },
   demonknight: { name: '데몬 나이트', hp: 4200, sp: 32, face: 1, size: 74, gold: 120, boss: 1 },
@@ -147,6 +150,7 @@ const SW_R = {"wind-knight": 0.964, "slash-knight": 0.975, "wind-wolf": 1.03, "s
 for (const k in SW_R) { const im = new Image(); im.onload = () => { ART[k] = im; }; im.src = `/games/pack-battler/px/${k}.png`; }
 const SWING = { knight: 'slash_03', wolf: 'slash_03', bear: 'slash_02', bee: null };
 function spr(name, cx, by, h, flip, alpha = 1, filter, rot = 0) {
+  { const m0 = /^(.*?)([0-3])$/.exec(name), E0 = m0 && typeof ENEMY !== 'undefined' && ENEMY[m0[1]]; if (E0 && E0.art) { name = E0.art + m0[2]; filter = [E0.filt, filter].filter(Boolean).join(' '); } }
   let m = /^(.*?)([0-3])$/.exec(name); if (m && +m[2] >= 2 && !ART[(m[2] === '2' ? 'wind-' : 'slash-') + m[1]]) m = [0, m[1], '1'];
   const im = m && ART[m[1]], pre = m && (m[2] === '1' ? 'atk-' : m[2] === '2' ? 'wind-' : m[2] === '3' ? 'slash-' : '');
   const ai = m && pre && ART[pre + m[1]];
@@ -403,7 +407,7 @@ const BASE = {
 };
 const RMUL = [1, 1.4, 2, 3], STAR = s => Math.pow(1.8, s - 1);
 const EST = { // 몬스터 전투 수치
-  mimic: { dmg: 13, cd: .9, range: 48 },
+  mimic: { dmg: 13, cd: .9, range: 48 }, golemking: { dmg: 26, cd: 1.5, range: 56, splash: 56 }, slimeemperor: { dmg: 28, cd: 1.3, range: 60, splash: 60 }, demonlord: { dmg: 40, cd: 1.2, range: 64, splash: 64 },
   slime: { dmg: 6, cd: 1, range: 44 }, goblin: { dmg: 7, cd: .8, range: 44 }, bat: { dmg: 6, cd: .7, range: 44 }, zombie: { dmg: 9, cd: 1.1, range: 44 },
   skeleton: { dmg: 8, cd: 1.1, range: 140, shot: 1 }, orc: { dmg: 13, cd: 1.2, range: 46 }, devil: { dmg: 11, cd: 1.2, range: 130, shot: 1 },
   golem: { dmg: 18, cd: 1.5, range: 48 }, slimeking: { dmg: 22, cd: 1.4, range: 56, splash: 50 }, demonknight: { dmg: 34, cd: 1.3, range: 56, splash: 50 },
@@ -420,14 +424,29 @@ const BAL = { hp: 2.1, grow: .28, dmg: .16, elite: 1.15, boss: [.5, .3], mob: 2.
 const COLX = [75, 155, 235, 315], EROW = [148, 222], MROW = [318, 390], BENCH_Y = 506, BENCH_X = i => 26 + i * 48.3;
 const cellPos = (c, r) => ({ x: COLX[c], y: MROW[r] }), ecellPos = (c, r) => ({ x: COLX[c], y: EROW[r] });
 // ───────── 던전 · 영구 성장 ─────────
+// 층 5개 (노말 1~3층 · 하드 1~5층 · 무한은 5개를 돌며 점점 강해짐)
 const FLOORS = [
-  { name: '지하 1층', col: '#8ccaff', boss: [['slimeking', 1], ['slime', 2]],
+  { theme: '슬라임 동굴', col: '#8ccaff', tint: null, boss: [['slimeking', 1], ['slime', 2]], bossHp: .5,
     fight: [[['slime', 2]], [['slime', 2], ['goblin', 1]], [['goblin', 2], ['bat', 1]], [['bat', 2], ['slime', 2]], [['zombie', 1], ['goblin', 2], ['bat', 1]]],
     elite: [[['orc', 1], ['goblin', 2]], [['golem', 1], ['slime', 2]]] },
-  { name: '지하 2층', col: '#c77dff', boss: [['demonknight', 1], ['devil', 1], ['orc', 1]],
-    fight: [[['zombie', 2], ['skeleton', 1]], [['orc', 1], ['bat', 2], ['goblin', 1]], [['skeleton', 2], ['zombie', 2]], [['devil', 1], ['orc', 1], ['skeleton', 2]], [['orc', 2], ['devil', 1], ['bat', 2]]],
+  { theme: '잊힌 무덤', col: '#7ee787', tint: 'rgba(40,120,90,.22)', boss: [['golemking', 1], ['skeleton', 2]], bossHp: .42,
+    fight: [[['zombie', 2], ['skeleton', 1]], [['bat', 2], ['zombie', 2]], [['skeleton', 2], ['goblin', 2]], [['zombie', 2], ['skeleton', 2]], [['golem', 1], ['bat', 2]]],
+    elite: [[['golem', 2]], [['zombie', 3], ['skeleton', 2]]] },
+  { theme: '악마 성채', col: '#ff8a7a', tint: 'rgba(160,40,30,.22)', boss: [['demonknight', 1], ['devil', 1], ['orc', 1]], bossHp: .24,
+    fight: [[['orc', 1], ['devil', 1], ['skeleton', 2]], [['orc', 2], ['bat', 2]], [['devil', 2], ['zombie', 2]], [['orc', 2], ['devil', 1], ['bat', 2]], [['golem', 1], ['devil', 2]]],
     elite: [[['golem', 1], ['devil', 2]], [['orc', 3], ['skeleton', 2]]] },
+  { theme: '얼어붙은 심연', col: '#a8dcff', tint: 'rgba(60,120,200,.25)', boss: [['slimeemperor', 1], ['slime', 4]], bossHp: .22,
+    fight: [[['golem', 1], ['skeleton', 2], ['bat', 1]], [['orc', 2], ['devil', 2]], [['zombie', 3], ['devil', 1], ['bat', 1]], [['golem', 2], ['skeleton', 2]], [['orc', 3], ['devil', 2]]],
+    elite: [[['golem', 2], ['devil', 2]], [['demonknight', 1], ['orc', 2]]] },
+  { theme: '마왕의 옥좌', col: '#ff5ab0', tint: 'rgba(120,20,90,.3)', boss: [['demonlord', 1], ['devil', 2]], bossHp: .14,
+    fight: [[['devil', 2], ['orc', 2], ['bat', 1]], [['golem', 2], ['devil', 2]], [['orc', 3], ['skeleton', 3]], [['demonknight', 1], ['devil', 2]], [['golem', 2], ['orc', 2], ['bat', 2]]],
+    elite: [[['demonknight', 1], ['golem', 1], ['devil', 1]], [['golem', 2], ['demonknight', 1]]] },
 ];
+const MODES = { normal: { name: '노말', floors: 3, hp: .92, dmg: .97, souls: 1, col: '#7ee787' }, hard: { name: '하드', floors: 5, hp: 1.12, dmg: 1.08, souls: 1.5, col: '#ff8a7a' }, endless: { name: '무한', floors: 1e9, hp: 1.12, dmg: 1.08, souls: 1.3, col: '#d7a8ff' } };
+const FL = () => FLOORS[G.fi % FLOORS.length];
+const FLOOP = () => Math.floor(G.fi / FLOORS.length); // 무한 모드에서 몇 바퀴째
+const FNAME = () => `지하 ${G.fi + 1}층`;
+const lastFloor = () => G.fi >= MODES[G.mode].floors - 1;
 const ROWS = 6; // 층마다 방 6줄 + 맨 위 보스
 const NODE = {
   fight: { name: '전투', col: '#e6e0ff' }, elite: { name: '정예', col: '#ff7b72' }, treasure: { name: '보물', col: '#ffd34a' },
@@ -443,6 +462,7 @@ const UPG = [
 const SAVE_KEY = 'dungeon_run_v1';
 let META = (() => { const d = { souls: 0, up: {}, best: 0, clears: 0, runs: 0 }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return d; } })();
 const lv = id => META.up[id] || 0;
+if (!META.unlock) META.unlock = { hard: META.clears > 0 };
 function saveMeta() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(META)); } catch (e) {} }
 function buyUpg(U) { const l = lv(U.id); if (l >= U.cost.length) return; const c = U.cost[l]; if (META.souls < c) return toast('영혼석이 모자라요', '#ffb3a8'); META.souls -= c; META.up[U.id] = l + 1; saveMeta(); toast(`${U.name} ${l + 1}단계!`, '#c77dff'); burst(195, 300, '#c77dff', 24, { star: 1 }); }
 
@@ -470,12 +490,12 @@ function makeMap() {
 // ───────── 상태 ─────────
 let G, UID = 0;
 function baseG() { return { ofx: [], fx: [], nums: [], shots: [], banner: null, cut: null, flash: null, flash2: null, shake: 0, open: null, t: 0, speed: 1, pity: 0,
-  units: [], enemies: [], sel: null, drag: null, bt: 0, cards: 0, gold: 0, life: 0, maxLife: 0, phase: 'menu', round: 0, fi: 0, path: [], pos: null, bosses: 0 }; }
+  units: [], enemies: [], sel: null, drag: null, bt: 0, cards: 0, gold: 0, life: 0, maxLife: 0, phase: 'menu', round: 0, fi: 0, mode: 'normal', path: [], pos: null, bosses: 0 }; }
 function newGame() { G = baseG(); }
 function startRun() {
   G = baseG(); META.runs++; saveMeta();
-  Object.assign(G, { phase: 'map', gold: 5 + lv('gold') * 5, maxLife: 20 + lv('hp') * 4, map: makeMap() }); G.life = G.maxLife;
-  banner(FLOORS[0].name, '첫 카드팩을 찢어 파티를 꾸리세요', FLOORS[0].col, false, 2);
+  Object.assign(G, { mode: META.mode && unlocked(META.mode) ? META.mode : 'normal', phase: 'map', gold: 5 + lv('gold') * 5, maxLife: 20 + lv('hp') * 4, map: makeMap() }); G.life = G.maxLife;
+  banner(`${MODES[G.mode].name} · ${FNAME()}`, `${FL().theme} · 첫 카드팩을 찢어 파티를 꾸리세요`, FL().col, false, 2);
   openPack(1, { guar: lv('luck') ? 2 : 0 });
 }
 const cap = () => Math.min(8, 3 + lv('cap') + Math.floor(G.round / 2));
@@ -587,13 +607,13 @@ function reachable() {
   return G.map.edges.filter(e => e[0] === G.pos.r && e[1] === G.pos.c).map(e => G.map.rows[e[0] + 1][e[2]]);
 }
 function enterNode(nd) {
-  G.pos = nd; G.path.push(nd); G.round++; G.sel = null; const F = FLOORS[G.fi], T = nd.type;
+  G.pos = nd; G.path.push(nd); G.round++; G.sel = null; const F = FL(), T = nd.type;
   if (T === 'mystery') return enterMystery();
   if (T === 'fight' || T === 'elite' || T === 'boss') {
     const pool = T === 'boss' ? [F.boss] : F[T], i = Math.min(pool.length - 1, Math.floor(nd.r / ROWS * pool.length + Math.random() * 1.6));
     G.enc = pool[i]; G.phase = 'prep';
     if (T === 'boss') banner('보스의 방', '병력을 정비하고 도전하세요', '#ff4d4d', true, 1.8);
-    else banner(T === 'elite' ? '정예 몬스터' : `${F.name} · ${nd.r + 1}번째 방`, '병력을 배치하고 전투를 시작하세요', T === 'elite' ? '#ff7b72' : '#ffffff', false, 1.4);
+    else banner(T === 'elite' ? '정예 몬스터' : `${FNAME()} · ${nd.r + 1}번째 방`, '병력을 배치하고 전투를 시작하세요', T === 'elite' ? '#ff7b72' : '#ffffff', false, 1.4);
   } else if (T === 'treasure') { nd.done = true; banner('보물 상자!', '카드팩 5장을 찾았어요', '#ffd34a', false, 1.4); openPack(1); }
   else if (T === 'shop') { G.phase = 'shop'; G.shopBuys = 0; }
   else if (T === 'camp') { G.phase = 'camp'; }
@@ -613,16 +633,16 @@ function startBattle() {
   if (G.phase !== 'prep' || G.open) return; if (!onBoard().length) return toast('병력을 판 위로 올려 주세요', '#ffb3a8');
   G.phase = 'battle'; G.bt = 0; G.sel = null; G.sellMode = null; G.shots = [];
   for (const u of onBoard()) { const S = stats(u), p = homeXY(u); Object.assign(u, { x: p.x, y: p.y, hp: S.hp, max: S.hp, dmg: S.dmg, cd: S.cd, range: S.range, t: Math.random() * S.cd * .5, sk: u.r === 3 ? 4 : 6, dead: false, hit: 0, slowT: 0 }); }
-  const T = G.pos.type, el = T === 'elite' || G.pos.mimic, d = G.round - 1, hpk = BAL.hp * (1 + d * BAL.grow) * (el ? BAL.elite : 1) * (hasF('weak') ? 1.2 : 1), dk = (1 + d * BAL.dmg) * (el ? 1.1 : 1);
+  const T = G.pos.type, el = T === 'elite' || G.pos.mimic, d = G.round - 1, MD = MODES[G.mode], lp = Math.pow(1.3, FLOOP()), hpk = BAL.hp * (1 + d * BAL.grow) * (el ? BAL.elite : 1) * (hasF('weak') ? 1.2 : 1) * MD.hp * lp, dk = (1 + d * BAL.dmg) * (el ? 1.1 : 1) * MD.dmg * Math.sqrt(lp);
   const list = []; G.enc.forEach(([t, n]) => { for (let i = 0; i < n; i++) list.push(t); });
   if (G.curse) { list.push(G.fi ? 'orc' : 'goblin'); G.curse = false; toast('저주: 적이 하나 늘었어요', '#ff7b72'); }
   list.sort((a, b) => (ENEMY[b].boss || 0) - (ENEMY[a].boss || 0));
   const order = [[1, 0], [2, 0], [0, 0], [3, 0], [1, 1], [2, 1], [0, 1], [3, 1]]; G.enemies = [];
   list.forEach((t, i) => { const [c, r] = order[i % 8], p = ecellPos(c, r), E = ENEMY[t], X = EST[t];
-    G.enemies.push({ type: t, x: p.x + (E.boss ? 40 : 0), y: p.y, hp: E.hp * hpk * (E.boss ? BAL.boss[G.fi] : BAL.mob), max: 0, dmg: X.dmg * dk * (E.boss ? 1 : BAL.mobDmg), cd: X.cd, range: X.range, t: Math.random() * X.cd, anim: Math.random() * 6, hit: 0, slow: 0, stun: 0, burn: 0, burnDmg: 0, face: 1 }); });
+    G.enemies.push({ type: t, x: p.x + (E.boss ? 40 : 0), y: p.y, hp: E.hp * hpk * (E.boss ? FL().bossHp : BAL.mob), max: 0, dmg: X.dmg * dk * (E.boss ? 1 : BAL.mobDmg), cd: X.cd, range: X.range, t: Math.random() * X.cd, anim: Math.random() * 6, hit: 0, slow: 0, stun: 0, burn: 0, burnDmg: 0, face: 1 }); });
   for (const e of G.enemies) e.max = e.hp;
   const boss = list.find(t => ENEMY[t].boss);
-  if (boss) { banner('WARNING', `보스 등장 · ${ENEMY[boss].name}`, '#ff5a46', true, 2); G.shake = .5; } else banner(T === 'elite' ? '정예 전투' : '전투 시작!', `${FLOORS[G.fi].name} · ${G.pos.r + 1}번째 방`, T === 'elite' ? '#ff7b72' : '#ffffff', false, 1.2);
+  if (boss) { banner('WARNING', `보스 등장 · ${ENEMY[boss].name}`, '#ff5a46', true, 2); G.shake = .5; } else banner(T === 'elite' ? '정예 전투' : '전투 시작!', `${FNAME()} · ${G.pos.r + 1}번째 방`, T === 'elite' ? '#ff7b72' : '#ffffff', false, 1.2);
 }
 
 const enemyXY = e => e;
@@ -680,7 +700,7 @@ function updateBattle(dt) {
 }
 function endBattle(win) {
   const left = alive(G.enemies).length, T = G.pos.type;
-  if (win) { G.reward = T; banner(T === 'boss' ? '보스 처치!' : '승리!', T === 'boss' ? `${FLOORS[G.fi].name} 정복` : '보상 카드팩을 찢어 보세요', '#7ee787', false, 1.6); for (let i = 0; i < 20; i++) burst(Math.random() * VW, 120 + Math.random() * 200, ['#ffd34a', '#7ee787', '#8ccaff'][i % 3], 1, { conf: 1, v: .5, sz: 4 }); }
+  if (win) { G.reward = T; banner(T === 'boss' ? '보스 처치!' : '승리!', T === 'boss' ? `${FNAME()} 정복` : '보상 카드팩을 찢어 보세요', '#7ee787', false, 1.6); for (let i = 0; i < 20; i++) burst(Math.random() * VW, 120 + Math.random() * 200, ['#ffd34a', '#7ee787', '#8ccaff'][i % 3], 1, { conf: 1, v: .5, sz: 4 }); }
   else { G.reward = null; const dmgL = (T === 'boss' ? 7 : T === 'elite' || G.pos.mimic ? 5 : 3) + left; G.life -= dmgL; banner('패배…', `체력 −${dmgL}${T === 'boss' && G.life > 0 ? ' · 다시 도전할 수 있어요' : ''}`, '#ff7b72', false, 1.6); G.shake = .4; }
   G.phase = 'result'; G.resultT = 1.8;
 }
@@ -691,16 +711,20 @@ function afterResult() {
   if (!G.reward) { if (T === 'boss') { G.phase = 'prep'; banner('다시 도전', '병력을 정비하고 다시 싸우세요', '#ffb3a8', false, 1.6); return; } nd.done = true; G.phase = 'map'; return; }
   nd.done = true; G.phase = 'map';
   const gold = (T === 'boss' ? 20 : T === 'elite' || nd.mimic ? 10 : 4 + Math.floor(nd.r / 2)) * (hasF('gold') ? 2 : 1); G.gold += gold; G.goldPop = .3; toast(`+${gold}골드`, '#ffd34a');
-  if (T === 'boss') { G.bosses++; if (G.fi >= FLOORS.length - 1) return endRun(true); return startPick('boss', nextFloor); }
+  if (T === 'boss') { G.bosses++; if (lastFloor()) return endRun(true); return startPick('boss', nextFloor); }
   if (nd.mimic) return openPack(1, { guar: 2 });
   if (T === 'elite') return startPick('elite');
   openPack(0);
 }
-function nextFloor() { G.fmods = []; G.curse = false; G.fi++; G.map = makeMap(); G.pos = null; G.path = []; const h = Math.min(6, G.maxLife - G.life); G.life += h; banner(FLOORS[G.fi].name, `더 깊은 곳으로…${h ? ` 체력 +${h}` : ''}`, FLOORS[G.fi].col, false, 2); }
+function nextFloor() { G.fmods = []; G.curse = false; G.fi++; G.map = makeMap(); G.pos = null; G.path = []; const h = Math.min(6, G.maxLife - G.life); G.life += h; banner(`${FNAME()} · ${FL().theme}`, `더 깊은 곳으로…${h ? ` 체력 +${h}` : ''}${FLOOP() ? ` · 적 강화 ${FLOOP()}단계` : ''}`, FL().col, false, 2); }
 function endRun(clear) {
-  const souls = G.round + G.bosses * 5 + (clear ? 10 : 0) + (G.shinies || 0) * 3; META.souls += souls; META.best = Math.max(META.best, G.round); if (clear) META.clears++; saveMeta();
-  G.end = { clear, souls, t: 0 }; G.phase = 'over'; G.speed = 1;
+  const MD = MODES[G.mode], souls = Math.round((G.round + G.bosses * 5 + (clear ? 10 : 0) + (G.shinies || 0) * 3) * MD.souls); META.souls += souls; META.best = Math.max(META.best, G.round);
+  META.bestFloor = META.bestFloor || {}; META.bestFloor[G.mode] = Math.max(META.bestFloor[G.mode] || 0, G.fi + (clear ? 1 : 0)); META.unlock = META.unlock || {};
+  let unlockMsg = '';
+  if (clear) { META.clears++; if (G.mode === 'normal' && !META.unlock.hard) { META.unlock.hard = true; unlockMsg = '하드 모드가 열렸어요!'; } if (G.mode === 'hard' && !META.unlock.endless) { META.unlock.endless = true; unlockMsg = '무한 모드가 열렸어요!'; } }
+  saveMeta(); G.end = { clear, souls, t: 0, unlockMsg }; G.phase = 'over'; G.speed = 1;
 }
+const unlocked = m => m === 'normal' || (META.unlock && META.unlock[m]);
 function update(dt) {
   if (G.open) { updateOpen(dt); return; }
   if (G.discard) { G.t += dt; G.shake = 0; return; } // 고르는 동안 흔들림 멈춤 (흔들림이 줄지 않고 남던 문제)
@@ -906,7 +930,7 @@ function czSlot(x, y, w, h, sel) { return nine(czTint(sel ? 'slot-sel' : 'slot',
 
 // ───────── 입력 ─────────
 const BTN = { packs: [0, 1, 2].map(i => ({ x: 12 + i * 124, y: 564, w: 118, h: 74 })), fight: { x: 12, y: 648, w: 240, h: 46 }, sell: { x: 260, y: 648, w: 118, h: 46 }, speed: { x: 300, y: 12, w: 78, h: 30 },
-  upg: [0, 1, 2, 3].map(i => ({ x: 16 + (i % 2) * 183, y: 328 + Math.floor(i / 2) * 84, w: 175, h: 76 })), start: { x: 40, y: 512, w: 310, h: 62 },
+  upg: [0, 1, 2, 3].map(i => ({ x: 16 + (i % 2) * 183, y: 328 + Math.floor(i / 2) * 84, w: 175, h: 76 })), start: { x: 40, y: 556, w: 310, h: 58 }, mode: ['normal', 'hard', 'endless'].map((m, i) => ({ m, x: 16 + i * 121, y: 498, w: 115, h: 48 })),
   shop: [0, 1, 2, 3].map(i => ({ x: 38, y: 222 + i * 74, w: 314, h: 64 })), leave: { x: 95, y: 534, w: 200, h: 48 }, bet5: { x: 40, y: 490, w: 150, h: 48 }, betAll: { x: 200, y: 490, w: 150, h: 48 },
   rest: { x: 38, y: 262, w: 152, h: 166 }, train: { x: 200, y: 262, w: 152, h: 166 }, cancel: { x: 12, y: 648, w: 366, h: 46 }, legend: { x: 300, y: 64, w: 82, h: 26 } };
 const hitR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
@@ -933,7 +957,7 @@ cv.addEventListener('pointerdown', e => {
   if ((ARENA[ph] || ph === 'map') && hitR(BTN.legend, x, y)) { G.legend = true; return; }
   if (ph === 'myst') return mystDown(x, y);
   if (ph === 'pick') return pickDown(x, y);
-  if (ph === 'menu') { UPG.forEach((U, i) => { if (hitR(BTN.upg[i], x, y)) buyUpg(U); }); if (hitR(BTN.start, x, y)) startRun(); return; }
+  if (ph === 'menu') { UPG.forEach((U, i) => { if (hitR(BTN.upg[i], x, y)) buyUpg(U); }); for (const b of BTN.mode) if (hitR(b, x, y)) { if (unlocked(b.m)) { META.mode = b.m; saveMeta(); } else toast(b.m === 'hard' ? '노말 모드를 정복하면 열려요' : '하드 모드를 정복하면 열려요', '#ffb3a8'); return; } if (hitR(BTN.start, x, y)) startRun(); return; }
   if (ph === 'over') { if (G.end.t > .8) newGame(); return; }
   if (ph === 'map') { for (const nd of reachable()) if (Math.hypot(x - nd.x, y - nd.y) < (nd.type === 'boss' ? 44 : 30)) return enterNode(nd); return; }
   if (ph === 'shop') { for (let i = 0; i < 3; i++) if (hitR(BTN.shop[i], x, y)) return buyPack(i, priceOf(SHOP[i])); if (hitR(BTN.shop[3], x, y)) return heal(); if (hitR(BTN.leave, x, y)) return leaveRoom(); return; }
@@ -958,7 +982,7 @@ addEventListener('keydown', e => { if (G.open && (e.code === 'Space' || e.code =
 // ───────── 그리기 ─────────
 function drawArena() {
   const g = ctx.createLinearGradient(0, 60, 0, 450); g.addColorStop(0, '#3a2a4f'); g.addColorStop(.5, '#2b5a3c'); g.addColorStop(1, '#22482f'); ctx.fillStyle = g; ctx.fillRect(0, 60, VW, 390);
-  if (BGA.complete && BGA.naturalWidth) { bgDraw(0, 150, 540, 540, 0, 60, VW, 390); ctx.fillStyle = 'rgba(10,8,25,.28)'; ctx.fillRect(0, 60, VW, 390); }
+  if (BGA.complete && BGA.naturalWidth) { bgDraw(0, 150, 540, 540, 0, 60, VW, 390); ctx.fillStyle = 'rgba(10,8,25,.28)'; ctx.fillRect(0, 60, VW, 390); const tn = G.map && FL().tint; if (tn) { ctx.fillStyle = tn; ctx.fillRect(0, 60, VW, 390); } }
   else { ctx.fillStyle = 'rgba(255,90,70,.08)'; ctx.fillRect(0, 60, VW, 196); } // 적 진영
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([6, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(14, 256); ctx.lineTo(VW - 14, 256); ctx.stroke(); ctx.setLineDash([]);
   const prep = G.phase === 'prep';
@@ -992,7 +1016,7 @@ function drawUnitAt(u, x, y, ghost) {
 }
 function drawEnemy(e) {
   if (e.dead) return; if (e.type === 'mimic') { const sz = 62; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, 20, 5, 0, 0, 7); ctx.fill(); drawMimic(e.x, e.y + 6 - (e.atk > 0 ? 6 : 0), sz, true, e.hit > 0); const w = 34; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(e.x - w / 2, e.y - sz - 4, w, 4); ctx.fillStyle = '#ff9f8a'; ctx.fillRect(e.x - w / 2, e.y - sz - 4, w * Math.max(0, e.hp / e.max), 4); return; }
-  const E = ENEMY[e.type], fr = ART[e.type] ? (e.atk > 0 ? 1 : 0) : { devil: 1, golem: 1, bat: 1, demonknight: 1 }[e.type] ? 0 : Math.floor((G.t + e.anim) * 4) % 2, bob = E.fly ? Math.sin((G.t + e.anim) * 6) * 5 - 10 : 0, size = E.size * (E.boss ? .9 : .85);
+  const E = ENEMY[e.type], fr = ART[E.art || e.type] ? (e.atk > 0 ? 1 : 0) : { devil: 1, golem: 1, bat: 1, demonknight: 1 }[e.type] ? 0 : Math.floor((G.t + e.anim) * 4) % 2, bob = E.fly ? Math.sin((G.t + e.anim) * 6) * 5 - 10 : 0, size = E.size * (E.boss ? .9 : .85);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, size * .3, 5, 0, 0, 7); ctx.fill();
   spr(e.type + fr, e.x, e.y + 6 + bob, size, (e.face * E.face) < 0, 1, e.hit > 0 ? 'brightness(2.2)' : e.slow > 0 ? 'hue-rotate(80deg) saturate(.6)' : e.burn > 0 ? 'sepia(.4) saturate(2)' : null);
   if (e.stun > 0) text('💫', e.x, e.y - size + 2, 12, '#fff');
@@ -1019,8 +1043,8 @@ function drawShots() {
 function drawTop(arena) {
   ctx.fillStyle = 'rgba(15,10,30,.88)'; ctx.fillRect(0, 0, VW, 58);
   { const gp = G.goldPop > 0 ? 1 + G.goldPop * 1.6 : 1; ctx.save(); ctx.translate(16, 20); ctx.scale(gp, gp); text(`🪙 ${G.gold}`, 0, 0, 17, '#ffd34a', 'left', 900); ctx.restore(); }
-  const F = FLOORS[G.fi], where = !G.pos ? '입구' : G.pos.type === 'boss' ? '보스의 방' : `${G.pos.r + 1}/${ROWS}번째 방`;
-  text(`${F.name} · ${where}`, 16, 42, 11.5, F.col, 'left', 800);
+  const F = FL(), where = !G.pos ? '입구' : G.pos.type === 'boss' ? '보스의 방' : `${G.pos.r + 1}/${ROWS}번째 방`;
+  text(`${MODES[G.mode].name} · ${FNAME()} · ${where}`, 16, 42, 11.5, F.col, 'left', 800);
   const k = G.life / G.maxLife; text(`❤ ${G.life}/${G.maxLife}`, 196, 29, 19, k < .35 ? '#ff4d4d' : '#ff8a8a', 'center', 900);
   if (arena) { const sp = BTN.speed; ctx.fillStyle = G.speed === 4 ? '#e5484d' : G.speed > 1 ? '#f0883e' : '#3a2d63'; rr(sp.x, sp.y, sp.w, sp.h, 10); ctx.fill(); text(`⏩ ${G.speed}배`, sp.x + sp.w / 2, sp.y + sp.h / 2, 12, '#fff', 'center', 900); }
   else text(`카드 ${G.cards}장`, VW - 16, 20, 11.5, '#cfc6ff', 'right', 800);
@@ -1067,7 +1091,7 @@ function iconStar(x, y, s = 2) { px(x - s, y - 6 * s, 2 * s, 12 * s, '#ffd34a');
 function nodeIcon(nd, x, y) {
   const T = nd.type;
   if (T === 'fight') spr('goblin0', x, y + 13, 30, false); else if (T === 'elite') spr('orc0', x, y + 14, 32, false);
-  else if (T === 'boss') { const b = FLOORS[G.fi].boss[0][0]; spr(b + '0', x, y + 30, 64, false); }
+  else if (T === 'boss') { const b = FL().boss[0][0]; spr(b + '0', x, y + 30, 64, false); }
   else if (T === 'mystery') { glow('circle_05', x, y, 56, '#c77dff', .5 + .15 * Math.sin(G.t * 4)); text('?', x, y + 1, 24, '#f0dcff', 'center', 700, '#3b2266'); }
   else if (T === 'treasure') iconChest(x, y + 2); else if (T === 'shop') iconCoin(x, y); else if (T === 'camp') iconFire(x, y);
 }
@@ -1077,7 +1101,7 @@ function dungeonBg(dim) {
   ctx.fillStyle = `rgba(8,5,20,${dim})`; ctx.fillRect(0, 0, VW, VH);
 }
 function drawMap() {
-  dungeonBg(.6); const M = G.map, R = reachable(), F = FLOORS[G.fi];
+  dungeonBg(.6); const M = G.map, R = reachable(), F = FL(); if (F.tint) { ctx.fillStyle = F.tint; ctx.fillRect(0, 58, VW, VH - 58); }
   const succ = n => n.type === 'boss' ? [] : n.r === ROWS - 1 ? [M.boss] : M.edges.filter(e => e[0] === n.r && e[1] === n.c).map(e => M.rows[n.r + 1][e[2]]);
   // 앞으로 갈 수 있는 방 (지금 자리에서 이어지는 모든 길)
   const fut = new Set(), st = G.pos ? succ(G.pos) : M.rows[0].filter(Boolean); while (st.length) { const n = st.pop(); if (fut.has(n)) continue; fut.add(n); st.push(...succ(n)); }
@@ -1131,10 +1155,15 @@ function drawMenu() {
     for (let k = 0; k < U.cost.length; k++) px(b.x + 12 + k * 12, b.y + 54, 8, 8, k < l ? '#d7a8ff' : 'rgba(255,255,255,.18)');
     text(maxed ? '완료' : `💎 ${c}`, b.x + b.w - 12, b.y + 62, 12, maxed ? '#7ee787' : can ? '#fff' : '#8f86b3', 'right', 700); });
   const s = BTN.start, pl = Math.sin(G.t * 4) * 2; pbtn(s.x, s.y - pl, s.w, s.h, '#e5484d');
+  const cur = unlocked(META.mode) ? (META.mode || 'normal') : 'normal';
+  BTN.mode.forEach(b => { const MD = MODES[b.m], open = unlocked(b.m), on = cur === b.m; pbtn(b.x, b.y, b.w, b.h, on ? MD.col : open ? '#5a4a86' : '#3a3050');
+    text(open ? MD.name : `🔒 ${MD.name}`, b.x + b.w / 2, b.y + 18, 14, on ? '#1b1530' : open ? '#fff' : '#8f86b3', 'center', 700);
+    text(b.m === 'endless' ? '끝없이' : `${MD.floors}층`, b.x + b.w / 2, b.y + 34, 10.5, on ? '#1b1530' : '#a99fd6', 'center', 400); });
   text('⚔️ 원정 떠나기', s.x + s.w / 2, s.y + s.h / 2 - pl, 20, '#fff', 'center', 700, 'rgba(0,0,0,.3)');
-  text(`최고 기록 ${META.best}번째 방 · 정복 ${META.clears}회`, VW / 2, 628, 12, '#cfc6ff', 'center', 700, '#120d22');
-  text('지하 2층 · 층마다 방 6줄 + 보스', VW / 2, 656, 11, '#a99fd6', 'center', 400, '#120d22');
-  text('방을 깰 때마다 카드팩 · 원정이 끝나면 영혼석', VW / 2, 676, 11, '#a99fd6', 'center', 400, '#120d22');
+  const bf = META.bestFloor || {};
+  text(`최고 기록 · 노말 ${bf.normal || 0}층 · 하드 ${bf.hard || 0}층 · 무한 ${bf.endless || 0}층`, VW / 2, 636, 11.5, '#cfc6ff', 'center', 700, '#120d22');
+  text(cur === 'normal' ? '노말 3층 정복 → 하드 열림' : cur === 'hard' ? '하드 5층 · 적 강함 · 영혼석 1.5배 · 정복 → 무한 열림' : '무한: 5층마다 적이 한 단계 강해져요 · 영혼석 1.3배', VW / 2, 660, 11, '#a99fd6', 'center', 400, '#120d22');
+  text('방을 깰 때마다 카드팩 · 원정이 끝나면 영혼석', VW / 2, 680, 11, '#a99fd6', 'center', 400, '#120d22');
 }
 function panel(y, h, title, sub, col) {
   ctx.fillStyle = 'rgba(8,5,20,.6)'; ctx.fillRect(0, 58, VW, VH - 58);
@@ -1180,9 +1209,9 @@ function drawOver() {
   if (G.phase !== 'over') return; const E = G.end; ctx.fillStyle = 'rgba(10,5,25,.82)'; ctx.fillRect(0, 0, VW, VH); if (!ppanel(45, 210, VW - 90, 240)) { ctx.fillStyle = '#2a2147'; rr(45, 210, VW - 90, 240, 22); ctx.fill(); ctx.strokeStyle = E.clear ? '#ffd34a' : '#ff7b72'; ctx.lineWidth = 2; ctx.stroke(); }
   wings(E.clear ? 'green' : 'red', VW / 2, 222, 3);
   text(E.clear ? '🏆 던전 정복!' : '💀 원정 실패', VW / 2, 254, 24, '#fff', 'center', 700);
-  text(`${FLOORS[G.fi].name} · ${G.round}번째 방까지 · 카드 ${G.cards}장`, VW / 2, 296, 13, '#cfc6ff', 'center', 400);
+  text(`${MODES[G.mode].name} · ${FNAME()} · ${G.round}번째 방까지 · 카드 ${G.cards}장`, VW / 2, 296, 13, '#cfc6ff', 'center', 400);
   text(`💎 영혼석 +${E.souls}`, VW / 2, 340, 22, '#d7a8ff', 'center', 700, '#120d22');
-  text('처음 화면에서 영구 강화에 쓸 수 있어요', VW / 2, 372, 11.5, '#cfc6ff', 'center', 400);
+  text(E.unlockMsg ? '🔓 ' + E.unlockMsg : '처음 화면에서 영구 강화에 쓸 수 있어요', VW / 2, 374, E.unlockMsg ? 15 : 11.5, E.unlockMsg ? '#ffd34a' : '#cfc6ff', 'center', E.unlockMsg ? 700 : 400, '#120d22');
   if (E.t > .8) text('누르면 처음 화면으로', VW / 2, 418, 13, '#fff', 'center', 700);
 }
 let last = performance.now(), FDT = 0;
@@ -1207,7 +1236,7 @@ function frame(now) {
   drawOpen(); drawDiscard(); if (TOAST && G.discard && !G.open) text(TOAST.s, VW / 2, 640, 15, TOAST.col, 'center', 900, '#1b1530'); drawOver(); requestAnimationFrame(frame);
 }
 newGame(); if (q.has('run')) startRun(); requestAnimationFrame(frame);
-if (q.has('test')) window.__dr = { BAL, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, rouletteBet, mimicOpen, mimicFight, fortunePick, mystLeave, pickReward, takeReward, updateMyst, UNITS, BASE, saveMeta };
+if (q.has('test')) window.__dr = { MODES, FLOORS, BAL, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, rouletteBet, mimicOpen, mimicFight, fortunePick, mystLeave, pickReward, takeReward, updateMyst, UNITS, BASE, saveMeta };
 
 function drawBanner() {
   const b = G.banner; if (!b || G.open) return; const t = b.t, T = b.T, inK = ease(t / .25), outK = t > T - .3 ? ease((t - (T - .3)) / .3) : 0, y = 100;
