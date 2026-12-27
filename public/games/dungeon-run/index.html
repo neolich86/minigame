@@ -26,7 +26,7 @@ fetch('/games/card-defense/a/units.json').then(r => r.json()).then(j => FR = j);
 
 // ───────── 데이터 ─────────
 const RAR = [
-  { id: 'N', name: '일반', col: '#9aa4b2', glow: '#e3e8ee', p: .62, mult: 1, sell: 25 },
+  { id: 'N', name: '일반', col: '#c8783c', glow: '#f2c08f', p: .62, mult: 1, sell: 25 },
   { id: 'R', name: '희귀', col: '#3b82f6', glow: '#8ccaff', p: .27, mult: 2.4, sell: 60 },
   { id: 'SR', name: '영웅', col: '#a855f7', glow: '#e3b6ff', p: .09, mult: 6, sell: 0 },
   { id: 'SSR', name: '전설', col: '#f5b301', glow: '#fff1a6', p: .02, mult: 15, sell: 0 },
@@ -815,7 +815,7 @@ function drawHUD() {
   const f = BTN.fight, boss = G.pos && G.pos.type === 'boss'; ctx.fillStyle = prep ? (boss ? '#b3261e' : '#e5484d') : '#3e3656'; rr(f.x, f.y, f.w, f.h, 14); ctx.fill();
   text(prep ? (boss ? '👑 보스전 시작' : G.pos.type === 'elite' ? '💀 정예 전투 시작' : '⚔️ 전투 시작') : G.phase === 'battle' ? '⚔️ 전투 중…' : '정리 중…', f.x + f.w / 2, f.y + f.h / 2, 15, '#fff', 'center', 900);
   const sl = BTN.sell, s = G.sel; ctx.fillStyle = s && prep ? '#2f9e44' : '#3e3656'; rr(sl.x, sl.y, sl.w, sl.h, 14); ctx.fill(); text(s ? `판매 +${sellValue(s)}` : '골라서 판매', sl.x + sl.w / 2, sl.y + sl.h / 2, 13, s && prep ? '#fff' : '#8f86b3', 'center', 900);
-  if (s) { const U = UNITS[s.u], st = stats(s); ctx.font = '700 12px G,sans-serif'; raceIcon(U.race, VW / 2 - ctx.measureText(`${U.name} ${'★'.repeat(s.star)} · ${RAR[s.r].name} · ${U.race}`).width / 2 - 12, 708, 1.1); text(`${U.name} ${'★'.repeat(s.star)} · ${RAR[s.r].name} · ${U.race}`, VW / 2, 708, 12, RAR[s.r].col === '#9aa4b2' ? '#e3e8ee' : RAR[s.r].col, 'center', 900);
+  if (s) { const U = UNITS[s.u], st = stats(s); ctx.font = '700 12px G,sans-serif'; raceIcon(U.race, VW / 2 - ctx.measureText(`${U.name} ${'★'.repeat(s.star)} · ${RAR[s.r].name} · ${U.race}`).width / 2 - 12, 708, 1.1); text(`${U.name} ${'★'.repeat(s.star)} · ${RAR[s.r].name} · ${U.race}`, VW / 2, 708, 12, RAR[s.r].col === '#c8783c' ? '#f2c08f' : RAR[s.r].col, 'center', 900);
     text(`체력 ${Math.round(st.hp)} · 공격 ${Math.round(st.dmg)} · 간격 ${st.cd.toFixed(2)}초 · ${BASE[s.u].range > 80 ? '원거리' : '근접'}`, VW / 2, 726, 11, '#cfc6ff', 'center', 700); }
   else text(prep ? '병력을 끌어 판 위에 올리세요 · 같은 병력 3장 = ★ 합체' : '병력이 알아서 싸워요', VW / 2, 714, 11.5, '#a99fd6', 'center', 700);
 }
