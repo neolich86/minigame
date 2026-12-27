@@ -1,0 +1,564 @@
+{
+  "at": "2026-12-27T06:41:25.675Z",
+  "secretFound": [
+    "DASHSCOPE_API_KEY"
+  ],
+  "keyPresent": true,
+  "results": [
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/knight.png",
+      "bytes": 1138889,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "ce106b31-ecc9-9f04-a21d-db23614e3133"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-knight.png",
+      "bytes": 1055153,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "49c83f73-2609-9668-a84f-5c84c08d63cc"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/mage.png",
+      "bytes": 1043910,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "3eeaac70-9f97-950f-a287-5a14be5da745"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-mage.png",
+      "bytes": 1068711,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "3aadd77b-7bbf-9b0e-ac6e-4e33811202b3"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/archer.png",
+      "bytes": 1079787,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "d3ce2a71-2bd5-91dc-83ef-ffd2874d36e4"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-archer.png",
+      "bytes": 1113887,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "f11a7b1f-880e-9edf-a86b-f6c0488df8d3"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/wolf.png",
+      "bytes": 1022819,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "6c72bde3-2359-9885-a2e5-d592c3c8416c"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-wolf.png",
+      "bytes": 1033674,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "799807a0-b6e0-9a09-ba27-cfc87b15e4b8"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/bear.png",
+      "bytes": 1140145,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "8a872127-166f-9350-bb23-8fd1eb4635e6"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-bear.png",
+      "bytes": 981401,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "b20c558b-9444-91b1-9ef4-2b7b3f807556"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/dragon.png",
+      "bytes": 1096944,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "a2043642-b158-9953-9a23-7e627aa7d7aa"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-dragon.png",
+      "bytes": 1117339,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "4dcd77b0-36bc-9c30-b4f6-644ce25050f5"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/bee.png",
+      "bytes": 1075686,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "1122f7b4-99dd-93e4-a894-9df9ce5132c7"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-bee.png",
+      "bytes": 997119,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "306d0795-56b2-9e58-8bf6-3d8b64297b9d"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/spider.png",
+      "bytes": 1044843,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "f2b1e191-4647-9e59-ae40-f9b21c4d5cd1"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-spider.png",
+      "bytes": 1031068,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "385f8c86-369a-9423-89f0-a287b2edc042"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/slime.png",
+      "bytes": 944770,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "de967d08-a16d-9a15-aeac-470b8343001d"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-slime.png",
+      "bytes": 950475,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "8e3f2ec8-535f-92c7-8dfc-be878653a2b5"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/goblin.png",
+      "bytes": 1096707,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "43033272-5ec5-9cbc-9198-e7aa4310f99c"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-goblin.png",
+      "bytes": 1023305,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "4f98e39e-4902-902a-aa37-a3f6a72370d9"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/bat.png",
+      "bytes": 995250,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "9e727c75-6524-9e58-a15a-aada235df9c8"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-bat.png",
+      "bytes": 1025475,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "95f3d49b-749d-9876-90d3-8b06cabc71ab"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/zombie.png",
+      "bytes": 1033027,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "dbb72e93-3a82-94ce-b23d-272617cea732"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-zombie.png",
+      "bytes": 1015071,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "dc405efa-511d-980e-a898-18c8b3d903f3"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/skeleton.png",
+      "bytes": 1013182,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "9b80652b-7e1a-95a6-8ac7-69bf470e2ded"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-skeleton.png",
+      "bytes": 1007134,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "293ae40e-8f6b-9894-abf2-ed537df525f7"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/orc.png",
+      "bytes": 1094928,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "d052ccde-8df4-92bb-84bf-75b4cd995b87"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-orc.png",
+      "bytes": 893237,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "43fc235a-ffc5-9518-8db8-ad6f4370958a"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/devil.png",
+      "bytes": 1051708,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "95394780-7c92-9560-bc1d-cf61a67c0fb3"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-devil.png",
+      "bytes": 1045550,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "62ed6092-431a-9bdd-ad2f-df95cecdf782"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/golem.png",
+      "bytes": 1074501,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "85c0d45c-d419-97b9-9c8e-3b8116547110"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-golem.png",
+      "bytes": 1091474,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "075f9743-f711-91d6-a814-c57266f52227"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/slimeking.png",
+      "bytes": 993126,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "67699e33-5152-96d0-861c-b8e602f51a3b"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-slimeking.png",
+      "bytes": 999553,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "c3435e2b-6d5f-9d80-a1b4-6f0efcd05f9d"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/demonknight.png",
+      "bytes": 1126732,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "cd0a1807-6928-9d1c-b710-026aeea39d90"
+    },
+    {
+      "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game s",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/atk-demonknight.png",
+      "bytes": 1086973,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "4d12b607-adab-9070-a0b5-a678734c6baa"
+    },
+    {
+      "prompt": "16-bit retro pixel art game background of a fantasy battle arena seen from a hig",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/bg-arena.png",
+      "bytes": 1788878,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "832*1472"
+      },
+      "request_id": "5e24efef-bfaf-9867-8652-e31a220f0009"
+    }
+  ]
+}
