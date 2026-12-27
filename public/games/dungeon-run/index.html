@@ -61,6 +61,12 @@ const ENEMY = {
   orc: { name: '오크', hp: 140, sp: 38, face: 1, size: 50, gold: 5 },
   devil: { name: '악마', hp: 120, sp: 58, face: 1, size: 52, gold: 6 },
   golem: { name: '골렘', hp: 320, sp: 26, face: 1, size: 58, gold: 8 },
+  guardian: { name: '심연의 수호자', hp: 1800, sp: 30, face: 1, size: 84, gold: 60, boss: 1, sheet: 'guardian', vf: 'hue-rotate(-100deg) saturate(1.3)' },
+  beastmaster: { name: '고딕 야수왕', hp: 2600, sp: 30, face: 1, size: 86, gold: 80, boss: 1, sheet: 'beastmaster', vf: 'hue-rotate(80deg) saturate(1.4)' },
+  infernal: { name: '지옥의 성기사', hp: 4200, sp: 32, face: 1, size: 86, gold: 120, boss: 1, sheet: 'infernal', vf: 'hue-rotate(160deg) saturate(1.6)' },
+  icecrown: { name: '얼음왕관 근위대장', hp: 3200, sp: 30, face: 1, size: 84, gold: 100, boss: 1, sheet: 'icecrown', vf: '' },
+  bloodforge: { name: '피의 마왕', hp: 5200, sp: 34, face: 1, size: 90, gold: 150, boss: 1, sheet: 'bloodforge', vf: 'hue-rotate(150deg) saturate(2)' },
+  horror: { name: '진홍 기생수', hp: 110, sp: 40, face: 1, size: 70, gold: 10, sheet: 'horror' },
   golemking: { name: '보스 골렘', hp: 2600, sp: 26, face: 1, size: 66, gold: 80, boss: 1, art: 'golem', filt: 'hue-rotate(200deg) saturate(1.5) brightness(1.1)' },
   slimeemperor: { name: '슬라임 황제', hp: 3200, sp: 30, face: 1, size: 76, gold: 100, boss: 1, art: 'slimeking', filt: 'hue-rotate(190deg) saturate(1.6) brightness(1.15)' },
   demonlord: { name: '마왕', hp: 5200, sp: 34, face: 1, size: 82, gold: 150, boss: 1, art: 'demonknight', filt: 'hue-rotate(300deg) saturate(1.8) brightness(.95)' },
@@ -168,6 +174,14 @@ function glow(n, x, y, size, col, a = 1, rot = 0, core = 0) { const im = fxTint(
   if (core) { const w = fxTint(n, '#ffffff'); ctx.globalAlpha = Math.min(1, a * core); ctx.drawImage(w, -size * .3, -size * .3, size * .6, size * .6); } ctx.restore(); }
 function twinkles(x, y, w, h, col, n, seed, sz = 26) { for (let i = 0; i < n; i++) { const ph = G.t * 2.2 + i * 1.7 + seed, a = Math.max(0, Math.sin(ph)); if (a < .05) continue; const px2 = x + Math.sin(i * 12.9 + seed) * w / 2, py2 = y + Math.cos(i * 7.7 + seed) * h / 2; glow(i % 2 ? 'star_07' : 'star_06', px2, py2, sz * (.6 + a * .6), col, a, ph * .3, .8); } }
 function beam(x, by, w, h, col, a) { const im = fxTint('pillar', col); if (!im || a <= 0) return false; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(im, x - w / 2, by - h, w, h); const wi = fxTint('pillar', '#ffffff'); ctx.globalAlpha = Math.min(1, a * .7); ctx.drawImage(wi, x - w * .3, by - h, w * .6, h); ctx.restore(); return true; }
+// 보스 그림·효과 (elie automata: weekly dark fantasy mini pack · Silverstorm Frost Defender VFX)
+const BMETA = {"guardian": {"w": 118, "h": 138, "idle": 11, "walk": 10}, "beastmaster": {"w": 117, "h": 139, "idle": 10, "walk": 11}, "infernal": {"w": 105, "h": 136, "idle": 12, "walk": 10}, "icecrown": {"w": 104, "h": 127, "idle": 15, "walk": 9}, "bloodforge": {"w": 124, "h": 135, "idle": 10, "walk": 12}, "horror": {"w": 133, "h": 140, "idle": 19, "walk": 15}, "stomp": {"w": 154, "h": 154, "n": 20}, "aegis": {"w": 112, "h": 111, "n": 23}, "command": {"w": 101, "h": 94, "n": 20}}, BIMG = {};
+for (const k in BMETA) { const im = new Image(); im.onload = () => { BIMG[k] = im; }; im.src = `/games/dungeon-run/boss/${k}.webp`; }
+function sheetFrame(key, fr, x, by, h, flip, alpha = 1, filter) { const im = BIMG[key], M = BMETA[key]; if (!im) return false; const sc = h / M.h, w = M.w * sc;
+  ctx.save(); ctx.imageSmoothingEnabled = sc < 1.5; ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(x, by); if (flip) ctx.scale(-1, 1); ctx.drawImage(im, fr * M.w, 0, M.w, M.h, -w / 2, -h, w, h); ctx.restore(); return true; }
+function sheetFx(key, k, x, y, size, filter, alpha = 1) { const im = BIMG[key], M = BMETA[key]; if (!im) return; const fr = Math.min(M.n - 1, Math.floor(k * M.n)), h = size, w = size * M.w / M.h;
+  ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.drawImage(im, fr * M.w, 0, M.w, M.h, x - w / 2, y - h / 2, w, h); ctx.restore(); }
+function bossFrame(e, t) { const M = BMETA[ENEMY[e.type].sheet]; return e.mv > 0 ? M.idle + Math.floor(t * 12) % M.walk : Math.floor(t * 9) % M.idle; }
 function glowDot(x, y, r, col, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
 function drawFxList(L, dt) {
   for (const f of L) { f.t -= dt; const k = Math.max(0, f.t / f.T), e = 1 - k;
@@ -178,6 +192,8 @@ function drawFxList(L, dt) {
     else if (f.k === 'ring') { ctx.globalAlpha = k * .8; ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y - 10, f.r * (1.2 - k * .5), 0, 7); ctx.stroke(); }
     else if (f.k === 'wave') { ctx.globalAlpha = k; ctx.strokeStyle = f.col; ctx.lineWidth = 2 + k * 5; ctx.beginPath(); if (f.flat) ctx.arc(f.x, f.y, f.r * ease(e), 0, 7); else ctx.ellipse(f.x, f.y, f.r * ease(e), f.r * ease(e) * .38, 0, 0, 7); ctx.stroke(); }
     else if (f.k === 'spark') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k; ctx.strokeStyle = f.col; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < f.n; i++) { const a = f.a + i * Math.PI * 2 / f.n, r0 = f.s * e * .4, r1 = f.s * (.4 + e * .7); ctx.moveTo(f.x + Math.cos(a) * r0, f.y + Math.sin(a) * r0); ctx.lineTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1); } ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+    else if (f.k === 'sheetfx') sheetFx(f.key, e, f.x, f.y, f.size, f.filt, f.k2 ? 1 : Math.min(1, k * 3));
+    else if (f.k === 'die' && ENEMY[f.type] && ENEMY[f.type].sheet) sheetFrame(ENEMY[f.type].sheet, 0, f.x, f.y - e * 14, f.size * 1.25 * (1 + e * .2), f.flip, k * .9, 'brightness(3) saturate(0)');
     else if (f.k === 'die') { spr(f.type + '0', f.x, f.y - e * 14, f.size * (1 + e * .25), f.flip, k * .9, 'brightness(3) saturate(0)'); }
     else if (f.k === 'coin') { const kk = ease(e), cx2 = f.x0 + (34 - f.x0) * kk, cy2 = f.y0 + (25 - f.y0) * kk - Math.sin(kk * Math.PI) * 60; ctx.globalAlpha = 1; ctx.fillStyle = '#ffd34a'; ctx.strokeStyle = '#b77b00'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(cx2, cy2, 5 * Math.abs(Math.cos(f.t * 14)) + 1, 5, 0, 0, 7); ctx.fill(); ctx.stroke(); if (f.t <= dt) G.goldPop = .15; }
     else if (f.k === 'comet') { const kk = ease(e), x = f.x0 + (f.x1 - f.x0) * kk, y = f.y0 + (f.y1 - f.y0) * kk - Math.sin(kk * Math.PI) * 80; ctx.globalCompositeOperation = 'lighter'; glowDot(x, y, 14 + f.r * 5, f.col, 1); glowDot(x, y, 6, '#ffffff', 1); if (Math.random() < .8) G.fx.push({ k: 'p', x, y, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30, col: f.col, t: .4, T: .4, g: 0, sz: 2.2, rot: 0 }); ctx.globalCompositeOperation = 'source-over'; }
@@ -407,7 +423,7 @@ const BASE = {
 };
 const RMUL = [1, 1.4, 2, 3], STAR = s => Math.pow(1.8, s - 1);
 const EST = { // 몬스터 전투 수치
-  mimic: { dmg: 13, cd: .9, range: 48 }, golemking: { dmg: 26, cd: 1.5, range: 56, splash: 56 }, slimeemperor: { dmg: 28, cd: 1.3, range: 60, splash: 60 }, demonlord: { dmg: 40, cd: 1.2, range: 64, splash: 64 },
+  mimic: { dmg: 13, cd: .9, range: 48 }, guardian: { dmg: 22, cd: 1.4, range: 58, splash: 54 }, beastmaster: { dmg: 26, cd: 1.4, range: 58, splash: 56 }, infernal: { dmg: 34, cd: 1.3, range: 60, splash: 56 }, icecrown: { dmg: 28, cd: 1.3, range: 60, splash: 60 }, bloodforge: { dmg: 40, cd: 1.2, range: 64, splash: 64 }, horror: { dmg: 16, cd: .9, range: 48 }, golemking: { dmg: 26, cd: 1.5, range: 56, splash: 56 }, slimeemperor: { dmg: 28, cd: 1.3, range: 60, splash: 60 }, demonlord: { dmg: 40, cd: 1.2, range: 64, splash: 64 },
   slime: { dmg: 6, cd: 1, range: 44 }, goblin: { dmg: 7, cd: .8, range: 44 }, bat: { dmg: 6, cd: .7, range: 44 }, zombie: { dmg: 9, cd: 1.1, range: 44 },
   skeleton: { dmg: 8, cd: 1.1, range: 140, shot: 1 }, orc: { dmg: 13, cd: 1.2, range: 46 }, devil: { dmg: 11, cd: 1.2, range: 130, shot: 1 },
   golem: { dmg: 18, cd: 1.5, range: 48 }, slimeking: { dmg: 22, cd: 1.4, range: 56, splash: 50 }, demonknight: { dmg: 34, cd: 1.3, range: 56, splash: 50 },
@@ -426,19 +442,19 @@ const cellPos = (c, r) => ({ x: COLX[c], y: MROW[r] }), ecellPos = (c, r) => ({ 
 // ───────── 던전 · 영구 성장 ─────────
 // 층 5개 (노말 1~3층 · 하드 1~5층 · 무한은 5개를 돌며 점점 강해짐)
 const FLOORS = [
-  { theme: '슬라임 동굴', col: '#8ccaff', tint: null, boss: [['slimeking', 1], ['slime', 2]], bossHp: .5,
+  { theme: '슬라임 동굴', col: '#8ccaff', tint: null, boss: [['guardian', 1], ['slime', 2]], bossHp: .42,
     fight: [[['slime', 2]], [['slime', 2], ['goblin', 1]], [['goblin', 2], ['bat', 1]], [['bat', 2], ['slime', 2]], [['zombie', 1], ['goblin', 2], ['bat', 1]]],
     elite: [[['orc', 1], ['goblin', 2]], [['golem', 1], ['slime', 2]]] },
-  { theme: '잊힌 무덤', col: '#7ee787', tint: 'rgba(40,120,90,.22)', boss: [['golemking', 1], ['skeleton', 2]], bossHp: .42,
+  { theme: '잊힌 무덤', col: '#7ee787', tint: 'rgba(40,120,90,.22)', boss: [['beastmaster', 1], ['skeleton', 2]], bossHp: .36,
     fight: [[['zombie', 2], ['skeleton', 1]], [['bat', 2], ['zombie', 2]], [['skeleton', 2], ['goblin', 2]], [['zombie', 2], ['skeleton', 2]], [['golem', 1], ['bat', 2]]],
     elite: [[['golem', 2]], [['zombie', 3], ['skeleton', 2]]] },
-  { theme: '악마 성채', col: '#ff8a7a', tint: 'rgba(160,40,30,.22)', boss: [['demonknight', 1], ['devil', 1], ['orc', 1]], bossHp: .24,
+  { theme: '악마 성채', col: '#ff8a7a', tint: 'rgba(160,40,30,.22)', boss: [['infernal', 1], ['devil', 1], ['orc', 1]], bossHp: .15,
     fight: [[['orc', 1], ['devil', 1], ['skeleton', 2]], [['orc', 2], ['bat', 2]], [['devil', 2], ['zombie', 2]], [['orc', 2], ['devil', 1], ['bat', 2]], [['golem', 1], ['devil', 2]]],
     elite: [[['golem', 1], ['devil', 2]], [['orc', 3], ['skeleton', 2]]] },
-  { theme: '얼어붙은 심연', col: '#a8dcff', tint: 'rgba(60,120,200,.25)', boss: [['slimeemperor', 1], ['slime', 4]], bossHp: .22,
+  { theme: '얼어붙은 심연', col: '#a8dcff', tint: 'rgba(60,120,200,.25)', boss: [['icecrown', 1], ['skeleton', 2], ['zombie', 2]], bossHp: .13,
     fight: [[['golem', 1], ['skeleton', 2], ['bat', 1]], [['orc', 2], ['devil', 2]], [['zombie', 3], ['devil', 1], ['bat', 1]], [['golem', 2], ['skeleton', 2]], [['orc', 3], ['devil', 2]]],
     elite: [[['golem', 2], ['devil', 2]], [['demonknight', 1], ['orc', 2]]] },
-  { theme: '마왕의 옥좌', col: '#ff5ab0', tint: 'rgba(120,20,90,.3)', boss: [['demonlord', 1], ['devil', 2]], bossHp: .14,
+  { theme: '마왕의 옥좌', col: '#ff5ab0', tint: 'rgba(120,20,90,.3)', boss: [['bloodforge', 1], ['horror', 2]], bossHp: .075,
     fight: [[['devil', 2], ['orc', 2], ['bat', 1]], [['golem', 2], ['devil', 2]], [['orc', 3], ['skeleton', 3]], [['demonknight', 1], ['devil', 2]], [['golem', 2], ['orc', 2], ['bat', 2]]],
     elite: [[['demonknight', 1], ['golem', 1], ['devil', 1]], [['golem', 2], ['demonknight', 1]]] },
 ];
@@ -650,14 +666,16 @@ function startBattle() {
     G.enemies.push({ type: t, x: p.x + (E.boss ? 40 : 0), y: p.y, hp: E.hp * hpk * (E.boss ? FL().bossHp : BAL.mob), max: 0, dmg: X.dmg * dk * (E.boss ? 1 : BAL.mobDmg), cd: X.cd, range: X.range, t: Math.random() * X.cd, anim: Math.random() * 6, hit: 0, slow: 0, stun: 0, burn: 0, burnDmg: 0, face: 1 }); });
   for (const e of G.enemies) e.max = e.hp;
   const boss = list.find(t => ENEMY[t].boss);
-  if (boss) { banner('WARNING', `보스 등장 · ${ENEMY[boss].name}`, '#ff5a46', true, 2); G.shake = .5; } else banner(T === 'elite' ? '정예 전투' : '전투 시작!', `${FNAME()} · ${G.pos.r + 1}번째 방`, T === 'elite' ? '#ff7b72' : '#ffffff', false, 1.2);
+  if (boss) { banner('WARNING', `보스 등장 · ${ENEMY[boss].name}`, '#ff5a46', true, 2); G.shake = .5; const be = G.enemies.find(e => ENEMY[e.type].boss); if (be && ENEMY[boss].sheet) G.fx.push({ k: 'sheetfx', key: 'command', x: be.x, y: be.y - 50, size: 190, filt: ENEMY[boss].vf, t: 1.4, T: 1.4 }); } else banner(T === 'elite' ? '정예 전투' : '전투 시작!', `${FNAME()} · ${G.pos.r + 1}번째 방`, T === 'elite' ? '#ff7b72' : '#ffffff', false, 1.2);
 }
 
 const enemyXY = e => e;
 const alive = L => L.filter(x => !x.dead);
 function nearest(a, L) { let b = null, bd = 1e9; for (const o of L) { if (o.dead) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d < bd) { bd = d; b = o; } } return [b, bd]; }
 function damage(e, dmg, color, crit, quiet) { // 몬스터가 맞음 (필살기 코드에서도 사용)
-  if (e.dead) return; e.hp -= dmg;
+  if (e.dead) return; const EB = ENEMY[e.type]; if (e.shieldT > 0) dmg *= .4;
+  if (EB.sheet && EB.boss && !e.aegisUsed && e.hp - dmg < e.max * .5) { e.aegisUsed = true; e.shieldT = 3; G.fx.push({ k: 'name', x: e.x, y: e.y - EB.size * 1.25 - 16, s: '수정 방패! 3초간 피해 감소', col: '#8ccaff', t: 1.6, T: 1.6 }); }
+  e.hp -= dmg;
   if (!quiet) { e.hit = .12; if (G.nums.length < 70) popNum(e.x + (Math.random() - .5) * 14, e.y - 40 - (crit ? 8 : 0), Math.round(dmg) + (crit ? '!' : ''), crit ? '#ffe14a' : color || '#fff', crit);
     if (G.fx.length < 400) G.fx.push({ k: 'spark', x: e.x, y: e.y - 22, col: crit ? '#ffe14a' : color || '#fff', a: Math.random() * 7, n: crit ? 8 : 4, s: crit ? 22 : 13, t: .18, T: .18 }); }
   if (e.hp <= 0) { e.dead = true; const E = ENEMY[e.type]; burst(e.x, e.y - 16, E.boss ? '#ffd34a' : '#ffffff', E.boss ? 50 : 10, { grav: 1 }); G.fx.push({ k: 'die', type: e.type, x: e.x, y: e.y + 6, size: E.size * (E.boss ? .9 : .85), flip: e.face < 0, t: .4, T: .4 });
@@ -677,19 +695,19 @@ function castSkill(u) {
   G.fx.push({ k: 'name', x: u.x, y: u.y - 66, s: SKILL_NAME[u.u] + '!', col: RAR[u.r].col, t: 1, T: 1 }); return true;
 }
 function act(a, foes, mine, dt) { // 한 병력의 행동: 다가가기 → 공격
-  if (a.dead) return; a.hit = Math.max(0, a.hit - dt); a.atk = Math.max(0, (a.atk || 0) - dt);
+  if (a.dead) return; a.hit = Math.max(0, a.hit - dt); a.atk = Math.max(0, (a.atk || 0) - dt); a.mv = Math.max(0, (a.mv || 0) - dt); if (a.shieldT > 0) a.shieldT -= dt;
   if (a.sw !== undefined) { a.sw += dt; // 휘두르는 순간 칼 궤적
     if (!a.swHit && a.sw >= a.swT * .38) { a.swHit = true; const n = SWING[a.u], col = a.shiny ? rb() : RAR[a.r].glow; const an = a.swAng ?? (a.face < 0 ? Math.PI : 0), cx = Math.cos(an), cy = Math.sin(an); if (n) G.fx.push({ k: 'img', n, x: a.x + cx * 24, y: a.y - 22 + cy * 20, s0: 58, s1: 80, col, a: 1, t: .2, T: .2, rot: n === 'slash_03' ? an : an - Math.PI / 2, core: .8 }); else G.fx.push({ k: 'img', n: 'star_07', x: a.x + cx * 34, y: a.y - 22 + cy * 28, s0: 34, s1: 14, col, a: 1, t: .15, T: .15, core: 1 }); }
     if (a.sw > a.swT) a.sw = undefined; }
   if (a.stun > 0) { a.stun -= dt; return; } if (a.burn > 0) { a.burn -= dt; damage(a, a.burnDmg * dt, '#ff9f43', false, true); if (a.dead) return; }
   const [t, d] = nearest(a, foes); if (!t) return;
   if (mine && a.r >= 2) { a.sk -= dt; if (a.sk <= 0 && castSkill(a)) return; }
-  if (d > a.range) { const sp = (mine ? 62 : 48) * (a.slow > 0 ? .5 : 1); a.slow = Math.max(0, (a.slow || 0) - dt); a.x += (t.x - a.x) / d * sp * dt; a.y += (t.y - a.y) / d * sp * dt; a.walk = (a.walk || 0) + dt; a.face = t.x >= a.x ? 1 : -1; return; }
+  if (d > a.range) { const sp = (mine ? 62 : 48) * (a.slow > 0 ? .5 : 1); a.slow = Math.max(0, (a.slow || 0) - dt); a.x += (t.x - a.x) / d * sp * dt; a.y += (t.y - a.y) / d * sp * dt; a.walk = (a.walk || 0) + dt; a.mv = .15; a.face = t.x >= a.x ? 1 : -1; return; }
   a.t -= dt; if (a.t > 0) return; a.t = a.cd; a.atk = .2; a.face = t.x >= a.x ? 1 : -1;
   if (mine) { const B = BASE[a.u], crit = Math.random() < .08 + a.r * .04, fx = SKILL_FX[a.u], ranged = B.range > 80;
     if (!ranged && SW_R['wind-' + a.u]) { a.swT = Math.min(.42, a.cd * .85); a.sw = 0; a.swAng = Math.atan2(t.y - a.y, t.x - a.x); a.swHit = false; a.atk = 0; }
     G.shots.push({ fx, x: a.x, y: a.y - 22, tgt: t, dmg: a.dmg * (crit ? 2 : 1), crit, r: a.r, B, t: 0, dur: ranged ? Math.min(.4, d / 520) : a.sw !== undefined ? a.swT * .38 : .1, mine: true }); }
-  else { const X = EST[a.type]; G.shots.push({ fx: X.shot ? (a.type === 'devil' ? 'fire' : 'arrow') : 'claw', x: a.x, y: a.y - 22, tgt: t, dmg: a.dmg, splash: X.splash, t: 0, dur: X.shot ? Math.min(.4, d / 480) : .1, mine: false }); }
+  else { const X = EST[a.type]; a.tx = t.x; G.shots.push({ src: a, fx: X.shot ? (a.type === 'devil' ? 'fire' : 'arrow') : 'claw', x: a.x, y: a.y - 22, tgt: t, dmg: a.dmg, splash: X.splash, t: 0, dur: X.shot ? Math.min(.4, d / 480) : .1, mine: false }); }
 }
 function updateBattle(dt) {
   G.bt += dt;
@@ -701,7 +719,7 @@ function updateBattle(dt) {
     if (s.mine) { const col = RAR[s.r].glow;
       if (s.B.splash) { for (const e of alive(G.enemies)) if (Math.hypot(e.x - tg.x, e.y - tg.y) <= s.B.splash) { damage(e, e === tg ? s.dmg : s.dmg * .6, col, s.crit && e === tg); if (s.B.burn) { e.burn = 3; e.burnDmg = s.dmg * .25; } } G.fx.push({ k: 'ring', x: tg.x, y: tg.y, r: s.B.splash, col: s.fx === 'fire' ? '#ff7b2e' : '#7cc0ff', t: .3, T: .3 }); }
       else { damage(tg, s.dmg, col, s.crit); if (s.B.stun && !tg.dead) tg.stun = s.B.stun; if (s.B.slow) tg.slow = 1.5; } }
-    else { if (s.splash) { for (const u of alive(mine)) if (Math.hypot(u.x - tg.x, u.y - tg.y) <= s.splash) hurt(u, s.dmg * (u === tg ? 1 : .6)); G.fx.push({ k: 'ring', x: tg.x, y: tg.y, r: s.splash, col: '#ff5a46', t: .3, T: .3 }); } else hurt(tg, s.dmg); } }
+    else { if (s.splash) { const SE = s.src && ENEMY[s.src.type]; if (SE && SE.sheet) { G.fx.push({ k: 'sheetfx', key: 'stomp', x: tg.x, y: tg.y - 10, size: s.splash * 2.6, filt: SE.vf, t: .55, T: .55 }); G.shake = Math.max(G.shake, .18); } for (const u of alive(mine)) if (Math.hypot(u.x - tg.x, u.y - tg.y) <= s.splash) hurt(u, s.dmg * (u === tg ? 1 : .6)); G.fx.push({ k: 'ring', x: tg.x, y: tg.y, r: s.splash, col: '#ff5a46', t: .3, T: .3 }); } else hurt(tg, s.dmg); } }
   G.shots = G.shots.filter(s => !s.done || s.t < s.dur + .12);
   const win = !alive(G.enemies).length, lose = !alive(mine).length || G.bt > 45;
   if (win || lose) endBattle(win);
@@ -1024,6 +1042,15 @@ function drawUnitAt(u, x, y, ghost) {
     if (u.r >= 2) { const full = u.r === 3 ? 6 : 8, kk = 1 - Math.max(0, u.sk) / full; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - w / 2, y + 11, w, 3); ctx.fillStyle = R.glow; ctx.fillRect(x - w / 2, y + 11, w * kk, 3); } }
 }
 function drawEnemy(e) {
+  { const E0 = ENEMY[e.type]; if (!e.dead && E0.sheet && BIMG[E0.sheet]) { const h = E0.size * 1.25, lunge = e.atk > 0 ? 6 : 0, dx = e.tx !== undefined ? Math.sign(e.tx - e.x) * lunge : 0, dy = lunge;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, h * .28, 7, 0, 0, 7); ctx.fill();
+    if (E0.boss) glow('circle_05', e.x, e.y - h * .4, h * 1.6, '#ff4d4d', .25 + .1 * Math.sin(G.t * 4));
+    sheetFrame(E0.sheet, bossFrame(e, G.t + e.anim), e.x + dx, e.y + 8 + dy, h, e.face > 0, 1, e.hit > 0 ? 'brightness(2.2)' : e.slow > 0 ? 'hue-rotate(80deg) saturate(.6)' : e.burn > 0 ? 'sepia(.4) saturate(2)' : null);
+    if (e.shieldT > 0) sheetFx('aegis', ((G.t * .9) % 1), e.x, e.y - h * .45, h * 1.15, E0.vf, .85);
+    if (e.stun > 0) text('💫', e.x, e.y - h + 6, 12, '#fff');
+    const w = E0.boss ? 56 : 32; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(e.x - w / 2, e.y - h - 2, w, 5); ctx.fillStyle = E0.boss ? '#ff5a46' : '#ff9f8a'; ctx.fillRect(e.x - w / 2, e.y - h - 2, w * Math.max(0, e.hp / e.max), 5);
+    if (e.shieldT > 0) { ctx.strokeStyle = '#8ccaff'; ctx.lineWidth = 2; ctx.strokeRect(e.x - w / 2 - 1, e.y - h - 3, w + 2, 7); }
+    return; } }
   if (e.dead) return; if (e.type === 'mimic') { const sz = 62; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, 20, 5, 0, 0, 7); ctx.fill(); drawMimic(e.x, e.y + 6 - (e.atk > 0 ? 6 : 0), sz, true, e.hit > 0); const w = 34; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(e.x - w / 2, e.y - sz - 4, w, 4); ctx.fillStyle = '#ff9f8a'; ctx.fillRect(e.x - w / 2, e.y - sz - 4, w * Math.max(0, e.hp / e.max), 4); return; }
   const E = ENEMY[e.type], fr = ART[E.art || e.type] ? (e.atk > 0 ? 1 : 0) : { devil: 1, golem: 1, bat: 1, demonknight: 1 }[e.type] ? 0 : Math.floor((G.t + e.anim) * 4) % 2, bob = E.fly ? Math.sin((G.t + e.anim) * 6) * 5 - 10 : 0, size = E.size * (E.boss ? .9 : .85);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, size * .3, 5, 0, 0, 7); ctx.fill();
@@ -1037,7 +1064,7 @@ function drawActors() {
   if (G.phase !== 'prep') for (const e of G.enemies) list.push({ y: e.y, f: () => drawEnemy(e) });
   else { // 준비 중엔 다음 적 미리 보기
     const R = G.enc || [], order = [[1, 0], [2, 0], [0, 0], [3, 0], [1, 1], [2, 1], [0, 1], [3, 1]]; let i = 0;
-    for (const [t, n] of R) for (let k = 0; k < n; k++) { const [c, r] = order[i++ % 8], p = ecellPos(c, r), E = ENEMY[t]; list.push({ y: p.y, f: () => { if (t === 'mimic') { ctx.globalAlpha = 1; drawMimic(p.x, p.y + 6, 62, false); ctx.globalAlpha = 1; } else spr(t + '0', p.x, p.y + 6, E.size * (E.boss ? .9 : .85), E.face > 0, 1); } }); } }
+    for (const [t, n] of R) for (let k = 0; k < n; k++) { const [c, r] = order[i++ % 8], p = ecellPos(c, r), E = ENEMY[t]; list.push({ y: p.y, f: () => { if (t === 'mimic') { ctx.globalAlpha = 1; drawMimic(p.x, p.y + 6, 62, false); ctx.globalAlpha = 1; } else if (E.sheet && BIMG[E.sheet]) sheetFrame(E.sheet, Math.floor(G.t * 9) % BMETA[E.sheet].idle, p.x, p.y + 8, E.size * 1.25, false, 1); else spr(t + '0', p.x, p.y + 6, E.size * (E.boss ? .9 : .85), E.face > 0, 1); } }); } }
   list.sort((a, b) => a.y - b.y).forEach(o => o.f());
   if (G.phase === 'prep') text('다음 적', 14, 78, 10.5, '#ffb3a8', 'left', 800);
   const d = G.drag; if (d && d.moved) { const loc = slotAt(d.x, d.y + 10); if (loc) { const p = loc.b === 'board' ? cellPos(loc.c, loc.r) : { x: BENCH_X(loc.i), y: BENCH_Y }; ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(p.x, p.y, 34, 13, 0, 0, 7); ctx.stroke(); }
@@ -1100,7 +1127,7 @@ function iconStar(x, y, s = 2) { px(x - s, y - 6 * s, 2 * s, 12 * s, '#ffd34a');
 function nodeIcon(nd, x, y) {
   const T = nd.type;
   if (T === 'fight') spr('goblin0', x, y + 13, 30, false); else if (T === 'elite') spr('orc0', x, y + 14, 32, false);
-  else if (T === 'boss') { const b = FL().boss[0][0]; spr(b + '0', x, y + 30, 64, false); }
+  else if (T === 'boss') { const b = FL().boss[0][0], E = ENEMY[b]; if (!(E.sheet && sheetFrame(E.sheet, Math.floor(G.t * 9) % BMETA[E.sheet].idle, x, y + 34, 74, false))) spr(b + '0', x, y + 30, 64, false); }
   else if (T === 'mystery') { glow('circle_05', x, y, 56, '#c77dff', .5 + .15 * Math.sin(G.t * 4)); text('?', x, y + 1, 24, '#f0dcff', 'center', 700, '#3b2266'); }
   else if (T === 'treasure') iconChest(x, y + 2); else if (T === 'shop') iconCoin(x, y); else if (T === 'camp') iconFire(x, y);
 }
@@ -1173,6 +1200,7 @@ function drawMenu() {
   text(`최고 기록 · 노말 ${bf.normal || 0}층 · 하드 ${bf.hard || 0}층 · 무한 ${bf.endless || 0}층`, VW / 2, 636, 11.5, '#cfc6ff', 'center', 700, '#120d22');
   text(cur === 'normal' ? '노말 3층 정복 → 하드 열림' : cur === 'hard' ? '하드 5층 · 적 강함 · 영혼석 1.5배 · 정복 → 무한 열림' : '무한: 5층마다 적이 한 단계 강해져요 · 영혼석 1.3배', VW / 2, 660, 11, '#a99fd6', 'center', 400, '#120d22');
   text('방을 깰 때마다 카드팩 · 원정이 끝나면 영혼석', VW / 2, 680, 11, '#a99fd6', 'center', 400, '#120d22');
+  text('Boss art & VFX: elie automata · UI: dobo_ui · FX: Kenney', VW / 2, 704, 10, '#6f6696', 'center', 400);
 }
 function panel(y, h, title, sub, col) {
   ctx.fillStyle = 'rgba(8,5,20,.6)'; ctx.fillRect(0, 58, VW, VH - 58);
