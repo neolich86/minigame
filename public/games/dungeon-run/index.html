@@ -491,7 +491,7 @@ const UPG = [
 const UPG_PAGES = ['시작', '전투', '살림']; let UPAGE = 0; // 4개씩 한 쪽
 const SAVE_KEY = 'dungeon_run_v1';
 // ───────── 보상형 광고 (앱에서만 버튼이 보임 · 웹은 ?testads=1 로 시험) ─────────
-const AD_UNIT_REWARD = ''; // 앱 등록 때 AdMob 보상형 광고 단위 ID를 넣는다
+const AD_UNIT_REWARD = 'ca-app-pub-9826307769121956/4887488727';
 const AdBridge = (function () {
   const cap = (() => { try { if (window.Capacitor) return window.Capacitor; } catch (e) {} try { if (window.parent !== window) return window.parent.Capacitor; } catch (e) {} })();
   const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform()) && !!AD_UNIT_REWARD, fake = /[?&]testads=1/.test(location.search);

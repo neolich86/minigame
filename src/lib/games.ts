@@ -223,6 +223,19 @@ const CATALOG: Game[] = [
     // playStore: "kr.minigame.holesort", // 구글 플레이 출시 승인 뒤 주석 해제
   },
   {
+    id: "dungeon-run",
+    title: { ko: "팩 앤 던전", en: "Pack & Dungeon" },
+    desc: {
+      ko: "카드팩을 찢어 나온 병력으로 파티를 꾸려 갈림길 던전을 내려가는 로그라이트. 같은 병력 3장이면 합체, 종족 시너지와 반짝이 카드, 보스·정예·물음표 방까지. 노말·하드·무한 모드",
+      en: "A card-pack roguelite: rip open packs, build a party from what you pull and fight down a branching dungeon. Merge triples, stack race synergies, chase shiny cards and beat bosses — normal, hard and endless modes",
+    },
+    genre: "strategy",
+    thumb: "/thumbs/dungeon-run.jpg",
+    src: "/games/dungeon-run/index.html",
+    hidden: true, // 구글 플레이 앱 먼저 — 웹 공개는 확인 뒤
+    // playStore: "kr.minigame.packdungeon", // 구글 플레이 출시 승인 뒤 주석 해제
+  },
+  {
     id: "toast-tycoon",
     title: { ko: "아삭 토스트", en: "Asak Toast" },
     desc: {
