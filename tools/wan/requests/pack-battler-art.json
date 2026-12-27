@@ -1,0 +1,100 @@
+{
+ "negative": "text, letters, watermark, logo, frame, border, multiple characters, duplicate, cropped, cut off, blurry, dark background, scenery",
+ "items": [
+  {
+   "prompt": "soft 3D render of a cute chibi knight in blue and silver armor holding a sword and a round shield, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/knight.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi young wizard girl with a purple pointed hat and purple robe holding a staff with a glowing blue orb, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/mage.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi elf archer in a green hood and tunic holding a wooden bow, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/archer.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi wolf warrior, anthropomorphic grey wolf in leather armor holding a short sword, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/wolf.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi bear warrior, anthropomorphic brown bear in heavy plate armor holding a big battle axe, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/bear.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi little red dragonkin mage with small wings and a fire flame in its hand, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/dragon.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi bee warrior, anthropomorphic bee in yellow and black armor holding a spear, little wings, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/bee.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi spider archer, cute purple spider creature with eight legs holding a tiny crossbow, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/spider.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi blue slime monster blob with simple eyes, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/slime.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi mischievous green goblin holding a dagger, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/goblin.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi purple bat monster with spread wings, flying, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/bat.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi cartoon zombie with green skin and torn clothes, arms forward, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/zombie.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi skeleton warrior holding a bow, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/skeleton.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi big green orc brute holding a wooden club, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/orc.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi red little devil imp holding a trident, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/devil.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi stone golem made of grey rocks with glowing blue runes, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/golem.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi giant blue slime king wearing a golden crown, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/slimeking.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "soft 3D render of a cute chibi dark demon knight in black spiked armor with glowing red eyes holding a large sword, fantasy game character figurine, full body standing, three-quarter view facing right, big head small body, vibrant colors, clean studio lighting, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/demonknight.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "fantasy battle arena seen from a high three-quarter top-down view, upper half is dark corrupted purple ground with broken ruins and glowing cracks, lower half is a bright green meadow with flat stone tiles, a faint glowing line divides the two halves, painterly stylized 3D game background, vertical composition, empty ground with no characters, no text",
+   "out": "tools/wan/out/pack-battler/bg-arena.png",
+   "size": "832*1472"
+  }
+ ]
+}
