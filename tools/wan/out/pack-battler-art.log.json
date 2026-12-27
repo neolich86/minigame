@@ -1,0 +1,294 @@
+{
+  "at": "2026-12-27T06:16:29.634Z",
+  "secretFound": [
+    "DASHSCOPE_API_KEY"
+  ],
+  "keyPresent": true,
+  "results": [
+    {
+      "prompt": "soft 3D render of a cute chibi knight in blue and silver armor holding a sword a",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/knight.png",
+      "bytes": 1440021,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "d5ace3f3-bd51-957f-b0d1-2bff4046ed3d"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi young wizard girl with a purple pointed hat and p",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/mage.png",
+      "bytes": 1384453,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "79f6bfd2-87c2-9c04-aabe-80488e17386c"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi elf archer in a green hood and tunic holding a wo",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/archer.png",
+      "bytes": 1418225,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "1ead4bd4-6bec-94d4-8244-58b30a0924e9"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi wolf warrior, anthropomorphic grey wolf in leathe",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/wolf.png",
+      "bytes": 1402624,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "f09c320d-c6f5-9c15-adb1-864b4dfce3b9"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi bear warrior, anthropomorphic brown bear in heavy",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/bear.png",
+      "bytes": 1466287,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "30899dfb-9e6c-9df2-a091-d3e36254cd1f"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi little red dragonkin mage with small wings and a ",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/dragon.png",
+      "bytes": 1450718,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "a2f04602-4f86-9091-96af-b26ca3b22296"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi bee warrior, anthropomorphic bee in yellow and bl",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/bee.png",
+      "bytes": 1425056,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "324d1007-7d60-9661-a480-fe2193d227c1"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi spider archer, cute purple spider creature with e",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/spider.png",
+      "bytes": 1389155,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "465ee03a-2cb3-99c7-a6b6-ae7faf8271d8"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi blue slime monster blob with simple eyes, fantasy",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/slime.png",
+      "bytes": 1313929,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "c207f88b-666f-92fe-a181-7009695288f1"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi mischievous green goblin holding a dagger, fantas",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/goblin.png",
+      "bytes": 1391977,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "86614b59-11c4-9929-9032-52e7b4485875"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi purple bat monster with spread wings, flying, fan",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/bat.png",
+      "bytes": 1330147,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "af8da2d7-b252-9f86-b7cd-cc37643c4bd5"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi cartoon zombie with green skin and torn clothes, ",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/zombie.png",
+      "bytes": 1372212,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "033bc1f5-73be-9abc-8a3d-9bfcd0824d24"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi skeleton warrior holding a bow, fantasy game char",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/skeleton.png",
+      "bytes": 1379355,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "d69962eb-c6ea-9f33-a5b1-5e5a073f4c18"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi big green orc brute holding a wooden club, fantas",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/orc.png",
+      "bytes": 1393525,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "ac84c222-5155-9d2c-ae5f-c874e4a7f7f4"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi red little devil imp holding a trident, fantasy g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/devil.png",
+      "bytes": 1401927,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "3b657c11-56d7-97d7-85bc-c798c458419e"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi stone golem made of grey rocks with glowing blue ",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/golem.png",
+      "bytes": 1428085,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "5a78d494-f59d-9d56-b5de-7a9fbb26b001"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi giant blue slime king wearing a golden crown, fan",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/slimeking.png",
+      "bytes": 1343399,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "3fe2f9c9-3cee-9a62-9060-2edb5d3cfd7a"
+    },
+    {
+      "prompt": "soft 3D render of a cute chibi dark demon knight in black spiked armor with glow",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/demonknight.png",
+      "bytes": 1470598,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "8de7db53-e42d-99d9-8f6e-791b18d0e609"
+    },
+    {
+      "prompt": "fantasy battle arena seen from a high three-quarter top-down view, upper half is",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/bg-arena.png",
+      "bytes": 2012732,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "832*1472"
+      },
+      "request_id": "ee6b402f-e186-927b-bddf-4355ae7decaa"
+    }
+  ]
+}
