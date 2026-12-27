@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>카드팩 레인 대전 (샘플)</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#1b1530;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+let VW = 390, VH = 760, DPR = 1, SC = 1, OX = 0;
+function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; SC = Math.min(innerWidth / 390, innerHeight / 720); VH = innerHeight / SC; OX = (innerWidth / SC - VW) / 2; }
+addEventListener('resize', resize); resize();
+const IMG = new Image(); IMG.src = '/games/card-defense/a/units.webp'; let FR = null;
+fetch('/games/card-defense/a/units.json').then(r => r.json()).then(j => FR = j);
+
+// ───────── 데이터 ─────────
+const RAR = [
+  { id: 'N', name: '일반', col: '#9aa4b2', glow: '#e3e8ee', p: .62, mult: 1, sell: 25 },
+  { id: 'R', name: '희귀', col: '#3b82f6', glow: '#8ccaff', p: .27, mult: 2.4, sell: 60 },
+  { id: 'SR', name: '영웅', col: '#a855f7', glow: '#e3b6ff', p: .09, mult: 6, sell: 0 },
+  { id: 'SSR', name: '전설', col: '#f5b301', glow: '#fff1a6', p: .02, mult: 15, sell: 0 },
+];
+const UNITS = {
+  knight: { name: '기사', race: '인간형', dmg: 15, cd: .8, range: 95, fx: 'slash', splash: 28, desc: '근접 베기 · 주변 작은 범위' },
+  mage: { name: '마법사', race: '인간형', dmg: 11, cd: 1.15, range: 135, fx: 'orb', splash: 48, desc: '마법 구슬 · 넓은 범위 피해' },
+  archer: { name: '궁수', race: '인간형', dmg: 9, cd: .55, range: 170, fx: 'arrow', desc: '긴 사거리 · 빠른 화살' },
+  wolf: { name: '늑대 전사', race: '동물형', dmg: 11, cd: .42, range: 90, fx: 'slash', desc: '아주 빠른 연속 베기' },
+  bear: { name: '곰 전사', race: '동물형', dmg: 34, cd: 1.6, range: 90, fx: 'slash', splash: 36, stun: .5, desc: '묵직한 한 방 · 잠깐 기절' },
+  dragon: { name: '용족 마법사', race: '동물형', dmg: 12, cd: 1.3, range: 145, fx: 'fire', splash: 52, burn: 1, desc: '불덩이 · 범위 화상' },
+  bee: { name: '벌 전사', race: '곤충형', dmg: 6, cd: .28, range: 105, fx: 'sting', desc: '창으로 쉴 새 없이 찌르기' },
+  spider: { name: '거미 궁수', race: '곤충형', dmg: 8, cd: .9, range: 160, fx: 'web', slow: .45, desc: '독화살 · 적 이동 느려짐' },
+};
+const UNIT_IDS = Object.keys(UNITS);
+const RACE_COL = { '인간형': '#5fa8ff', '동물형': '#ff9f43', '곤충형': '#7ee787' };
+const ENEMY = {
+  slime: { name: '슬라임', hp: 40, sp: 42, face: 1, size: 38, gold: 3 },
+  goblin: { name: '고블린', hp: 55, sp: 55, face: -1, size: 44, gold: 3 },
+  bat: { name: '박쥐', hp: 38, sp: 72, face: 1, size: 44, gold: 3, fly: 1 },
+  zombie: { name: '좀비', hp: 90, sp: 34, face: 1, size: 46, gold: 4 },
+  skeleton: { name: '스켈레톤', hp: 75, sp: 48, face: -1, size: 46, gold: 4 },
+  orc: { name: '오크', hp: 140, sp: 38, face: 1, size: 50, gold: 5 },
+  devil: { name: '악마', hp: 120, sp: 58, face: 1, size: 52, gold: 6 },
+  golem: { name: '골렘', hp: 320, sp: 26, face: 1, size: 58, gold: 8 },
+  slimeking: { name: '슬라임킹', hp: 1800, sp: 28, face: 1, size: 70, gold: 60, boss: 1 },
+  demonknight: { name: '데몬 나이트', hp: 4200, sp: 32, face: 1, size: 74, gold: 120, boss: 1 },
+};
+// 카드팩 3종: 많이 살수록 장당 할인, 10장 팩은 영웅 이상 1장 확정
+const PACKS = [
+  { n: 1, name: '1장 팩', disc: 1, c1: '#58b4ff', c2: '#1d5fbf', strip: '#2a7ad8' },
+  { n: 5, name: '5장 팩', disc: .92, c1: '#c38bff', c2: '#6a2bd0', strip: '#8a4dff', tag: '8% 할인' },
+  { n: 10, name: '10장 팩', disc: .85, c1: '#ffd866', c2: '#d88a12', strip: '#e8a020', tag: '영웅↑ 확정', guar: 2 },
+];
+function rollRarity() {
+  G.pity++;
+  if (G.pity >= 40) { G.pity = 0; return 3; } // 카드 40장 안에 전설 보장
+  let r = Math.random(), acc = 0;
+  for (let i = RAR.length - 1; i >= 0; i--) { acc += RAR[i].p; if (r < acc) { if (i === 3) G.pity = 0; return i; } }
+  return 0;
+}
+function cardLayout(n, k) {
+  if (n === 1) return { x: 195, y: 300, w: 150, h: 210 };
+  if (n === 5) { const row = k < 3 ? 0 : 1, col = row ? k - 3 : k, cnt = row ? 2 : 3; return { x: 195 + (col - (cnt - 1) / 2) * 110, y: 228 + row * 158, w: 100, h: 140 }; }
+  const row = k < 5 ? 0 : 1, col = k % 5; return { x: 195 + (col - 2) * 73, y: 250 + row * 118, w: 68, h: 98 };
+}
+function burst(x, y, col, n, o = {}) { const L = G.open || G.cut ? G.ofx : G.fx; if (L.length > 600) return;
+  for (let k = 0; k < n; k++) { const a = o.up ? -Math.PI / 2 + (Math.random() - .5) * 1.6 : Math.random() * 7, v = (o.v || 1) * (40 + Math.random() * 140), T = .55 + Math.random() * .5;
+    L.push({ k: 'p', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, col, t: T, T, g: o.grav || o.conf ? 260 : 0, star: o.star, conf: o.conf, rot: Math.random() * 7, sz: o.sz || (o.star ? 4 : 2.6) }); } }
+function boom(x, y, r, col) { G.fx.push({ k: 'ring', x, y, r, col, t: .3, T: .3 }); }
+function popNum(x, y, s, col, big) { const T = big ? .9 : .7; G.nums.push({ x, y, s, col, t: T, T, big }); }
+let TOAST = null; function toast(s, col = '#fff', sec = 1.6) { TOAST = { s, col, t: sec }; }
+// ───────── 카드팩 개봉: 찢기 → 카드 꺼내기 → 펼치기 → 뒤집기 → 소환 ─────────
+const PK = { x: 195, y: 330, w: 190, h: 260, strip: 48 };
+const ease = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+function updateOpen(dt) {
+  const o = G.open;
+  if (G.cut) { G.cut.t += dt; const c = G.cut; if (G.flash) { G.flash.t -= dt; if (G.flash.t <= 0) G.flash = null; } G.shake = Math.max(0, G.shake - dt);
+    if (c.t > .35 && Math.random() < .6) burst(Math.random() * VW, -10, Math.random() < .5 ? '#ffd34a' : '#fff6c9', 1, { conf: 1, v: .3, sz: 4 }); if (c.t >= c.T) G.cut = null; return; } // 전설 컷신 동안 멈춤
+  o.t += dt; if (o.phase === 'reveal' || o.phase === 'done') o.rt = (o.rt || 0) + dt;
+  if (G.flash) { G.flash.t -= dt; if (G.flash.t <= 0) G.flash = null; }
+  G.shake = Math.max(0, G.shake - dt);
+  if (o.phase === 'pack') {
+    if (o.t > 3.5) o.auto = true; // 가만히 있으면 저절로 찢김
+    if (o.auto) o.tear = Math.min(1, o.tear + dt * 2.6);
+    if (o.tear > 0 && o.tear < 1) { const R = RAR[o.best]; burst(PK.x - PK.w / 2 + PK.w * o.tear, PK.y - PK.h / 2 + PK.strip, Math.random() < .5 ? R.glow : '#fff', o.best >= 2 ? 3 : 1, { v: .6, star: o.best >= 2 && Math.random() < .3 }); }
+    if (o.tear >= 1) { o.phase = 'rip'; o.t = 0; o.tearing = false; G.flash = { col: RAR[o.best].glow, t: .3, T: .3 }; G.shake = o.best >= 2 ? .35 : .12;
+      burst(PK.x, PK.y - PK.h / 2 + PK.strip, RAR[o.best].glow, 20 + o.best * 15, { up: 1, v: 1.4, star: o.best >= 1 }); }
+  } else if (o.phase === 'rip' && o.t > .45) { o.phase = 'out'; o.t = 0; }
+  else if (o.phase === 'out' && o.t > .7) { o.phase = 'spread'; o.t = 0; }
+  else if (o.phase === 'spread' && o.t > .55) { o.phase = 'reveal'; o.t = 0; }
+  else if (o.phase === 'reveal') {
+    for (const c of o.cards) if (!c.shown && o.rt >= c.flipAt + .15) { c.shown = true; c.shownAt = o.rt;
+      if (c.r >= 1) { burst(c.x, c.y, RAR[c.r].glow, c.r * 12, { star: c.r >= 2 }); G.ofx.push({ k: 'wave', x: c.x, y: c.y + 10, col: RAR[c.r].glow, r: c.w * (c.r >= 2 ? 1.4 : .9), t: .45, T: .45, flat: 1 }); }
+      if (c.r >= 2) { G.flash = { col: RAR[c.r].glow, t: c.r === 3 ? .5 : .3, T: c.r === 3 ? .5 : .3 }; G.shake = c.r === 3 ? .5 : .3; burst(c.x, c.y, '#ffffff', 16, { star: 1, v: 1.5 }); }
+      if (c.r === 3) { G.cut = { c, t: 0, T: 2.6 }; return; } }
+    if (o.rt >= o.revealEnd) { o.phase = 'done'; o.t = 0; }
+  }
+}
+function openDown(x, y) {
+  const o = G.open;
+  if (G.cut) { if (G.cut.t > .5) G.cut.t = Math.max(G.cut.t, G.cut.T - .25); return; }
+  if (o.phase === 'pack') { o.tearing = true; o.dragX = x; return; }
+  if (o.phase === 'rip' || o.phase === 'out' || o.phase === 'spread') { o.phase = 'reveal'; o.t = 0; return; }
+  if (o.phase === 'reveal') { // 남은 카드 한꺼번에 뒤집기
+    const last = Math.max(...o.cards.map(c => c.flipAt));
+    const rt = o.rt || 0; if (rt < last - .1) { for (const c of o.cards) if (c.flipAt > rt) c.flipAt = rt + (c.r >= 2 ? .25 : 0); o.revealEnd = rt + .7; }
+    return;
+  }
+  if (o.phase === 'done' && o.t > .2) summonAll();
+}
+function openMove(x) { const o = G.open; if (o.phase === 'pack' && o.tearing) o.tear = Math.max(o.tear, Math.min(1, Math.abs(x - o.dragX) / (PK.w * .8))); }
+function openUp() { const o = G.open; if (o.phase === 'pack' && o.tearing) { o.tearing = false; o.auto = true; } }
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 3.5; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+// Wan 그림 (없으면 예전 스프라이트 시트)
+const ART = {}, BGA = new Image(); BGA.src = '/games/pack-battler/a/bg-arena.webp';
+for (const id of ['knight', 'mage', 'archer', 'wolf', 'bear', 'dragon', 'bee', 'spider', 'slime', 'goblin', 'bat', 'zombie', 'skeleton', 'orc', 'devil', 'golem', 'slimeking', 'demonknight']) { const im = new Image(); im.onload = () => { ART[id] = im; if (ENEMY[id]) ENEMY[id].face = 1; }; im.src = `/games/pack-battler/a/${id}.webp`; }
+function spr(name, cx, by, h, flip, alpha = 1, filter, rot = 0) {
+  const m = /^(.*?)([01])$/.exec(name), im = m && ART[m[1]];
+  if (im) { const atk = m[2] === '1', H = h * 1.12, w = H * im.naturalWidth / im.naturalHeight; ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (atk ? (flip ? -5 : 5) : 0), by); if (rot) ctx.rotate(rot); if (atk) ctx.rotate(flip ? -.12 : .12); if (flip) ctx.scale(-1, 1); if (atk) ctx.scale(1.06, 1.06); ctx.drawImage(im, -w / 2, -H, w, H); ctx.restore(); return; }
+  if (!FR || !FR[name] || !IMG.complete) return; const [sx, sy, sw, sh] = FR[name], w = h * sw / sh;
+  ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx, by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG, sx, sy, sw, sh, -w / 2, -h, w, h); ctx.restore();
+}
+function star(x, y, r, rot) { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, rr2 = i % 2 ? r * .38 : r; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } ctx.closePath(); ctx.fill(); }
+function glowDot(x, y, r, col, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+function drawFxList(L, dt) {
+  for (const f of L) { f.t -= dt; const k = Math.max(0, f.t / f.T), e = 1 - k;
+    if (f.k === 'p') { f.vy += (f.g || 0) * dt; f.vx *= 1 - dt * (f.conf ? 1.5 : .6); f.x += f.vx * dt; f.y += f.vy * dt; f.rot += dt * 6;
+      ctx.globalAlpha = Math.min(1, k * 1.6); ctx.fillStyle = f.col;
+      if (f.conf) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(1, Math.sin(f.rot * 1.7)); ctx.fillRect(-f.sz, -f.sz * .5, f.sz * 2, f.sz); ctx.restore(); }
+      else { ctx.globalCompositeOperation = 'lighter'; if (f.star) star(f.x, f.y, f.sz * (.6 + k * .6), f.rot); else { ctx.beginPath(); ctx.arc(f.x, f.y, f.sz * (.5 + k * .5), 0, 7); ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; } }
+    else if (f.k === 'ring') { ctx.globalAlpha = k * .8; ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y - 10, f.r * (1.2 - k * .5), 0, 7); ctx.stroke(); }
+    else if (f.k === 'wave') { ctx.globalAlpha = k; ctx.strokeStyle = f.col; ctx.lineWidth = 2 + k * 5; ctx.beginPath(); if (f.flat) ctx.arc(f.x, f.y, f.r * ease(e), 0, 7); else ctx.ellipse(f.x, f.y, f.r * ease(e), f.r * ease(e) * .38, 0, 0, 7); ctx.stroke(); }
+    else if (f.k === 'spark') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k; ctx.strokeStyle = f.col; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < f.n; i++) { const a = f.a + i * Math.PI * 2 / f.n, r0 = f.s * e * .4, r1 = f.s * (.4 + e * .7); ctx.moveTo(f.x + Math.cos(a) * r0, f.y + Math.sin(a) * r0); ctx.lineTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1); } ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+    else if (f.k === 'die') { spr(f.type + '0', f.x, f.y - e * 14, f.size * (1 + e * .25), f.flip, k * .9, 'brightness(3) saturate(0)'); }
+    else if (f.k === 'coin') { const kk = ease(e), cx2 = f.x0 + (34 - f.x0) * kk, cy2 = f.y0 + (25 - f.y0) * kk - Math.sin(kk * Math.PI) * 60; ctx.globalAlpha = 1; ctx.fillStyle = '#ffd34a'; ctx.strokeStyle = '#b77b00'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(cx2, cy2, 5 * Math.abs(Math.cos(f.t * 14)) + 1, 5, 0, 0, 7); ctx.fill(); ctx.stroke(); if (f.t <= dt) G.goldPop = .15; }
+    else if (f.k === 'comet') { const kk = ease(e), x = f.x0 + (f.x1 - f.x0) * kk, y = f.y0 + (f.y1 - f.y0) * kk - Math.sin(kk * Math.PI) * 80; ctx.globalCompositeOperation = 'lighter'; glowDot(x, y, 14 + f.r * 5, f.col, 1); glowDot(x, y, 6, '#ffffff', 1); if (Math.random() < .8) G.fx.push({ k: 'p', x, y, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30, col: f.col, t: .4, T: .4, g: 0, sz: 2.2, rot: 0 }); ctx.globalCompositeOperation = 'source-over'; }
+    else if (f.k === 'pillar') { ctx.globalCompositeOperation = 'lighter'; const w = f.w * (1 - e * .6), g = ctx.createLinearGradient(0, f.y - 260, 0, f.y); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, f.col); ctx.globalAlpha = k; ctx.fillStyle = g; ctx.fillRect(f.x - w / 2, f.y - 260, w, 262); ctx.fillStyle = '#fff'; ctx.globalAlpha = k * .7; ctx.fillRect(f.x - w / 6, f.y - 260, w / 3, 262); glowDot(f.x, f.y, f.w * 2, f.col, k); ctx.globalCompositeOperation = 'source-over'; }
+    else if (f.k === 'name') { ctx.globalAlpha = Math.min(1, k * 3); const sc2 = 1 + Math.max(0, .15 - e) * 3; ctx.save(); ctx.translate(f.x, f.y - e * 10); ctx.scale(sc2, sc2); text(f.s, 0, 0, 13, f.col, 'center', 900, '#1b1530'); ctx.restore(); }
+    else if (f.k === 'skill') drawSkill(f, e);
+    else if (f.k === 'flag') drawFlag(f.x, f.y, k);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function drawSkill(f, e) {
+  const hitAt = .42; if (!f.hit && e >= hitAt) skillHit(f);
+  ctx.globalCompositeOperation = 'lighter';
+  // 바닥 마법진
+  const ca = Math.min(1, e * 4) * (1 - Math.max(0, e - .7) / .3); ctx.save(); ctx.translate(f.x, f.y + 4); ctx.scale(1, .4); ctx.rotate(e * 3); ctx.globalAlpha = ca; ctx.strokeStyle = f.col; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, f.r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, f.r * .72, 0, 7); ctx.stroke();
+  ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = i * Math.PI * 4 / 6; ctx.lineTo(Math.cos(a) * f.r * .72, Math.sin(a) * f.r * .72); } ctx.stroke(); ctx.restore();
+  if (e < hitAt) { // 떨어지는 빛 / 메테오 / 화살비
+    const kk = e / hitAt, y = f.y - 300 * (1 - kk * kk);
+    if (f.kind === 'arrow' || f.kind === 'sting') { ctx.globalAlpha = 1; ctx.strokeStyle = f.col; ctx.lineWidth = 2; for (let i = 0; i < 14; i++) { const ax = f.x + Math.sin(i * 12.9) * f.r * .8, ay = y + Math.cos(i * 7.3) * 40; ctx.beginPath(); ctx.moveTo(ax - 6, ay - 22); ctx.lineTo(ax, ay); ctx.stroke(); } }
+    else { const hr = f.ssr ? 26 : 18, tg = ctx.createLinearGradient(0, y - 200, 0, y); tg.addColorStop(0, 'rgba(0,0,0,0)'); tg.addColorStop(1, f.col); ctx.globalAlpha = .9; ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(f.x - hr * 1.1, y); ctx.lineTo(f.x + hr * 1.1, y); ctx.lineTo(f.x + 3, y - 200); ctx.lineTo(f.x - 3, y - 200); ctx.fill();
+      glowDot(f.x, y, hr * 3, f.col, 1); glowDot(f.x, y, hr * 1.3, '#ffffff', 1); ctx.globalAlpha = .3 * kk; ctx.fillStyle = '#000'; ctx.globalCompositeOperation = 'source-over'; ctx.beginPath(); ctx.ellipse(f.x, f.y + 4, f.r * .5 * kk, f.r * .18 * kk, 0, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; }
+  } else { // 폭발
+    const kk = (e - hitAt) / (1 - hitAt); glowDot(f.x, f.y - 10, f.r * (.8 + kk * .9), f.col, (1 - kk)); glowDot(f.x, f.y - 10, f.r * (.6 + kk * .4), f.col, (1 - kk) * .8); glowDot(f.x, f.y - 10, f.r * .55 * (1 - kk * .5), '#ffffff', 1 - kk);
+    ctx.globalAlpha = (1 - kk) * .9; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4 * (1 - kk); ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (.3 + kk), f.r * (.3 + kk) * .4, 0, 0, 7); ctx.stroke();
+    if (f.ssr) { ctx.globalAlpha = (1 - kk) * .8; const g = ctx.createLinearGradient(0, f.y - 400, 0, f.y); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, f.col); ctx.fillStyle = g; const w = f.r * .5 * (1 - kk); ctx.fillRect(f.x - w / 2, f.y - 400, w, 400); }
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function drawFx(dt) {
+  drawFxList(G.fx, dt); G.fx = G.fx.filter(f => f.t > 0);
+  for (const n of G.nums) { const age = (n.T || .7) - n.t, sc2 = n.big ? 1 + Math.max(0, .18 - age) * 5 : 1; ctx.globalAlpha = Math.min(1, n.t * 3); ctx.save(); ctx.translate(n.x, n.y); ctx.scale(sc2, sc2); text(n.s, 0, 0, n.big ? 16 : 11, n.col, 'center', 900, n.big ? '#7a2a00' : 'rgba(0,0,0,.7)'); ctx.restore(); } ctx.globalAlpha = 1;
+}
+function drawMiniPack(cx, cy, P, on, i) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(-.08);
+  const w = 30, h = 44; for (let k = Math.min(2, i); k >= 0; k--) { ctx.fillStyle = k ? 'rgba(0,0,0,.25)' : (on ? '#fff' : '#ccc'); rr(-w / 2 + k * 4, -h / 2 - k * 3, w, h, 5); ctx.fill(); }
+  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, P.c1); g.addColorStop(1, P.c2); ctx.fillStyle = g; rr(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 4); ctx.fill();
+  ctx.fillStyle = P.strip; ctx.fillRect(-w / 2 + 2, -h / 2 + 2, w - 4, 8);
+  text(`${P.n}`, 0, 4, 15, '#fff', 'center', 900, 'rgba(0,0,0,.4)'); ctx.restore();
+}
+// 큰 카드팩 (위쪽 띠를 지그재그로 찢음)
+function zigPts(x0, x1, y) { const pts = [], n = 14; for (let i = 0; i <= n; i++) pts.push([x0 + (x1 - x0) * i / n, y + (i % 2 ? 6 : -6)]); return pts; }
+function drawPack(o, P, cx, cy, sc, alpha, part) {
+  const w = PK.w, h = PK.h, L = -w / 2, T = -h / 2, zy = T + PK.strip, Z = zigPts(L, -L, zy);
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.globalAlpha = alpha;
+  if (part !== 'strip') { // 몸통 (지그재그 아래)
+    ctx.save(); ctx.beginPath(); ctx.moveTo(L, zy); Z.forEach(p => ctx.lineTo(p[0], p[1])); ctx.lineTo(-L, h / 2); ctx.lineTo(L, h / 2); ctx.closePath(); ctx.clip();
+    const g = ctx.createLinearGradient(L, T, -L, h / 2); g.addColorStop(0, P.c1); g.addColorStop(1, P.c2); ctx.fillStyle = g; rr(L, T, w, h, 14); ctx.fill();
+    // 반짝이는 띠
+    const sh = ((G.t * .6) % 1.6 - .3) * w * 1.6; ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(L + sh, T); ctx.lineTo(L + sh + 40, T); ctx.lineTo(L + sh - 40, h / 2); ctx.lineTo(L + sh - 80, h / 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 3; rr(L + 8, zy + 14, w - 16, h / 2 - zy - 22, 10); ctx.stroke();
+    text('CARD PACK', 0, zy + 40, 15, 'rgba(255,255,255,.9)', 'center', 900);
+    // 가운데 문장
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.moveTo(0, zy + 62); ctx.lineTo(44, zy + 112); ctx.lineTo(0, zy + 162); ctx.lineTo(-44, zy + 112); ctx.closePath(); ctx.fill();
+    text(`${P.n}`, 0, zy + 110, P.n >= 10 ? 40 : 48, P.c2, 'center', 900);
+    text(`${P.n}장 들어 있음`, 0, h / 2 - 22, 13, '#fff', 'center', 900, 'rgba(0,0,0,.3)');
+    ctx.fillStyle = P.strip; ctx.fillRect(L, h / 2 - 8, w, 8);
+    ctx.restore();
+  }
+  if (part !== 'body') { // 위 띠
+    ctx.save(); ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(-L, T); ctx.lineTo(Z[Z.length - 1][0], Z[Z.length - 1][1]); for (let i = Z.length - 1; i >= 0; i--) ctx.lineTo(Z[i][0], Z[i][1]); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = P.strip; rr(L, T, w, h, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 2; for (let x = L + 6; x < -L; x += 8) { ctx.beginPath(); ctx.moveTo(x, T + 4); ctx.lineTo(x, T + 14); ctx.stroke(); }
+    text('✂ 여기를 찢으세요', 0, T + 30, 11.5, '#fff', 'center', 900, 'rgba(0,0,0,.3)');
+    ctx.restore();
+  }
+  // 찢어지는 선: 틈으로 등급 빛이 새어 나옴
+  if (part === 'all' && o.tear > 0) {
+    const R = RAR[o.best], end = L + w * o.tear;
+    ctx.save(); ctx.shadowColor = R.glow; ctx.shadowBlur = 10 + o.best * 8; ctx.strokeStyle = o.best >= 1 ? R.glow : '#fff'; ctx.lineWidth = 3 + o.best;
+    ctx.beginPath(); ctx.moveTo(Z[0][0], Z[0][1]); for (const p of Z) { if (p[0] > end) break; ctx.lineTo(p[0], p[1]); } ctx.lineTo(end, zy); ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+}
+function drawCardFace(c, x, y, w, h, flip, alpha = 1) {
+  const R = RAR[c.r], U = UNITS[c.u], sx = Math.abs(Math.cos(flip * Math.PI)), front = flip > .5, s = w / 150;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(Math.max(.02, sx), 1);
+  if (front) { ctx.shadowColor = R.glow; ctx.shadowBlur = 8 + c.r * 10; }
+  ctx.fillStyle = front ? R.col : '#4b3a85'; rr(-w / 2, -h / 2, w, h, 12 * s + 4); ctx.fill(); ctx.shadowBlur = 0;
+  if (front) {
+    const g2 = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g2.addColorStop(0, '#2a2147'); g2.addColorStop(1, '#3d2f6b'); ctx.fillStyle = g2; rr(-w / 2 + 6 * s + 2, -h / 2 + 6 * s + 2, w - 12 * s - 4, h - 12 * s - 4, 9 * s + 2); ctx.fill();
+    spr(c.u + '0', 0, h * .18, h * .52);
+    text(U.name, 0, h * .3, Math.max(11, 19 * s), '#fff', 'center', 900, '#1b1530');
+    if (w >= 90) text(U.race, 0, h * .41, 12 * Math.max(1, s), RACE_COL[U.race], 'center', 800);
+    text('★'.repeat(c.r + 1), 0, -h / 2 + 16 * s + 6, Math.max(10, 17 * s), R.col, 'center', 900, '#1b1530');
+    if (c.r >= 2) { // 홀로그램 반짝임
+      ctx.save(); rr(-w / 2, -h / 2, w, h, 12 * s + 4); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
+      const ph = ((G.t * .7 + c.x * .003) % 1.6) - .3, bx = -w / 2 + ph * w * 1.6, g = ctx.createLinearGradient(bx - 40, -h / 2, bx + 40, h / 2);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.35, c.r === 3 ? 'rgba(255,220,120,.35)' : 'rgba(200,140,255,.3)'); g.addColorStop(.5, 'rgba(255,255,255,.55)'); g.addColorStop(.65, c.r === 3 ? 'rgba(120,255,220,.3)' : 'rgba(120,200,255,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.restore();
+      ctx.strokeStyle = R.glow; ctx.lineWidth = 2; ctx.globalAlpha = alpha * (.5 + .5 * Math.sin(G.t * 6)); rr(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 12 * s + 3); ctx.stroke(); ctx.globalAlpha = alpha; }
+  } else {
+    ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 2; rr(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 8); ctx.stroke();
+    ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.moveTo(0, -h * .2); ctx.lineTo(w * .22, 0); ctx.lineTo(0, h * .2); ctx.lineTo(-w * .22, 0); ctx.closePath(); ctx.fill();
+    text('?', 0, 1, Math.max(14, 34 * s), '#4b3a85', 'center', 900);
+  }
+  ctx.restore();
+}
+function drawRays(x, y, col, n, len, rot, a) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = a; ctx.fillStyle = col; for (let i = 0; i < n; i++) { ctx.rotate(Math.PI * 2 / n); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-len * .09, -len); ctx.lineTo(len * .09, -len); ctx.fill(); } ctx.restore(); ctx.globalAlpha = 1; }
+function drawOpen() {
+  const o = G.open; if (!o) return; const P = PACKS[o.k], t = o.t, R = RAR[o.best];
+  ctx.fillStyle = 'rgba(10,5,25,.82)'; ctx.fillRect(0, 0, VW, VH);
+  if (o.phase === 'pack') {
+    const k = ease(t / .45), drop = (1 - k) * -260;
+    // 높은 등급이면 찢기 전부터 팩이 떨리고 빛이 비침
+    const tremble = o.best >= 2 ? Math.sin(G.t * 50) * (o.best === 3 ? 2.5 : 1.3) * (0.4 + o.tear) : 0;
+    if (o.best >= 1) { ctx.globalCompositeOperation = 'lighter'; glowDot(PK.x, PK.y, 150 + o.best * 30, R.glow, (.12 + .08 * Math.sin(G.t * 4)) * o.best); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    if (o.best === 3 && Math.random() < .25) { // 전설: 팩 주변 번개
+      ctx.strokeStyle = '#fff6c9'; ctx.lineWidth = 2; ctx.shadowColor = '#ffd34a'; ctx.shadowBlur = 12; ctx.beginPath(); let a = Math.random() * 7, r0 = 115, lx = PK.x + Math.cos(a) * r0, ly = PK.y + Math.sin(a) * r0 * 1.2; ctx.moveTo(lx, ly);
+      for (let i = 0; i < 4; i++) { r0 += 10; a += (Math.random() - .5) * .4; ctx.lineTo(PK.x + Math.cos(a) * r0, PK.y + Math.sin(a) * r0 * 1.2); } ctx.stroke(); ctx.shadowBlur = 0; }
+    if (o.best >= 2 && o.tear > 0) drawRays(PK.x, PK.y - PK.h / 2 + PK.strip, R.glow, 12, 240, G.t, o.tear * .25);
+    drawPack(o, P, PK.x + tremble, PK.y + drop, 1 + Math.max(0, .1 - t) , 1, 'all');
+    if (t > .5 && o.tear < .05) { // 손가락 힌트
+      const hx = PK.x - 70 + ((t * .9) % 1) * 140, hy = PK.y - PK.h / 2 + PK.strip + 4;
+      text('👆', hx, hy + 26, 30, '#fff'); text('위쪽을 옆으로 쓱 그어서 찢어요', VW / 2, PK.y + PK.h / 2 + 40, 15, '#fff', 'center', 900, '#1b1530');
+      text('(눌러도 찢어져요)', VW / 2, PK.y + PK.h / 2 + 62, 11.5, '#a99fd6', 'center', 800);
+    }
+  } else if (o.phase === 'rip' || o.phase === 'out' || o.phase === 'spread') {
+    // 찢긴 띠는 날아가고, 카드 뭉치가 팩 위로 올라옴
+    const top = PK.y - PK.h / 2 + PK.strip;
+    if (o.best >= 1) drawRays(PK.x, top, R.glow, o.best === 3 ? 16 : 10, 300, G.t * .8, .14 + o.best * .05);
+    { // 팩 입구에서 솟는 빛기둥
+      const bk = o.phase === 'rip' ? ease(t / .3) : o.phase === 'out' ? 1 - ease(t / .7) * .6 : .4 * (1 - ease(t / .55)), bw = (60 + o.best * 30) * bk;
+      ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(0, 0, 0, top); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, o.best ? R.glow : '#ffffff');
+      ctx.globalAlpha = .85; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(PK.x - bw * .3, top); ctx.lineTo(PK.x + bw * .3, top); ctx.lineTo(PK.x + bw, 0); ctx.lineTo(PK.x - bw, 0); ctx.fill();
+      ctx.globalAlpha = .9; ctx.fillStyle = '#fff'; ctx.fillRect(PK.x - bw * .08, 0, bw * .16, top); glowDot(PK.x, top, 90 * bk + 20, o.best ? R.glow : '#fff', .9); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    const outK = o.phase === 'rip' ? 0 : o.phase === 'out' ? ease(t / .7) : 1, spreadK = o.phase === 'spread' ? ease(t / .55) : 0;
+    const packY = PK.y + spreadK * 420, packA = 1 - spreadK;
+    // 카드 뭉치
+    const stackY = PK.y + 40 - outK * 150, n = o.cards.length;
+    o.cards.forEach((c, i) => {
+      const off = (n - 1 - i) * 2, sx = PK.x + off * .6, sy = stackY - off, sw = 150, sh = 210;
+      const kk = Math.max(0, Math.min(1, spreadK * 1.4 - (i / n) * .4)), e2 = ease(kk);
+      drawCardFace(c, sx + (c.x - sx) * e2, sy + (c.y - sy) * e2, sw + (c.w - sw) * e2, sh + (c.h - sh) * e2, 0);
+    });
+    if (packA > 0) drawPack(o, P, PK.x, packY, 1, packA, 'body');
+    if (o.phase === 'rip') { // 띠가 오른쪽 위로 휙
+      const k = ease(t / .45); ctx.save(); ctx.translate(PK.x + k * 200, top - k * 230); ctx.rotate(k * 1.3); drawPack(o, P, 0, PK.h / 2 - PK.strip, 1, 1 - k, 'strip'); ctx.restore();
+      burst(PK.x - PK.w / 2 + Math.random() * PK.w, top, Math.random() < .5 ? R.glow : '#fff', 1);
+    }
+  } else { // reveal / done (rt = 뒤집기 시작부터 흐른 시간)
+    const t = o.rt || 0;
+    for (const c of o.cards) if (c.shown && c.r >= 2) drawRays(c.x, c.y, RAR[c.r].glow, c.r === 3 ? 16 : 10, c.r === 3 ? 330 : 200, G.t * (c.r === 3 ? 1.4 : .8), c.r === 3 ? .3 : .2);
+    for (const c of o.cards) {
+      const fk = Math.max(0, Math.min(1, (t - c.flipAt) / .3));
+      // 높은 등급 카드는 뒤집히기 직전 떨림 + 빛
+      let jx = 0; if (fk === 0 && c.r >= 2 && t > c.flipAt - .45) { jx = Math.sin(G.t * 60) * 2.5; ctx.save(); ctx.shadowColor = RAR[c.r].glow; ctx.shadowBlur = 30; ctx.fillStyle = RAR[c.r].glow; ctx.globalAlpha = .5; rr(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h, 10); ctx.fill(); ctx.restore(); }
+      const since = t - c.flipAt - .3, pop = c.r >= 2 && since > 0 ? 1 + Math.max(0, .25 - since) * .6 : 1;
+      drawCardFace(c, c.x + jx, c.y, c.w * pop, c.h * pop, fk);
+    }
+    // 가장 좋은 카드가 공개되면 큰 글씨
+    const bc = o.cards[o.cards.length - 1];
+    if (bc.shown && bc.r >= 1) { const big = bc.r === 3 ? '🌟 전설 등장! 🌟' : bc.r === 2 ? '✨ 영웅 등장! ✨' : '희귀 등장!'; text(big, VW / 2, o.cards.length === 1 ? 445 : 478, bc.r >= 2 ? 26 : 18, RAR[bc.r].col, 'center', 900, '#1b1530'); }
+    if (o.phase === 'done') {
+      const cnt = [0, 0, 0, 0]; o.cards.forEach(c => cnt[c.r]++);
+      const sum = cnt.map((v, i) => v ? `${RAR[i].name} ${v}` : '').filter(Boolean).reverse().join(' · ');
+      text(sum, VW / 2, 120, 14, '#fff', 'center', 900);
+      ctx.globalAlpha = .6 + Math.sin(G.t * 5) * .4; text('눌러서 모음집에 넣기!', VW / 2, 640, 18, '#ffd34a', 'center', 900, '#1b1530'); ctx.globalAlpha = 1;
+    } else text('누르면 한꺼번에 뒤집어요', VW / 2, 640, 12, '#a99fd6', 'center', 800);
+  }
+  drawFxList(G.ofx, FDT); G.ofx = G.ofx.filter(f => f.t > 0);
+  if (G.cut) drawCut();
+  if (G.flash) { ctx.globalAlpha = G.flash.t / G.flash.T * .85; ctx.fillStyle = G.flash.col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
+}
+// 전설 카드 컷신: 화면 가운데로 크게 + 회전하는 빛 + 이름 띠
+function drawCut() {
+  const C = G.cut, c = C.c, t = C.t, R = RAR[3], U = UNITS[c.u], inK = ease(t / .45), outK = t > C.T - .35 ? ease((t - (C.T - .35)) / .35) : 0;
+  ctx.globalAlpha = .92 * (1 - outK); ctx.fillStyle = '#0a0518'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  const cx = c.x + (VW / 2 - c.x) * inK * (1 - outK), cy = c.y + (300 - c.y) * inK * (1 - outK), sc2 = 1 + (210 / c.w - 1) * inK * (1 - outK);
+  ctx.globalCompositeOperation = 'lighter';
+  drawRays(cx, cy, '#ffd34a', 18, 420, t * .9, .35 * inK * (1 - outK)); drawRays(cx, cy, '#ffffff', 9, 300, -t * 1.3, .18 * inK * (1 - outK));
+  ctx.globalCompositeOperation = 'lighter'; glowDot(cx, cy, 220, '#ffd34a', .55 * inK * (1 - outK));
+  for (let i = 0; i < 3; i++) { const rk = ((t * .9 + i / 3) % 1); ctx.globalAlpha = (1 - rk) * .7 * (1 - outK); ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 80 + rk * 220, 0, 7); ctx.stroke(); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  const bob = Math.sin(t * 3) * 4 * inK; drawCardFace(c, cx, cy + bob, c.w * sc2, c.h * sc2, 1, 1);
+  if (t > .5 && outK < 1) { const bk = ease((t - .5) / .3), y = 500; ctx.globalAlpha = 1 - outK;
+    ctx.save(); ctx.translate(VW / 2, y); ctx.scale(bk, 1); const g = ctx.createLinearGradient(-VW / 2, 0, VW / 2, 0); g.addColorStop(0, 'rgba(245,179,1,0)'); g.addColorStop(.2, 'rgba(245,179,1,.95)'); g.addColorStop(.8, 'rgba(245,179,1,.95)'); g.addColorStop(1, 'rgba(245,179,1,0)'); ctx.fillStyle = g; ctx.fillRect(-VW / 2, -34, VW, 68); ctx.restore();
+    text('LEGENDARY', VW / 2, y - 12, 26, '#fff', 'center', 900, '#7a4b00'); text(`${U.name} · ${U.race}`, VW / 2, y + 16, 15, '#3a2400', 'center', 900);
+    text('★★★★', VW / 2, y + 52, 22, '#ffd34a', 'center', 900, '#1b1530'); ctx.globalAlpha = 1; }
+}
+const SKILL_NAME = { knight: '대지 가르기', mage: '마력 폭발', archer: '화살비', wolf: '광란의 발톱', bear: '대지 강타', dragon: '메테오', bee: '벌떼 돌격', spider: '독거미 그물' };
+function skillHit(f) {
+  f.hit = true; G.shake = Math.max(G.shake, f.ssr ? .45 : .25); if (f.ssr) G.flash2 = { col: f.col, t: .18, T: .18 };
+  let n = 0; for (const e of G.enemies) { const p = enemyXY(e); if (Math.hypot(p.x - f.x, p.y - f.y) <= f.r) { n++; e.hit = .2; damage(e, f.dmg, f.col, false, true); if (f.kind === 'web') e.slow = 3; if (f.kind === 'fire') { e.burn = 3; e.burnDmg = f.dmg * .08; e.burnAcc = -f.dmg; } } }
+  if (n) popNum(f.x, f.y - 46, Math.round(f.dmg).toLocaleString() + (n > 1 ? ` ×${n}` : '') + '!', '#ffe14a', true);
+  burst(f.x, f.y - 10, f.col, f.ssr ? 60 : 30, { grav: 1, v: 1.5, sz: 3.5 }); burst(f.x, f.y - 10, '#ffffff', f.ssr ? 20 : 10, { star: 1, v: 1.3 });
+  if (G.fx.length < 450) for (let i = 0; i < (f.ssr ? 10 : 6); i++) { const a = i / (f.ssr ? 10 : 6) * 7; G.fx.push({ k: 'spark', x: f.x + Math.cos(a) * f.r * .5, y: f.y - 8 + Math.sin(a) * f.r * .2, col: f.col, a, n: 6, s: 30, t: .3, T: .3 }); }
+  G.fx.push({ k: 'wave', x: f.x, y: f.y, col: f.col, r: f.r * 1.15, t: .45, T: .45 });
+}
+function banner(s, sub, col, boss, T = 1.7) { G.banner = { s, sub, col, boss, t: 0, T }; }
+// ───────── 카드팩 레인 대전 (샘플 v0.1) ─────────
+// 지역 3곳에 카드를 내서, 6턴이 끝났을 때 3곳 중 2곳에서 힘 합계가 높으면 승리.
+// 에너지는 턴 수만큼(1~6). 카드는 놓을 때 공개되며 공개 효과가 바로 발동.
+// 이기면 골드 → 카드팩을 찢어 새 카드 → 덱이 강해짐.
+
+const CARD = {
+  knight: { cost: 2, pow: 3, txt: '공개: 이 지역 내 다른 카드 +1' },
+  mage: { cost: 3, pow: 3, txt: '공개: 이 지역 상대 카드 중 가장 센 것 −2' },
+  archer: { cost: 1, pow: 2, txt: '공개: 다른 지역의 가장 센 상대 카드 −1' },
+  wolf: { cost: 2, pow: 2, txt: '지속: 매 턴 끝날 때 +1' },
+  bear: { cost: 4, pow: 7, txt: '크고 단단해요' },
+  dragon: { cost: 5, pow: 5, txt: '공개: 이 지역 상대 카드 모두 −1' },
+  bee: { cost: 1, pow: 1, txt: '공개: 이 지역에 내 카드가 3장 이상이면 +3' },
+  spider: { cost: 2, pow: 1, txt: '공개: 이 지역 상대 카드 수만큼 +1' },
+};
+const MON = {
+  slime: { cost: 1, pow: 2 }, goblin: { cost: 1, pow: 1, txt: '공개: 다른 지역 내 카드 하나 +2' }, bat: { cost: 2, pow: 3 },
+  zombie: { cost: 2, pow: 2, txt: '지속: 매 턴 끝날 때 +1' }, skeleton: { cost: 3, pow: 4 }, orc: { cost: 3, pow: 5 },
+  devil: { cost: 4, pow: 4, txt: '공개: 이 지역 상대 카드 중 가장 센 것 −2' }, golem: { cost: 5, pow: 8 },
+  slimeking: { cost: 6, pow: 11 }, demonknight: { cost: 6, pow: 9, txt: '공개: 이 지역 상대 카드 모두 −1' },
+};
+const LANES = [
+  { name: '숲', txt: '동물형 +1', test: c => c.side === 0 && UNITS[c.u].race === '동물형' }, { name: '성벽', txt: '인간형 +1', test: c => c.side === 0 && UNITS[c.u].race === '인간형' },
+  { name: '꽃밭', txt: '곤충형 +1', test: c => c.side === 0 && UNITS[c.u].race === '곤충형' }, { name: '폐허', txt: '몬스터 +1', test: c => c.side === 1 },
+  { name: '평원', txt: '효과 없음', test: () => false }, { name: '늪', txt: '모든 카드 −1', test: () => true, v: -1 },
+];
+const STAGES = [
+  { name: '슬라임 무리', deck: 'slime4 goblin3 bat3 zombie2' }, { name: '고블린 습격', deck: 'goblin3 bat3 skeleton3 zombie2 orc1' },
+  { name: '언데드 행진', deck: 'zombie4 skeleton4 devil2 golem1 bat1' }, { name: '오크 부대', deck: 'orc4 skeleton3 devil2 golem2 slimeking1' },
+  { name: '슬라임킹', deck: 'slime3 bat2 orc2 golem2 slimeking2 devil1' }, { name: '데몬 나이트', deck: 'devil3 orc3 golem2 demonknight2 slimeking1 skeleton1' },
+];
+const PACK_GOLD = [10, 40, 75], RBON = [0, 1, 2, 3], SLOTS = 4, TURNS = 6;
+const LX = i => 10 + i * 125, LW = 120;
+
+// ───────── 상태 ─────────
+let G, SAVE_KEY = 'lane_battle_v1';
+function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } }
+function newGame() {
+  const s = loadSave();
+  G = { ofx: [], fx: [], nums: [], banner: null, cut: null, flash: null, flash2: null, shake: 0, open: null, t: 0, speed: 1, pity: 0, enemies: [],
+    screen: 'menu', gold: s ? s.gold : 30, stage: s ? s.stage : 0, wins: s ? s.wins : 0, coll: s ? s.coll : ['knight', 'knight', 'archer', 'archer', 'wolf', 'bee', 'bee', 'mage', 'spider', 'bear', 'wolf', 'archer'].map(u => ({ u, r: 0 })), m: null, drag: null, info: null };
+}
+function save() { localStorage.setItem(SAVE_KEY, JSON.stringify({ gold: G.gold, stage: G.stage, wins: G.wins, coll: G.coll })); }
+const cardScore = c => CARD[c.u].pow + RBON[c.r] * 1.5 + (CARD[c.u].cost <= 2 ? 1 : 0);
+function buildDeck() { const out = [], cnt = {}; for (const c of G.coll.slice().sort((a, b) => cardScore(b) - cardScore(a))) { if ((cnt[c.u] || 0) >= 3) continue; cnt[c.u] = (cnt[c.u] || 0) + 1; out.push(c); if (out.length >= 12) break; } return out; }
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// ───────── 대결 ─────────
+let CID = 0;
+function startMatch() {
+  const st = STAGES[Math.min(G.stage, STAGES.length - 1)], loop = Math.floor(G.stage / STAGES.length);
+  const mine = shuffle(buildDeck().map(c => ({ id: ++CID, u: c.u, r: c.r, side: 0 })));
+  const theirs = shuffle(st.deck.split(' ').flatMap(x => { const m = /(\D+)(\d+)/.exec(x); return Array.from({ length: +m[2] }, () => ({ id: ++CID, u: m[1], r: Math.min(3, loop), side: 1 })); }));
+  const lanes = shuffle(LANES.slice()).slice(0, 3).map(L => ({ ...L, cards: [[], []] }));
+  G.m = { turn: 1, energy: 1, used: 0, lanes, deck: [mine, theirs], hand: [[], []], phase: 'play', placed: [], queue: [], rt: 0, stName: st.name };
+  for (let i = 0; i < 3; i++) { draw(0); draw(1); } draw(0); draw(1);
+  G.screen = 'match'; banner(`대결 · ${st.name}`, '지역 3곳 중 2곳에서 이기면 승리!', '#ffffff', false, 1.8);
+}
+function draw(side) { const m = G.m; if (m.hand[side].length >= 7 || !m.deck[side].length) return; m.hand[side].push(m.deck[side].shift()); }
+const D = c => c.side === 0 ? CARD[c.u] : MON[c.u];
+function power(c, L) { let p = D(c).pow + RBON[c.r] + (c.buff || 0); if (L && L.test(c)) p += L.v || 1; return Math.max(0, p); }
+const lanePow = (L, side) => L.cards[side].filter(c => c.shown).reduce((a, c) => a + power(c, L), 0);
+function placeCard(card, li) {
+  const m = G.m, L = m.lanes[li], cost = D(card).cost;
+  if (m.phase !== 'play') return false; if (L.cards[0].length >= SLOTS) { toast('이 지역은 꽉 찼어요', '#ffb3a8'); return false; }
+  if (m.used + cost > m.energy) { toast('에너지가 모자라요', '#ffb3a8'); return false; }
+  m.hand[0] = m.hand[0].filter(c => c !== card); L.cards[0].push(card); card.lane = li; card.shown = false; card.mine = true; m.used += cost; m.placed.push(card); return true;
+}
+function unplace(card) { const m = G.m; if (!m.placed.includes(card)) return; const L = m.lanes[card.lane]; L.cards[0] = L.cards[0].filter(c => c !== card); m.placed = m.placed.filter(c => c !== card); m.used -= D(card).cost; m.hand[0].push(card); }
+function aiPlay() { // 상대: 비싼 카드부터, 지고 있거나 비슷한 지역에
+  const m = G.m; let e = m.energy; const hand = m.hand[1].slice().sort((a, b) => D(b).cost - D(a).cost), out = [];
+  for (const c of hand) { if (D(c).cost > e) continue; let best = -1, bs = -1e9;
+    m.lanes.forEach((L, i) => { if (L.cards[1].length >= SLOTS) return; const mine = lanePow(L, 0) + m.placed.filter(p => p.lane === i).reduce((a, p) => a + power(p, L), 0), their = lanePow(L, 1) + out.filter(o => o.lane === i).reduce((a, o) => a + power(o.c, L), 0);
+      const diff = their - mine, sc = (diff < 0 ? 10 + diff * .5 : diff < 6 ? 8 - diff : 2) + Math.random() * 2 + (L.test({ ...c, side: 1 }) ? 2 : 0); if (sc > bs) { bs = sc; best = i; } });
+    if (best < 0) continue; e -= D(c).cost; out.push({ c, lane: best }); }
+  for (const o of out) { m.hand[1] = m.hand[1].filter(c => c !== o.c); m.lanes[o.lane].cards[1].push(o.c); o.c.lane = o.lane; o.c.shown = false; }
+  return out.map(o => o.c);
+}
+function endTurn() {
+  const m = G.m; if (m.phase !== 'play') return; m.phase = 'reveal'; const theirs = aiPlay();
+  m.queue = m.placed.concat(theirs); m.placed = []; m.rt = .35;
+}
+function nearestTop(list, L) { let b = null; for (const c of list) if (c.shown && (!b || power(c, L) > power(b, L))) b = c; return b; }
+function fxNum(c, s, col) { const p = cardXY(c); if (p) G.nums.push({ x: p.x, y: p.y - 30, s, col, t: .9, T: .9, big: true }); }
+function buff(c, v) { c.buff = (c.buff || 0) + v; fxNum(c, (v > 0 ? '+' : '') + v, v > 0 ? '#7ee787' : '#ff7b72'); const p = cardXY(c); if (p) G.fx.push({ k: 'wave', x: p.x, y: p.y, col: v > 0 ? '#7ee787' : '#ff7b72', r: 34, t: .35, T: .35, flat: 1 }); }
+function reveal(c) {
+  const m = G.m, L = m.lanes[c.lane], me = c.side, foe = 1 - me, mine = L.cards[me].filter(x => x.shown && x !== c), theirs = L.cards[foe].filter(x => x.shown);
+  c.shown = true; c.flip = 0; const p = cardXY(c); if (p) { burst(p.x, p.y, RAR[c.r].glow, 8 + c.r * 6, { star: c.r >= 2 }); if (c.r >= 2) G.shake = .2; }
+  switch (c.u) {
+    case 'knight': mine.forEach(x => buff(x, 1)); break;
+    case 'mage': case 'devil': { const t = nearestTop(theirs, L); if (t) buff(t, -2); break; }
+    case 'archer': { let bt = null, bl = null; m.lanes.forEach((L2, i) => { if (i === c.lane) return; const t = nearestTop(L2.cards[foe], L2); if (t && (!bt || power(t, L2) > power(bt, bl))) { bt = t; bl = L2; } }); if (bt) buff(bt, -1); break; }
+    case 'dragon': case 'demonknight': theirs.forEach(x => buff(x, -1)); if (c.u === 'dragon' && theirs.length) burst(p.x, p.y - 60, '#ff7b2e', 20); break;
+    case 'bee': if (mine.length + 1 >= 3) buff(c, 3); break;
+    case 'spider': if (theirs.length) buff(c, theirs.length); break;
+    case 'goblin': { const others = m.lanes.filter((_, i) => i !== c.lane).flatMap(L2 => L2.cards[me].filter(x => x.shown)); if (others.length) buff(others[Math.floor(Math.random() * others.length)], 2); break; }
+  }
+}
+function endOfTurn() {
+  const m = G.m; for (const L of m.lanes) for (const side of [0, 1]) for (const c of L.cards[side]) if (c.shown && (c.u === 'wolf' || c.u === 'zombie') && c.turnPlaced !== m.turn) buff(c, 1);
+  if (m.turn >= TURNS) return finish();
+  m.turn++; m.energy = m.turn; m.used = 0; m.phase = 'play'; draw(0); draw(1);
+  if (m.turn === TURNS) banner('마지막 턴!', `에너지 ${m.energy}`, '#ffd34a', false, 1.3);
+}
+function finish() {
+  const m = G.m; let wins = 0, losses = 0; m.result = m.lanes.map(L => { const a = lanePow(L, 0), b = lanePow(L, 1); if (a > b) wins++; else if (b > a) losses++; return a > b ? 1 : b > a ? -1 : 0; });
+  let win = wins > losses; if (wins === losses) { const ta = m.lanes.reduce((s, L) => s + lanePow(L, 0), 0), tb = m.lanes.reduce((s, L) => s + lanePow(L, 1), 0); win = ta > tb; }
+  const reward = win ? 15 + G.stage * 4 : 6; G.gold += reward; if (win) { G.stage++; G.wins++; }
+  m.phase = 'done'; m.win = win; m.reward = reward; m.doneT = 0; save();
+  if (win) { banner('승리!', `+${reward}골드`, '#7ee787', false, 2); for (let i = 0; i < 30; i++) burst(Math.random() * VW, 100 + Math.random() * 300, ['#ffd34a', '#7ee787', '#8ccaff'][i % 3], 1, { conf: 1, v: .5, sz: 4 }); }
+  else { banner('패배…', `+${reward}골드`, '#ff7b72', false, 2); G.shake = .3; }
+}
+function update(dt) {
+  if (G.open) { updateOpen(dt); return; }
+  dt *= G.speed; G.t += dt; G.shake = Math.max(0, G.shake - dt);
+  if (G.banner) { G.banner.t += dt; if (G.banner.t > G.banner.T) G.banner = null; }
+  const m = G.m;
+  if (G.screen === 'match' && m) {
+    for (const L of m.lanes) for (const s of [0, 1]) for (const c of L.cards[s]) if (c.shown && c.flip < 1) c.flip = Math.min(1, (c.flip || 0) + dt * 4);
+    if (m.phase === 'reveal') { m.rt -= dt; if (m.rt <= 0) { if (m.queue.length) { const c = m.queue.shift(); c.turnPlaced = m.turn; reveal(c); m.rt = .55; } else { endOfTurn(); } } }
+    if (m.phase === 'done') m.doneT += dt;
+  }
+  for (const n of G.nums) { n.t -= dt; n.y -= 22 * dt; } G.nums = G.nums.filter(n => n.t > 0);
+}
+
+// ───────── 카드팩 (상점) ─────────
+const packPrice = i => PACK_GOLD[i];
+function buyPack(i) {
+  if (G.open || G.screen !== 'menu') return; const P = PACKS[i]; if (G.gold < packPrice(i)) return toast('골드가 모자라요', '#ffb3a8');
+  G.gold -= packPrice(i); const force = +(q.get('force') ?? -1), cards = [];
+  for (let k = 0; k < P.n; k++) cards.push({ u: UNIT_IDS[Math.floor(Math.random() * UNIT_IDS.length)], r: rollRarity() });
+  if (force >= 0 && !G.forced) { cards[cards.length - 1].r = force; G.forced = 1; }
+  if (P.guar && !cards.some(c => c.r >= P.guar)) cards[Math.floor(Math.random() * cards.length)].r = P.guar;
+  cards.sort((a, b) => a.r - b.r); let at = 0; cards.forEach((c, k) => { Object.assign(c, cardLayout(P.n, k)); if (c.r >= 2) at += .45; c.flipAt = at; at += P.n === 1 ? 0 : .2; if (c.r >= 2) at += .35; });
+  G.open = { k: i, cards, best: cards[cards.length - 1].r, phase: 'pack', t: 0, tear: 0, auto: false, revealEnd: at + .35 };
+}
+function summonAll() { const o = G.open; if (!o) return; for (const c of o.cards) { G.coll.push({ u: c.u, r: c.r }); G.fx.push({ k: 'comet', x0: c.x, y0: c.y, x1: 300, y1: 600, col: RAR[c.r].glow, r: c.r, t: .5, T: .5 }); } G.open = null; save(); toast(`카드 ${o.cards.length}장이 모음집에 들어왔어요`, '#ffd34a'); }
+
+// ───────── 위치 · 입력 ─────────
+function slotXY(li, side, k) { const col = k % 2, row = Math.floor(k / 2); return { x: LX(li) + 31 + col * 58, y: side === 1 ? 222 - row * 70 - 34 : 292 + row * 70 + 34 }; }
+function cardXY(c) { const m = G.m; if (!m || c.lane === undefined) return null; const L = m.lanes[c.lane], k = L.cards[c.side].indexOf(c); return k < 0 ? null : slotXY(c.lane, c.side, k); }
+function handXY(i, n) { const w = Math.min(54, 300 / Math.max(1, n - 1)); return { x: VW / 2 + (i - (n - 1) / 2) * w, y: 520 + Math.abs(i - (n - 1) / 2) * 3 }; }
+const hitR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+const toLocal = e => ({ x: e.clientX / SC - OX, y: e.clientY / SC });
+const BTN = { end: { x: 250, y: 600, w: 128, h: 52 }, packs: [0, 1, 2].map(i => ({ x: 12 + i * 124, y: 430, w: 118, h: 82 })), start: { x: 40, y: 560, w: 310, h: 62 }, back: { x: 95, y: 560, w: 200, h: 52 } };
+cv.addEventListener('pointerdown', e => {
+  const { x, y } = toLocal(e);
+  if (G.open) return openDown(x, y);
+  if (G.screen === 'menu') { for (let i = 0; i < 3; i++) if (hitR(BTN.packs[i], x, y)) return buyPack(i); if (hitR(BTN.start, x, y)) return startMatch(); return; }
+  const m = G.m; if (!m) return;
+  if (m.phase === 'done') { if (m.doneT > .8 && hitR(BTN.back, x, y)) { G.screen = 'menu'; G.m = null; } return; }
+  if (hitR(BTN.end, x, y)) return endTurn();
+  if (m.phase !== 'play') return;
+  // 손패
+  const n = m.hand[0].length; for (let i = n - 1; i >= 0; i--) { const p = handXY(i, n); if (Math.abs(x - p.x) < 30 && Math.abs(y - p.y) < 44) { const c = m.hand[0][i]; G.info = c; G.drag = { c, x, y, sx: x, sy: y, moved: false }; cv.setPointerCapture(e.pointerId); return; } }
+  // 이번 턴에 낸 카드 누르면 되돌리기
+  for (const c of m.placed) { const p = cardXY(c); if (p && Math.abs(x - p.x) < 28 && Math.abs(y - p.y) < 34) { unplace(c); return; } }
+  // 놓인 카드 정보
+  for (const L of m.lanes) for (const s of [0, 1]) for (const c of L.cards[s]) { const p = cardXY(c); if (p && c.shown && Math.abs(x - p.x) < 28 && Math.abs(y - p.y) < 34) { G.info = c; return; } }
+});
+cv.addEventListener('pointermove', e => { const { x, y } = toLocal(e); if (G.open) return openMove(x); const d = G.drag; if (!d) return; d.x = x; d.y = y; if (Math.hypot(x - d.sx, y - d.sy) > 10) d.moved = true; });
+const up = () => { if (G.open) return openUp(); const d = G.drag; G.drag = null; if (!d || !d.moved) return; if (d.y < 420) { const li = Math.max(0, Math.min(2, Math.floor((d.x - 10) / 125))); placeCard(d.c, li); } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { G.drag = null; if (G.open) openUp(); });
+
+// ───────── 그리기 ─────────
+function drawMini(c, x, y, w, h, faceUp, L, ghost) {
+  ctx.save(); ctx.globalAlpha = ghost ? .6 : 1; const R = RAR[c.r], flip = faceUp ? Math.abs(Math.cos((1 - (c.flip ?? 1)) * Math.PI / 2)) : 1; ctx.translate(x, y); ctx.scale(Math.max(.05, flip), 1);
+  if (!faceUp) { ctx.fillStyle = '#4b3a85'; rr(-w / 2, -h / 2, w, h, 8); ctx.fill(); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 1.5; rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 6); ctx.stroke(); text('?', 0, 0, 18, '#ffd34a', 'center', 900); ctx.restore(); return; }
+  const mon = c.side === 1; ctx.fillStyle = mon ? '#8a2b3a' : R.col; rr(-w / 2, -h / 2, w, h, 8); ctx.fill();
+  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, mon ? '#3a1724' : '#2a2147'); g.addColorStop(1, mon ? '#5a2232' : '#3d2f6b'); ctx.fillStyle = g; rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 6); ctx.fill();
+  ctx.save(); rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 6); ctx.clip(); spr(c.u + '0', 0, h / 2 - 4, h * .82); ctx.restore();
+  if (c.r >= 2 && !mon) { ctx.strokeStyle = R.glow; ctx.lineWidth = 2; ctx.globalAlpha = (ghost ? .6 : 1) * (.5 + .5 * Math.sin(G.t * 5)); rr(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 8); ctx.stroke(); ctx.globalAlpha = ghost ? .6 : 1; }
+  const s = w / 60; ctx.fillStyle = '#2f6fe4'; ctx.beginPath(); ctx.arc(-w / 2 + 9 * s, -h / 2 + 9 * s, 9 * s, 0, 7); ctx.fill(); text(D(c).cost, -w / 2 + 9 * s, -h / 2 + 9.5 * s, 11 * s, '#fff', 'center', 900);
+  const pw = power(c, L), base = D(c).pow + RBON[c.r], col = pw > base ? '#7ee787' : pw < base ? '#ff8a80' : '#ffffff';
+  ctx.fillStyle = '#1b1530'; ctx.beginPath(); ctx.arc(w / 2 - 10 * s, h / 2 - 10 * s, 10 * s, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 1.5; ctx.stroke(); text(pw, w / 2 - 10 * s, h / 2 - 9.5 * s, 12 * s, col, 'center', 900);
+  ctx.restore();
+}
+function drawMatch() {
+  const m = G.m; const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#2a1534'); g.addColorStop(.5, '#1f2a3a'); g.addColorStop(1, '#16142a'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  if (BGA.complete && BGA.naturalWidth) { ctx.globalAlpha = .45; ctx.drawImage(BGA, 0, 120, 540, 620, 0, 52, VW, 380); ctx.globalAlpha = 1; }
+  text(`상대: ${m.stName}`, 14, 20, 13, '#ffb3a8', 'left', 900); text(`손패 ${m.hand[1].length} · 덱 ${m.deck[1].length}`, 14, 38, 10.5, '#c9a0b0', 'left', 800);
+  text(`턴 ${m.turn} / ${TURNS}`, VW - 14, 20, 15, '#fff', 'right', 900); text(`🪙 ${G.gold}`, VW - 14, 38, 11, '#ffd34a', 'right', 800);
+  m.lanes.forEach((L, i) => { const x = LX(i);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; rr(x, 52, LW, 380, 12); ctx.fill();
+    for (let k = 0; k < SLOTS; k++) for (const s of [0, 1]) { const p = slotXY(i, s, k); ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 1.5; rr(p.x - 26, p.y - 32, 52, 64, 7); ctx.stroke(); }
+    const a = lanePow(L, 0), b = lanePow(L, 1), res = m.result ? m.result[i] : (a > b ? 1 : b > a ? -1 : 0);
+    ctx.fillStyle = '#2b2350'; rr(x + 6, 228, LW - 12, 46, 12); ctx.fill(); ctx.strokeStyle = res > 0 ? '#7ee787' : res < 0 ? '#ff7b72' : 'rgba(255,255,255,.25)'; ctx.lineWidth = 2.5; ctx.stroke();
+    text(L.name, x + LW / 2, 242, 12.5, '#fff', 'center', 900); text(L.txt, x + LW / 2, 260, 9.5, '#c9c0ff', 'center', 800);
+    text(b, x + 18, 238, 15, res < 0 ? '#ff7b72' : '#ffb3a8', 'center', 900); text(a, x + 18, 262, 15, res > 0 ? '#7ee787' : '#b3e6ff', 'center', 900);
+    for (const s of [1, 0]) L.cards[s].forEach((c, k) => { const p = slotXY(i, s, k); drawMini(c, p.x, p.y, 52, 64, s === 0 || c.shown, L); });
+    if (m.phase === 'done') { const r = m.result[i]; text(r > 0 ? '승' : r < 0 ? '패' : '무', x + LW - 18, 250, 18, r > 0 ? '#7ee787' : r < 0 ? '#ff7b72' : '#fff', 'center', 900, '#1b1530'); }
+  });
+  // 드래그 중 지역 강조
+  const d = G.drag; if (d && d.moved && d.y < 420) { const li = Math.max(0, Math.min(2, Math.floor((d.x - 10) / 125))); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 3; rr(LX(li), 52, LW, 380, 12); ctx.stroke(); }
+  // 아래: 에너지 · 손패 · 턴 종료
+  ctx.fillStyle = '#211a3a'; ctx.fillRect(0, 440, VW, VH - 440);
+  const left = m.energy - m.used; ctx.fillStyle = '#2f6fe4'; ctx.beginPath(); ctx.arc(46, 626, 26, 0, 7); ctx.fill(); ctx.strokeStyle = '#9fc4ff'; ctx.lineWidth = 3; ctx.stroke(); text(`${left}`, 46, 622, 22, '#fff', 'center', 900); text(`/${m.energy}`, 46, 642, 10, '#cfe0ff', 'center', 800); text('에너지', 46, 664, 10, '#9fc4ff', 'center', 800);
+  const n = m.hand[0].length; m.hand[0].forEach((c, i) => { if (d && d.c === c && d.moved) return; const p = handXY(i, n), can = D(c).cost <= left && m.phase === 'play'; ctx.save(); if (!can) ctx.filter = 'brightness(.55)'; drawMini(c, p.x, p.y - (G.info === c ? 10 : 0), 60, 84, true, null); ctx.restore(); });
+  if (d && d.moved) drawMini(d.c, d.x, d.y, 60, 84, true, null, true);
+  const e = BTN.end, play = m.phase === 'play'; ctx.fillStyle = play ? '#e5484d' : '#3e3656'; rr(e.x, e.y, e.w, e.h, 14); ctx.fill(); text(play ? (m.turn === TURNS ? '마지막 턴 종료' : '턴 종료 ▶') : m.phase === 'reveal' ? '공개 중…' : '대결 끝', e.x + e.w / 2, e.y + e.h / 2, 14, '#fff', 'center', 900);
+  const I = G.info; if (I) { const isU = I.side === 0, nm = isU ? UNITS[I.u].name : ENEMY[I.u].name; text(`${nm} · 비용 ${D(I).cost} · 힘 ${D(I).pow + RBON[I.r]}${I.r ? ` (${RAR[I.r].name})` : ''}`, VW / 2, 454, 12, '#fff', 'center', 900); text(D(I).txt || '특별한 효과 없음', VW / 2, 472, 11, '#c9c0ff', 'center', 700); }
+  else text(play ? '카드를 끌어 지역에 놓아요 · 낸 카드를 누르면 되돌려요' : '', VW / 2, 462, 10.5, '#a99fd6', 'center', 700);
+  if (m.phase === 'done' && m.doneT > .6) { ctx.fillStyle = 'rgba(10,5,25,.6)'; ctx.fillRect(0, 440, VW, VH - 440); text(m.win ? '🏆 승리!' : '패배…', VW / 2, 500, 26, m.win ? '#7ee787' : '#ff7b72', 'center', 900, '#1b1530'); text(`+${m.reward}골드`, VW / 2, 534, 15, '#ffd34a', 'center', 900);
+    const b = BTN.back; ctx.fillStyle = '#2f9e44'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill(); text('카드팩 상점으로', b.x + b.w / 2, b.y + b.h / 2, 15, '#fff', 'center', 900); }
+}
+function drawMenu() {
+  const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#2a1d4f'); g.addColorStop(1, '#14102a'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  if (BGA.complete && BGA.naturalWidth) { ctx.globalAlpha = .25; ctx.drawImage(BGA, 0, 0, 540, 956, 0, 0, VW, VH); ctx.globalAlpha = 1; }
+  text('카드팩 레인 대전', VW / 2, 40, 22, '#fff', 'center', 900, '#1b1530'); text(`🪙 ${G.gold} · ${G.wins}승 · 다음 상대: ${STAGES[Math.min(G.stage, STAGES.length - 1)].name}${G.stage >= STAGES.length ? ` (${Math.floor(G.stage / STAGES.length) + 1}회차)` : ''}`, VW / 2, 66, 12, '#ffd34a', 'center', 800);
+  const deck = buildDeck(); text(`내 덱 (모음집 ${G.coll.length}장 중 좋은 카드 12장 자동)`, 14, 92, 11.5, '#cfc6ff', 'left', 800);
+  deck.forEach((c, i) => drawMini({ ...c, side: 0, flip: 1 }, 40 + (i % 6) * 62, 140 + Math.floor(i / 6) * 92, 54, 80, true, null));
+  text('카드팩', 14, 418, 12, '#cfc6ff', 'left', 800);
+  PACKS.forEach((P, i) => { const b = BTN.packs[i], price = packPrice(i), can = G.gold >= price;
+    ctx.fillStyle = can ? P.c2 : '#3e3656'; rr(b.x, b.y + 4, b.w, b.h, 14); ctx.fill(); const gr = ctx.createLinearGradient(0, b.y, 0, b.y + b.h); gr.addColorStop(0, can ? P.c1 : '#5c5474'); gr.addColorStop(1, can ? P.c2 : '#4a4262'); ctx.fillStyle = gr; rr(b.x, b.y, b.w, b.h, 14); ctx.fill();
+    drawMiniPack(b.x + 28, b.y + 38, P, can, i); text(P.name, b.x + 76, b.y + 26, 13, '#fff', 'center', 900, 'rgba(0,0,0,.35)'); text(`🪙${price}`, b.x + 76, b.y + 48, 14, can ? '#fff4b0' : '#bdb6d6', 'center', 900); text(P.tag || '한 장씩 콕', b.x + b.w / 2, b.y + 70, 10.5, 'rgba(255,255,255,.8)', 'center', 800); });
+  const s = BTN.start; ctx.fillStyle = '#e5484d'; rr(s.x, s.y, s.w, s.h, 16); ctx.fill(); text(`⚔️ ${STAGES[Math.min(G.stage, STAGES.length - 1)].name}와 대결`, s.x + s.w / 2, s.y + s.h / 2, 17, '#fff', 'center', 900);
+  text('지역 3곳 · 6턴 · 2곳 이상에서 힘이 더 세면 승리', VW / 2, 650, 11, '#a99fd6', 'center', 700);
+  if (TOAST) text(TOAST.s, VW / 2, 540, 13, TOAST.col, 'center', 900, '#1b1530');
+}
+let last = performance.now(), FDT = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; if (!window.__lbPause) update(dt); if (TOAST) { TOAST.t -= dt; if (TOAST.t <= 0) TOAST = null; }
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0); ctx.fillStyle = '#14102a'; ctx.fillRect(0, 0, innerWidth / SC, VH);
+  const sh = G.shake ? (Math.random() - .5) * 8 * G.shake : 0; ctx.translate(OX + sh, sh); FDT = window.__lbPause ? 0 : dt;
+  if (G.screen === 'menu') drawMenu(); else drawMatch();
+  drawFx(G.open ? 0 : FDT); if (G.screen === 'match' && TOAST && !G.open) text(TOAST.s, VW / 2, 300, 15, TOAST.col, 'center', 900, '#1b1530');
+  drawBanner(); drawOpen(); requestAnimationFrame(frame);
+}
+function drawBanner() {
+  const b = G.banner; if (!b || G.open) return; const t = b.t, T = b.T, inK = ease(t / .25), outK = t > T - .3 ? ease((t - (T - .3)) / .3) : 0, y = 250, x = (inK - 1) * VW + outK * VW;
+  ctx.save(); ctx.translate(x, 0); ctx.globalAlpha = .92; const g = ctx.createLinearGradient(0, 0, VW, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.2, 'rgba(20,12,50,.9)'); g.addColorStop(.8, 'rgba(20,12,50,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, y - 30, VW, 60);
+  ctx.fillStyle = b.col; ctx.fillRect(40, y - 30, VW - 80, 2); ctx.fillRect(40, y + 28, VW - 80, 2); ctx.globalAlpha = 1; text(b.s, VW / 2, y - 6, 26, b.col, 'center', 900, '#1b1530'); text(b.sub, VW / 2, y + 16, 12, '#e6e0ff', 'center', 800); ctx.restore();
+}
+newGame(); requestAnimationFrame(frame);
+if (q.has('test')) window.__lb = { get G() { return G; }, update, startMatch, placeCard, endTurn, buyPack, summonAll, power, lanePow, CARD, MON, newGame };
+
+</script>
+</body>
+</html>
