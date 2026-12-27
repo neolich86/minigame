@@ -490,6 +490,23 @@ const UPG = [
 ];
 const UPG_PAGES = ['시작', '전투', '살림']; let UPAGE = 0; // 4개씩 한 쪽
 const SAVE_KEY = 'dungeon_run_v1';
+// ───────── 보상형 광고 (앱에서만 버튼이 보임 · 웹은 ?testads=1 로 시험) ─────────
+const AD_UNIT_REWARD = ''; // 앱 등록 때 AdMob 보상형 광고 단위 ID를 넣는다
+const AdBridge = (function () {
+  const cap = (() => { try { if (window.Capacitor) return window.Capacitor; } catch (e) {} try { if (window.parent !== window) return window.parent.Capacitor; } catch (e) {} })();
+  const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform()) && !!AD_UNIT_REWARD, fake = /[?&]testads=1/.test(location.search);
+  const AM = native && ((cap.Plugins && cap.Plugins.AdMob) || (cap.registerPlugin && cap.registerPlugin('AdMob')));
+  let ready = fake, loading = false, rewarded = false, pending = null;
+  const settle = ok => { if (pending) { const r = pending; pending = null; r(ok); } };
+  async function load() { if (!AM || loading || ready) return; loading = true; try { await AM.prepareRewardVideoAd({ adId: AD_UNIT_REWARD }); ready = true; } catch (e) { ready = false; } loading = false; }
+  if (AM) (async () => { try { AM.addListener('onRewardedVideoAdReward', () => { rewarded = true; }); AM.addListener('onRewardedVideoAdDismissed', () => { ready = false; settle(rewarded); setTimeout(load, 500); }); AM.addListener('onRewardedVideoAdFailedToShow', () => { ready = false; settle(false); setTimeout(load, 3000); }); AM.addListener('onRewardedVideoAdFailedToLoad', () => { ready = false; loading = false; setTimeout(load, 15000); }); await AM.initialize({}); try { const i = await AM.requestConsentInfo(); if (i && i.isConsentFormAvailable && i.status === 'REQUIRED') await AM.showConsentForm(); } catch (e) {} } catch (e) {} load(); })();
+  return { enabled: native || fake, available: () => (native || fake) && ready,
+    show: () => new Promise(res => { if (fake) { setTimeout(() => res(true), 500); return; } if (!AM || !ready) return res(false); rewarded = false; pending = res; AM.showRewardVideoAd().catch(() => settle(false)); setTimeout(() => settle(false), 120000); }) };
+})();
+const adOk = () => AdBridge.enabled && AdBridge.available();
+function watchAd(onReward, onFail) { if (!adOk()) { toast('지금은 볼 수 있는 광고가 없어요', '#ffb3a8'); if (onFail) onFail(); return; } G.adBusy = true;
+  AdBridge.show().then(ok => { G.adBusy = false; if (ok) onReward(); else { toast('광고를 끝까지 봐야 보상을 받아요', '#ffb3a8'); if (onFail) onFail(); } }); }
+const today = () => new Date().toISOString().slice(0, 10);
 let META = (() => { const d = { souls: 0, up: {}, best: 0, clears: 0, runs: 0 }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return d; } })();
 const lv = id => META.up[id] || 0;
 if (!META.unlock) META.unlock = { hard: META.clears > 0 };
@@ -528,7 +545,7 @@ function baseG() { return { ofx: [], fx: [], nums: [], shots: [], banner: null, 
 function newGame() { G = baseG(); }
 // ── 진행 저장 ── 지도·전투 준비 화면에서만 그대로 저장. 전투 중이면 전투 시작 직전 상태로 저장.
 const RUN_KEY = SAVE_KEY + '_run';
-const RUN_SKIP = new Set(['ofx', 'fx', 'nums', 'shots', 'banner', 'cut', 'flash', 'flash2', 'shake', 'open', 'sel', 'drag', 'enemies', 'confirm', 'legend', '_pre', 'myst', 'reward', 'discard', 'sellMode', 'end', 'goldPop']);
+const RUN_SKIP = new Set(['ofx', 'fx', 'nums', 'shots', 'banner', 'cut', 'flash', 'flash2', 'shake', 'open', 'sel', 'drag', 'enemies', 'confirm', 'legend', '_pre', 'myst', 'reward', 'discard', 'sellMode', 'end', 'goldPop', 'adBusy']);
 const nodeRef = n => !n ? null : n.type === 'boss' ? 'B' : n.r + ',' + n.c;
 function runSnap() { const o = {}; for (const k in G) if (!RUN_SKIP.has(k)) o[k] = G[k]; o.pos = nodeRef(G.pos); o.path = G.path.map(nodeRef); o.v = 1; return JSON.stringify(o); }
 const canSaveNow = () => (G.phase === 'map' || G.phase === 'prep') && !G.open && !G.discard;
@@ -758,7 +775,14 @@ function updateBattle(dt) {
 function endBattle(win) {
   const left = alive(G.enemies).length, T = G.pos.type;
   if (win) { G.reward = T; banner(T === 'boss' ? '보스 처치!' : '승리!', T === 'boss' ? `${FNAME()} 정복` : '보상 카드팩을 찢어 보세요', '#7ee787', false, 1.6); for (let i = 0; i < 20; i++) burst(Math.random() * VW, 120 + Math.random() * 200, ['#ffd34a', '#7ee787', '#8ccaff'][i % 3], 1, { conf: 1, v: .5, sz: 4 }); }
-  else { G.reward = null; const dmgL = (T === 'boss' ? 7 : T === 'elite' || G.pos.mimic ? 5 : 3) + left; G.life -= dmgL; banner('패배…', `체력 −${dmgL}${T === 'boss' && G.life > 0 ? ' · 다시 도전할 수 있어요' : ''}`, '#ff7b72', false, 1.6); G.shake = .4; }
+  else { G.reward = null; const dmgL = (T === 'boss' ? 7 : T === 'elite' || G.pos.mimic ? 5 : 3) + left;
+    if ((T === 'boss' || T === 'elite' || G.pos.mimic) && !G.adRetry && adOk()) { // ② 광고 보고 체력 그대로 재도전 (원정마다 1번)
+      G.phase = 'result'; G.resultT = 1e9; G.shake = .4;
+      const lose = () => { G.life -= dmgL; banner('패배…', `체력 −${dmgL}${T === 'boss' && G.life > 0 ? ' · 다시 도전할 수 있어요' : ''}`, '#ff7b72', false, 1.6); G.resultT = .6; };
+      G.confirm = { title: '패배…', icon: '💀', sub: `이대로면 체력 −${dmgL}`, lines: ['광고를 보면 체력을 잃지 않고', '이 전투를 처음부터 다시 해요 (원정마다 1번)'], yesTxt: '📺 다시 도전', noTxt: '넘어가기', no: lose,
+        yes: () => watchAd(() => { G.adRetry = true; resetUnits(); G.phase = 'prep'; banner('다시 도전!', '체력을 잃지 않았어요', '#7ee787', false, 1.6); }, lose) };
+      return; }
+    G.life -= dmgL; banner('패배…', `체력 −${dmgL}${T === 'boss' && G.life > 0 ? ' · 다시 도전할 수 있어요' : ''}`, '#ff7b72', false, 1.6); G.shake = .4; }
   G.phase = 'result'; G.resultT = 1.8;
 }
 function resetUnits() { for (const u of G.units) { u.dead = false; const p = homeXY(u); u.x = p.x; u.y = p.y; u.hp = undefined; u.stun = 0; u.burn = 0; u.atk = 0; u.sw = undefined; } G.enemies = []; G.shots = []; }
@@ -863,13 +887,18 @@ function enterMystery() {
 }
 function rouletteTier(i) { const M = G.myst; if (M.stage !== 'bet') return; if (!betOk(i)) return toast(i === 2 ? `전부 걸기는 ${BET_TIERS[2].min}골드부터예요` : '골드가 모자라요', '#ffb3a8'); M.tier = i; }
 // 예전 호출 호환: true = 전부, false = 5골드, 숫자 = 단계
-function rouletteBet(t) { const M = G.myst; if (M.stage !== 'bet') return; const i = t === true ? 2 : t === false ? 0 : t == null ? M.tier : t;
-  if (!betOk(i)) return toast('골드가 모자라요', '#ffb3a8'); M.tier = i; const bet = betAmt(i);
+function rouletteBet(t, fixed) { const M = G.myst; if (M.stage !== 'bet') return; const i = t === true ? 2 : t === false ? 0 : t == null ? M.tier : t;
+  if (!fixed && !betOk(i)) return toast('골드가 모자라요', '#ffb3a8'); M.tier = i; const bet = fixed || betAmt(i);
   G.gold -= bet; M.bet = bet; M.w = BET_TIERS[i].w.slice(); M.res = pickW(ROUL.map((o, k) => ({ ...o, w: M.w[k] }))); const idx = ROUL.findIndex(o => o.n === M.res.n), sg = roulSegs(M)[idx], cur = M.ang % (Math.PI * 2);
   M.res = ROUL[idx];
   // 바늘(위쪽)에 결과 칸 안쪽이 오도록
   let target = -Math.PI / 2 - (sg.a + sg.d / 2) + (Math.random() - .5) * sg.d * .6; while (target < cur) target += Math.PI * 2; target += Math.PI * 2 * 5;
   M.a0 = M.ang; M.a1 = target; M.t = 0; M.stage = 'spin'; M.T = 2.8; }
+// ⑥ 광고: 저주면 풀기, 꽝이면 같은 금액으로 한 번 더(무료). 물음표 방마다 1번
+function roulAd() { const M = G.myst; if (M.adUsed || !adOk()) return; const r = M.res.n;
+  if (r === '저주') watchAd(() => { M.adUsed = true; G.curse = false; M.msg = '저주가 풀렸어요!'; burst(195, 330, '#7ee787', 30, { up: 1 }); });
+  else if (r === '꽝') watchAd(() => { M.adUsed = true; const b = M.bet; G.gold += b; M.stage = 'bet'; M.msg = ''; rouletteBet(M.tier, b); }); }
+const roulAdKind = M => M.stage === 'result' && !M.adUsed && adOk() && M.pack === undefined ? (M.res.n === '저주' ? '📺 광고 보고 저주 풀기' : M.res.n === '꽝' ? `📺 광고 보고 한 번 더 (${M.bet}골드 무료)` : null) : null;
 function rouletteDone() { const M = G.myst, r = M.res.n; M.stage = 'result'; M.t = 0; G.shake = .25;
   if (r === '2배') { G.gold += M.bet * 2; M.msg = `${M.bet * 2}골드를 받았어요!`; burst(195, 330, '#ffd34a', 40, { star: 1 }); }
   else if (r === '3배') { G.gold += M.bet * 3; M.msg = `대박! ${M.bet * 3}골드!`; burst(195, 330, '#ffd34a', 70, { star: 1, v: 1.4 }); G.flash = { col: '#ffd34a', t: .3, T: .3 }; }
@@ -947,6 +976,7 @@ function drawMyst() {
         text(i === 2 ? `전부 (${G.gold})` : BET_TIERS[i].n, b.x + b.w / 2, b.y + b.h / 2 - 1, 13, sel ? '#1b1530' : can ? '#fff' : '#8f86b3', 'center', 700);
         if (i === 2 && !can) text(`${BET_TIERS[2].min}골드부터`, b.x + b.w / 2, b.y + b.h + 9, 9, '#8f86b3', 'center', 400); });
       const sp = BTN.spin, can = betOk(M.tier); pbtn(sp.x, sp.y, sp.w, sp.h, can ? '#e5a30c' : '#3e3656'); text(can ? `${betAmt(M.tier)}골드 걸고 돌리기` : '골드가 모자라요', sp.x + sp.w / 2, sp.y + sp.h / 2, 15, can ? '#1b1530' : '#8f86b3', 'center', 700); }
+    { const ak = roulAdKind(M); if (ak) { const sp = BTN.spin; pbtn(sp.x, sp.y, sp.w, sp.h, '#8a4fd6'); text(ak, sp.x + sp.w / 2, sp.y + sp.h / 2, 13, '#fff', 'center', 700); } }
     if (M.stage === 'bet' || M.stage === 'result') { const l = BTN.leave; pbtn(l.x, l.y + 30, l.w, l.h, '#3e3656'); text(M.stage === 'bet' ? '그냥 지나가기' : '계속', l.x + l.w / 2, l.y + 30 + l.h / 2, 15, '#fff', 'center', 700); }
   } else if (M.k === 'mimic') {
     const opening = M.stage === 'opening', mim = M.stage === 'mimic';
@@ -974,7 +1004,7 @@ function drawMyst() {
   }
 }
 function mystDown(x, y) { const M = G.myst;
-  if (M.k === 'roulette') { if (M.stage === 'bet') { for (let i = 0; i < 3; i++) if (hitR(BTN.tier[i], x, y)) return rouletteTier(i); if (hitR(BTN.spin, x, y)) return rouletteBet(); }
+  if (M.k === 'roulette') { if (roulAdKind(M) && hitR(BTN.spin, x, y)) return roulAd(); if (M.stage === 'bet') { for (let i = 0; i < 3; i++) if (hitR(BTN.tier[i], x, y)) return rouletteTier(i); if (hitR(BTN.spin, x, y)) return rouletteBet(); }
     if ((M.stage === 'bet' || M.stage === 'result') && hitR({ ...BTN.leave, y: BTN.leave.y + 30 }, x, y)) return mystLeave(); return; }
   if (M.k === 'mimic') { if (M.stage === 'chest') { if (hitR(BTN.bet5, x, y)) return mimicOpen(); if (hitR(BTN.betAll, x, y)) return mystLeave(); }
     if (M.stage === 'mimic' && hitR(BTN.leave, x, y)) return mimicFight(); if (M.stage === 'treasure' && hitR(BTN.leave, x, y)) return mystLeave(); return; }
@@ -1007,7 +1037,7 @@ function czSlot(x, y, w, h, sel) { return nine(czTint(sel ? 'slot-sel' : 'slot',
 
 // ───────── 입력 ─────────
 const BTN = { packs: [0, 1, 2].map(i => ({ x: 12 + i * 124, y: 564, w: 118, h: 74 })), fight: { x: 12, y: 648, w: 240, h: 46 }, sell: { x: 260, y: 648, w: 118, h: 46 }, speed: { x: 300, y: 12, w: 78, h: 30 },
-  upg: [0, 1, 2, 3].map(i => ({ x: 16 + (i % 2) * 183, y: 328 + Math.floor(i / 2) * 84, w: 175, h: 76 })), start: { x: 40, y: 556, w: 310, h: 58 }, upPrev: { x: 16, y: 288, w: 72, h: 28 }, upNext: { x: 302, y: 288, w: 72, h: 28 }, mode: ['normal', 'hard', 'endless'].map((m, i) => ({ m, x: 16 + i * 121, y: 498, w: 115, h: 48 })),
+  upg: [0, 1, 2, 3].map(i => ({ x: 16 + (i % 2) * 183, y: 328 + Math.floor(i / 2) * 84, w: 175, h: 76 })), start: { x: 40, y: 556, w: 310, h: 58 }, upPrev: { x: 16, y: 288, w: 72, h: 28 }, dayAd: { x: 236, y: 12, w: 142, h: 30 }, overAd: { x: 75, y: 384, w: 240, h: 40 }, shopAd: { x: 222, y: 236, w: 66, h: 34 }, upNext: { x: 302, y: 288, w: 72, h: 28 }, mode: ['normal', 'hard', 'endless'].map((m, i) => ({ m, x: 16 + i * 121, y: 498, w: 115, h: 48 })),
   shop: [0, 1, 2, 3].map(i => ({ x: 38, y: 222 + i * 74, w: 314, h: 64 })), leave: { x: 95, y: 534, w: 200, h: 48 }, bet5: { x: 40, y: 490, w: 150, h: 48 }, betAll: { x: 200, y: 490, w: 150, h: 48 }, tier: [0, 1, 2].map(i => ({ x: 40 + i * 106, y: 462, w: 98, h: 40 })), spin: { x: 70, y: 514, w: 250, h: 44 },
   rest: { x: 38, y: 262, w: 152, h: 166 }, train: { x: 200, y: 262, w: 152, h: 166 }, cancel: { x: 12, y: 648, w: 366, h: 46 }, legend: { x: 300, y: 64, w: 82, h: 26 }, save: { x: 246, y: 10, w: 44, h: 34 }, cont: { x: 40, y: 556, w: 200, h: 58 }, fresh: { x: 248, y: 556, w: 102, h: 58 }, cfYes: { x: 205, y: 440, w: 140, h: 48 }, cfNo: { x: 45, y: 440, w: 140, h: 48 } };
 const hitR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
@@ -1027,8 +1057,9 @@ function dropUnit(u, loc) {
 }
 cv.addEventListener('pointerdown', e => {
   const { x, y } = toLocal(e);
+  if (G.adBusy) return;
   if (G.open) return openDown(x, y);
-  if (G.confirm) { const C = G.confirm; if (hitR(BTN.cfYes, x, y)) { G.confirm = null; C.yes(); } else if (hitR(BTN.cfNo, x, y)) G.confirm = null; return; }
+  if (G.confirm) { const C = G.confirm; if (hitR(BTN.cfYes, x, y)) { G.confirm = null; C.yes(); } else if (hitR(BTN.cfNo, x, y)) { G.confirm = null; if (C.no) C.no(); } return; }
   if (G.discard) return discardDown(x, y);
   const ph = G.phase;
   if (G.legend) { G.legend = false; return; }
@@ -1036,11 +1067,13 @@ cv.addEventListener('pointerdown', e => {
   if (ph !== 'menu' && ph !== 'over' && hitR(BTN.save, x, y)) return askSave();
   if (ph === 'myst') return mystDown(x, y);
   if (ph === 'pick') return pickDown(x, y);
-  if (ph === 'menu') { if (hitR(BTN.upPrev, x, y)) { UPAGE = (UPAGE + UPG_PAGES.length - 1) % UPG_PAGES.length; return; } if (hitR(BTN.upNext, x, y)) { UPAGE = (UPAGE + 1) % UPG_PAGES.length; return; }
+  if (ph === 'menu') { if (adOk() && META.adDay !== today() && hitR(BTN.dayAd, x, y)) return watchAd(() => { META.adDay = today(); META.souls += 5; saveMeta(); burst(195, 302, '#d7a8ff', 30, { star: 1 }); toast('영혼석 +5!', '#d7a8ff'); });
+    if (hitR(BTN.upPrev, x, y)) { UPAGE = (UPAGE + UPG_PAGES.length - 1) % UPG_PAGES.length; return; } if (hitR(BTN.upNext, x, y)) { UPAGE = (UPAGE + 1) % UPG_PAGES.length; return; }
     UPG.slice(UPAGE * 4, UPAGE * 4 + 4).forEach((U, i) => { if (hitR(BTN.upg[i], x, y)) buyUpg(U); }); for (const b of BTN.mode) if (hitR(b, x, y)) { if (unlocked(b.m)) { META.mode = b.m; saveMeta(); } else toast(b.m === 'hard' ? '노말 모드를 정복하면 열려요' : '하드 모드를 정복하면 열려요', '#ffb3a8'); return; } if (savedRun()) { if (hitR(BTN.cont, x, y)) return loadRun(); if (hitR(BTN.fresh, x, y)) { G.confirm = { title: '새로 시작할까요?', sub: '저장된 원정이 지워져요', icon: '⚠️', yesTxt: '새 원정', noTxt: '취소', lines: [], yes: startRun }; return; } return; } if (hitR(BTN.start, x, y)) startRun(); return; }
-  if (ph === 'over') { if (G.end.t > .8) newGame(); return; }
+  if (ph === 'over') { const E = G.end; if (adOk() && E.souls > 0 && !E.doubled && hitR(BTN.overAd, x, y)) return watchAd(() => { E.doubled = true; META.souls += E.souls; E.souls *= 2; saveMeta(); burst(195, 334, '#d7a8ff', 40, { star: 1 }); toast('영혼석 2배!', '#d7a8ff'); }); if (E.t > .8) newGame(); return; }
   if (ph === 'map') { for (const nd of reachable()) if (Math.hypot(x - nd.x, y - nd.y) < (nd.type === 'boss' ? 44 : 30)) return enterNode(nd); return; }
-  if (ph === 'shop') { for (let i = 0; i < 3; i++) if (hitR(BTN.shop[i], x, y)) return buyPack(i, priceOf(SHOP[i])); if (hitR(BTN.shop[3], x, y)) return heal(); if (hitR(BTN.leave, x, y)) return leaveRoom(); return; }
+  if (ph === 'shop') { if (adOk() && !G.pos.adPack && hitR(BTN.shopAd, x, y)) return watchAd(() => { G.pos.adPack = true; openPack(0); });
+    for (let i = 0; i < 3; i++) if (hitR(BTN.shop[i], x, y)) return buyPack(i, priceOf(SHOP[i])); if (hitR(BTN.shop[3], x, y)) return heal(); if (hitR(BTN.leave, x, y)) return leaveRoom(); return; }
   if (ph === 'camp') { if (hitR(BTN.rest, x, y)) return rest(); if (hitR(BTN.train, x, y)) { G.phase = 'train'; return; } return; }
   if (ph === 'train') { if (hitR(BTN.cancel, x, y)) { G.phase = 'camp'; return; } const u = unitAt(x, y); if (u) train(u); return; }
   if (hitR(BTN.speed, x, y)) { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; return; }
@@ -1236,6 +1269,7 @@ function drawMenu() {
   text('팩에서 나온 병력으로 던전 끝까지!', VW / 2, 176, 12, '#e6e0ff', 'center', 700, '#120d22');
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(195, 268, 150, 14, 0, 0, 7); ctx.fill();
   spr('archer0', 64, 268, 54, false); spr('knight0', 118, 270, 60, false); spr('mage0', 170, 268, 56, false); spr('demonknight1', 290, 272, 86, true);
+  if (adOk() && META.adDay !== today()) { const b = BTN.dayAd; pbtn(b.x, b.y, b.w, b.h, '#8a4fd6'); text('📺 오늘의 영혼석 +5', b.x + b.w / 2, b.y + b.h / 2, 11.5, '#fff', 'center', 700); }
   text(`💎 영혼석 ${META.souls}`, VW / 2, 302, 17, '#d7a8ff', 'center', 900, '#120d22');
   // 쪽 넘기기: 다른 쪽에 살 수 있는 강화가 있으면 화살표가 반짝
   const canBuy = pg => UPG.slice(pg * 4, pg * 4 + 4).some(U => lv(U.id) < U.cost.length && META.souls >= U.cost[lv(U.id)]);
@@ -1276,6 +1310,7 @@ function drawShop() {
     text(heal ? `체력 회복 +${HEAL.hp}` : PACKS[i].name, b.x + 62, b.y + 22, 14, '#fff', 'left', 700);
     text(heal ? `지금 ${G.life}/${G.maxLife}` : i === 2 ? '영웅 이상 1장 확정' : `보급보다 ${SUPPLY[i] - SHOP[i]}골드 싸요`, b.x + 62, b.y + 42, 11, '#cfc6ff', 'left', 400);
     text(`🪙${price}`, b.x + b.w - 14, b.y + b.h / 2, 15, can ? '#ffd34a' : '#8f86b3', 'right', 700); }
+  if (adOk() && !G.pos.adPack) { const b = BTN.shopAd; pbtn(b.x, b.y, b.w, b.h, '#8a4fd6'); text('📺 무료', b.x + b.w / 2, b.y + b.h / 2, 12, '#fff', 'center', 700); }
   const l = BTN.leave; pbtn(l.x, l.y, l.w, l.h, '#3e3656'); text('떠나기', l.x + l.w / 2, l.y + l.h / 2, 15, '#fff', 'center', 700);
 }
 function drawCamp() {
@@ -1313,8 +1348,9 @@ function drawOver() {
   text(E.clear ? '🏆 던전 정복!' : '💀 원정 실패', VW / 2, 254, 24, '#fff', 'center', 700);
   text(`${MODES[G.mode].name} · ${FNAME()} · ${G.round}번째 방까지 · 카드 ${G.cards}장`, VW / 2, 296, 13, '#cfc6ff', 'center', 400);
   text(`💎 영혼석 +${E.souls}`, VW / 2, 340, 22, '#d7a8ff', 'center', 700, '#120d22');
-  text(E.unlockMsg ? '🔓 ' + E.unlockMsg : '처음 화면에서 영구 강화에 쓸 수 있어요', VW / 2, 374, E.unlockMsg ? 15 : 11.5, E.unlockMsg ? '#ffd34a' : '#cfc6ff', 'center', E.unlockMsg ? 700 : 400, '#120d22');
-  if (E.t > .8) text('누르면 처음 화면으로', VW / 2, 418, 13, '#fff', 'center', 700);
+  text(E.unlockMsg ? '🔓 ' + E.unlockMsg : '처음 화면에서 영구 강화에 쓸 수 있어요', VW / 2, 366, E.unlockMsg ? 15 : 11.5, E.unlockMsg ? '#ffd34a' : '#cfc6ff', 'center', E.unlockMsg ? 700 : 400, '#120d22');
+  if (adOk() && E.souls > 0 && !E.doubled) { const b = BTN.overAd; pbtn(b.x, b.y, b.w, b.h, '#8a4fd6'); text(`📺 광고 보고 영혼석 2배 (+${E.souls})`, b.x + b.w / 2, b.y + b.h / 2, 13, '#fff', 'center', 700); }
+  if (E.t > .8) text('다른 곳을 누르면 처음 화면으로', VW / 2, 436, 12, '#fff', 'center', 700);
 }
 let last = performance.now(), FDT = 0;
 const ARENA = { prep: 1, battle: 1, result: 1, train: 1, trained: 1 };
@@ -1339,7 +1375,7 @@ function frame(now) {
   drawOpen(); drawDiscard(); drawConfirm(); if (TOAST && G.discard && !G.open) text(TOAST.s, VW / 2, 640, 15, TOAST.col, 'center', 900, '#1b1530'); drawOver(); requestAnimationFrame(frame);
 }
 newGame(); if (q.has('run')) startRun(); requestAnimationFrame(frame);
-if (q.has('test')) window.__dr = { MODES, FLOORS, BAL, makeMap, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, rouletteBet, rouletteTier, BET_TIERS, mimicOpen, mimicFight, fortunePick, mystLeave, pickReward, takeReward, updateMyst, UNITS, BASE, saveMeta, UPG, runSnap, askSave, loadRun, savedRun, clearRun };
+if (q.has('test')) window.__dr = { MODES, FLOORS, BAL, makeMap, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, rouletteBet, rouletteTier, BET_TIERS, mimicOpen, mimicFight, fortunePick, mystLeave, pickReward, takeReward, updateMyst, UNITS, BASE, saveMeta, UPG, AdBridge, roulAd, runSnap, askSave, loadRun, savedRun, clearRun };
 
 function drawBanner() {
   const b = G.banner; if (!b || G.open) return; const t = b.t, T = b.T, inK = ease(t / .25), outK = t > T - .3 ? ease((t - (T - .3)) / .3) : 0, y = 100;
