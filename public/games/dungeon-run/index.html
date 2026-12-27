@@ -555,7 +555,7 @@ function drawDiscard() {
     text(`⚔${power(u)} · +${sellValue(u)}G`, cx, t.y + 76, 10, '#ffd34a', 'center', 700);
     if (on) { ctx.strokeStyle = '#ff5a5f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 14, t.y + 22); ctx.lineTo(cx + 14, t.y + 50); ctx.moveTo(cx + 14, t.y + 22); ctx.lineTo(cx - 14, t.y + 50); ctx.stroke(); } });
   const ok = DIS.ok, can = D.sel.size === D.need; let g = 0; for (const u of D.sel) g += sellValue(u);
-  ctx.fillStyle = can ? '#e5484d' : '#3e3656'; rr(ok.x, ok.y, ok.w, ok.h, 14); ctx.fill();
+  pbtn(ok.x, ok.y, ok.w, ok.h, can ? '#e5484d' : '#3e3656');
   text(can ? `판매 확정 (+${g}골드)` : `${D.sel.size} / ${D.need}명 골랐어요`, ok.x + ok.w / 2, ok.y + ok.h / 2, 15, can ? '#fff' : '#a99fd6', 'center', 700);
 }
 
@@ -829,7 +829,7 @@ function drawPick() {
     if (me && fk > .5) { const good = rewardGood(o), c2 = o.shiny ? rb() : o.k === 'card' ? RAR[o.r].glow : '#ffe9a0'; drawRays(xs[i], y + up, c2, good >= 3 ? 16 : 10, 120 + good * 25, G.t * .8, .12 + good * .04); glow('light_03', xs[i], y + up, 200 + good * 20, c2, .5, G.t * .6); if (o.shiny) shinyAura(xs[i], y + up, 210); }
     drawRewardFace(o, xs[i], y + up + hov, w * (me ? 1.08 : 1), h * (me ? 1.08 : 1), fk, P.sel >= 0 && !me && fk > .5);
     if (me && fk > .5) twinkles(xs[i], y + up, w * 1.2, h * 1.1, '#fff1a6', 5, i, 20); });
-  if (P.sel >= 0 && P.t > 1.2) { const b = BTN.leave; ctx.fillStyle = '#e5484d'; rr(b.x, b.y + 20, b.w, b.h, 14); ctx.fill(); text('받기', b.x + b.w / 2, b.y + 20 + b.h / 2, 16, '#fff', 'center', 700); }
+  if (P.sel >= 0 && P.t > 1.2) { const b = BTN.leave; pbtn(b.x, b.y + 20, b.w, b.h, '#e5484d'); text('받기', b.x + b.w / 2, b.y + 20 + b.h / 2, 16, '#fff', 'center', 700); }
 }
 function drawMyst() {
   const M = G.myst; if (!M) return;
@@ -844,9 +844,9 @@ function drawMyst() {
     ctx.fillStyle = '#241a3e'; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 3; ctx.stroke(); iconStar(cx, cy, 1.6);
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#120d22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy - R + 14); ctx.lineTo(cx - 12, cy - R - 16); ctx.lineTo(cx + 12, cy - R - 16); ctx.closePath(); ctx.fill(); ctx.stroke();
     if (M.stage === 'result') { glow('flash', cx, cy - R, 160, M.res.col === '#3e3260' ? '#8f86b3' : M.res.col, .9, G.t); text(M.res.n, cx, cy + R + 32, 22, M.res.col === '#3e3260' ? '#cfc6ff' : M.res.col, 'center', 700, '#120d22'); }
-    if (M.stage === 'bet') { const b1 = BTN.bet5, b2 = BTN.betAll; for (const [b, s2, can] of [[b1, '5골드 걸기', G.gold >= 5], [b2, `전부 걸기 (${G.gold})`, G.gold > 0]]) { ctx.fillStyle = can ? '#e5a30c' : '#3e3656'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill(); text(s2, b.x + b.w / 2, b.y + b.h / 2, 14, can ? '#1b1530' : '#8f86b3', 'center', 700); }
+    if (M.stage === 'bet') { const b1 = BTN.bet5, b2 = BTN.betAll; for (const [b, s2, can] of [[b1, '5골드 걸기', G.gold >= 5], [b2, `전부 걸기 (${G.gold})`, G.gold > 0]]) { pbtn(b.x, b.y, b.w, b.h, can ? '#e5a30c' : '#3e3656'); text(s2, b.x + b.w / 2, b.y + b.h / 2, 14, can ? '#1b1530' : '#8f86b3', 'center', 700); }
       text('2배 · 3배 · 카드 · 꽝 · 저주', VW / 2, 474, 11, '#a99fd6', 'center', 400); }
-    if (M.stage === 'bet' || M.stage === 'result') { const l = BTN.leave; ctx.fillStyle = '#3e3656'; rr(l.x, l.y + 30, l.w, l.h, 14); ctx.fill(); text(M.stage === 'bet' ? '그냥 지나가기' : '계속', l.x + l.w / 2, l.y + 30 + l.h / 2, 15, '#fff', 'center', 700); }
+    if (M.stage === 'bet' || M.stage === 'result') { const l = BTN.leave; pbtn(l.x, l.y + 30, l.w, l.h, '#3e3656'); text(M.stage === 'bet' ? '그냥 지나가기' : '계속', l.x + l.w / 2, l.y + 30 + l.h / 2, 15, '#fff', 'center', 700); }
   } else if (M.k === 'mimic') {
     const opening = M.stage === 'opening', mim = M.stage === 'mimic';
     panel(150, 450, mim ? '미믹이다!' : M.stage === 'treasure' ? '진짜 보물이었어요!' : '수상한 보물 상자', mim ? '상자가 이빨을 드러냈어요' : opening ? '열어 보는 중…' : '열어 볼까요? 가끔 괴물일 때도 있어요', mim ? '#ff5a5f' : '#ffd34a');
@@ -854,10 +854,10 @@ function drawMyst() {
     glow('circle_05', 195, 340, 260, mim ? '#ff3b3b' : '#ffd34a', .45 + .1 * Math.sin(G.t * 4));
     if (mim) { glow('rays_wide', 195, 340, 420, '#ff3b3b', .45, G.t * .4); drawMimic(195, 420, 150, true); }
     else { if (opening) glow('rays_thin', 195, 340, 260 + M.t * 120, '#ffd34a', .3 + M.t * .5, G.t); ctx.save(); ctx.translate(sh, 0); iconChest(195, 352, 9); ctx.restore(); }
-    if (M.stage === 'chest') { const b1 = BTN.bet5, b2 = BTN.betAll; ctx.fillStyle = '#e5a30c'; rr(b1.x, b1.y, b1.w, b1.h, 14); ctx.fill(); text('열기', b1.x + b1.w / 2, b1.y + b1.h / 2, 15, '#1b1530', 'center', 700);
-      ctx.fillStyle = '#3e3656'; rr(b2.x, b2.y, b2.w, b2.h, 14); ctx.fill(); text('지나가기', b2.x + b2.w / 2, b2.y + b2.h / 2, 15, '#fff', 'center', 700); }
-    if (mim) { const b = BTN.leave; ctx.fillStyle = '#e5484d'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill(); text('⚔️ 싸운다!', b.x + b.w / 2, b.y + b.h / 2, 16, '#fff', 'center', 700); text('이기면 영웅 이상 확정 카드팩 5장', VW / 2, 506, 12, '#ffd34a', 'center', 700); }
-    if (M.stage === 'treasure') { const b = BTN.leave; ctx.fillStyle = '#3e3656'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill(); text('계속', b.x + b.w / 2, b.y + b.h / 2, 15, '#fff', 'center', 700); }
+    if (M.stage === 'chest') { const b1 = BTN.bet5, b2 = BTN.betAll; pbtn(b1.x, b1.y, b1.w, b1.h, '#e5a30c'); text('열기', b1.x + b1.w / 2, b1.y + b1.h / 2, 15, '#1b1530', 'center', 700);
+      pbtn(b2.x, b2.y, b2.w, b2.h, '#3e3656'); text('지나가기', b2.x + b2.w / 2, b2.y + b2.h / 2, 15, '#fff', 'center', 700); }
+    if (mim) { const b = BTN.leave; pbtn(b.x, b.y, b.w, b.h, '#e5484d'); text('⚔️ 싸운다!', b.x + b.w / 2, b.y + b.h / 2, 16, '#fff', 'center', 700); text('이기면 영웅 이상 확정 카드팩 5장', VW / 2, 506, 12, '#ffd34a', 'center', 700); }
+    if (M.stage === 'treasure') { const b = BTN.leave; pbtn(b.x, b.y, b.w, b.h, '#3e3656'); text('계속', b.x + b.w / 2, b.y + b.h / 2, 15, '#fff', 'center', 700); }
   } else {
     panel(150, 450, '떠돌이 점술사', M.stage === 'pick' ? '카드 한 장을 고르세요 · 이번 층 동안 효과' : '운명이 정해졌어요', '#c77dff');
     const xs = [78, 195, 312], y = 350, w = 108, h = 140;
@@ -869,7 +869,7 @@ function drawMyst() {
       else { ctx.fillStyle = f.col; rr(-w / 2, -h / 2, w, h, 10); ctx.fill(); ctx.fillStyle = '#241a3e'; rr(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, 8); ctx.fill();
         text(f.good ? '☀' : '☾', 0, -36, 28, f.col, 'center', 700); text(f.n, 0, 2, 17, '#fff', 'center', 700); text(f.d, 0, 30, 11, '#e6e0ff', 'center', 400); text('이번 층 동안', 0, 48, 10, '#a99fd6', 'center', 400); }
       ctx.restore(); });
-    if (M.stage === 'reveal' && M.t > 1.3) { const f = M.cards[M.sel]; text(f.good ? `${f.n}의 기운이 함께해요!` : `${f.n}… 조심하세요`, VW / 2, 470, 15, f.col, 'center', 700, '#120d22'); const b = BTN.leave; ctx.fillStyle = '#3e3656'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill(); text('계속', b.x + b.w / 2, b.y + b.h / 2, 15, '#fff', 'center', 700); }
+    if (M.stage === 'reveal' && M.t > 1.3) { const f = M.cards[M.sel]; text(f.good ? `${f.n}의 기운이 함께해요!` : `${f.n}… 조심하세요`, VW / 2, 470, 15, f.col, 'center', 700, '#120d22'); const b = BTN.leave; pbtn(b.x, b.y, b.w, b.h, '#3e3656'); text('계속', b.x + b.w / 2, b.y + b.h / 2, 15, '#fff', 'center', 700); }
   }
 }
 function mystDown(x, y) { const M = G.myst;
@@ -881,6 +881,26 @@ function mystDown(x, y) { const M = G.myst;
   if (M.stage === 'reveal' && M.t > 1.3 && hitR(BTN.leave, x, y)) mystLeave(); }
 function pickDown(x, y) { const P = G.pick; if (P.sel < 0) { [82, 195, 308].forEach((cx, i) => { if (Math.abs(x - cx) < 52 && Math.abs(y - 360) < 78) pickReward(i); }); return; }
   if (P.t > 1.2 && hitR({ ...BTN.leave, y: BTN.leave.y + 20 }, x, y)) takeReward(); }
+
+
+// ───────── 도트 UI (Pixel UI pack 3, BDragon1727) ─────────
+const UI = {}; for (const n of ['00', '01', '04']) { const im = new Image(); im.onload = () => { UI[n] = im; }; im.src = `/games/dungeon-run/ui/${n}.png`; }
+const UIT = {};
+function uiPart(sh, sx, sy, sw, sh2, col, amt = 1) { // 시트 일부를 잘라 색 입히기(명암 유지)
+  const key = [sh, sx, sy, col, amt].join(); if (UIT[key]) return UIT[key]; const im = UI[sh]; if (!im) return null;
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, sx, sy, sw, sh2, 0, 0, sw, sh2);
+  if (col) { x.globalAlpha = amt; x.globalCompositeOperation = 'color'; x.fillStyle = col; x.fillRect(0, 0, sw, sh2); x.globalCompositeOperation = 'soft-light'; x.fillRect(0, 0, sw, sh2); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(im, sx, sy, sw, sh2, 0, 0, sw, sh2); }
+  return (UIT[key] = c); }
+function nine(c, L, T, Rr, B, dx, dy, dw, dh, k) { if (!c) return false; const sw = c.width, sh = c.height, xs = [0, L, sw - Rr, sw], ys = [0, T, sh - B, sh], DX = [dx, dx + L * k, dx + dw - Rr * k, dx + dw], DY = [dy, dy + T * k, dy + dh - B * k, dy + dh];
+  ctx.save(); ctx.imageSmoothingEnabled = false; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const w = DX[i + 1] - DX[i], h = DY[j + 1] - DY[j]; if (w > 0 && h > 0) ctx.drawImage(c, xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], Math.round(DX[i]), Math.round(DY[j]), Math.ceil(w), Math.ceil(h)); } ctx.restore(); return true; }
+function pbtn(x, y, w, h, col) { // 도트 알약 버튼 (색 입힘), 못 불러오면 예전 둥근 사각형
+  const c = uiPart('00', 16, 18, 31, 12, col, 1); if (nine(c, 4, 4, 4, 4, x, y, w, h, 3)) return; ctx.fillStyle = col; rr(x, y, w, h, 14); ctx.fill(); }
+function ppanel(x, y, w, h, col) { const c = uiPart('00', 64, 85, 48, 22, col || '#6a4fc0', .55); if (nine(c, 6, 6, 6, 6, x, y, w, h, 3)) return true; return false; }
+function pstars(n, x, y, col, k = 1) { const c = uiPart('00', 65, 114, 14, 12, col === '#f5b301' ? null : col, 1); if (!c) return false; ctx.save(); ctx.imageSmoothingEnabled = false; const w = 14 * k, gap = 12 * k; for (let i = 0; i < n; i++) ctx.drawImage(c, Math.round(x - (n - 1) * gap / 2 - w / 2 + i * gap), Math.round(y - 6 * k), w, 12 * k); ctx.restore(); return true; }
+function lifeBar(x, y, k) { const fr = uiPart('04', 0, 3, 48, 11, null), fill = uiPart('04', 51, 6, 42, 5, null); if (!fr || !fill) return false; ctx.save(); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(fr, x, y, 48 * k, 11 * k); const w = Math.round(42 * k * G.life / G.maxLife); if (w > 0) ctx.drawImage(fill, 0, 0, Math.max(1, w / k), 5, x + 3 * k, y + 3 * k, w, 5 * k); ctx.restore(); return true; }
+function wings(kind, x, y, k) { const ys = { silver: 8, cyan: 40, green: 72, red: 104 }, c = uiPart('01', 0, ys[kind], 80, 18, null); if (!c) return; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round(x - 40 * k), Math.round(y - 9 * k), 80 * k, 18 * k); ctx.restore(); }
+function emblem(kind, x, y, k) { const c = uiPart('01', kind === 'blue' ? 176 : 80, 100, 80, 40, null); if (!c) return; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round(x - 40 * k), Math.round(y - 20 * k), 80 * k, 40 * k); ctx.restore(); }
 
 // ───────── 입력 ─────────
 const BTN = { packs: [0, 1, 2].map(i => ({ x: 12 + i * 124, y: 564, w: 118, h: 74 })), fight: { x: 12, y: 648, w: 240, h: 46 }, sell: { x: 260, y: 648, w: 118, h: 46 }, speed: { x: 300, y: 12, w: 78, h: 30 },
@@ -962,7 +982,7 @@ function drawUnitAt(u, x, y, ghost) {
   if (G.sellMode && !ghost) { ctx.strokeStyle = sold ? '#ff5a5f' : 'rgba(255,255,255,.35)'; ctx.lineWidth = sold ? 3 : 1.5; ctx.setLineDash(sold ? [] : [4, 4]); ctx.beginPath(); ctx.ellipse(x, y, 22, 8, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   spr(u.u + (battle && u.sw !== undefined ? (u.sw < u.swT * .38 ? '2' : '3') : u.atk > 0 ? '1' : '0'), x, y + 2 + bob, h, u.face < 0, ghost ? .5 : 1, u.hit > 0 ? 'brightness(2.2)' : null);
   raceIcon(race, x - (bench ? 14 : 18), y + (bench ? 0 : -2), bench ? 1.1 : 1.3);
-  ctx.fillStyle = R.col; ctx.font = '900 10px sans-serif'; text('★'.repeat(u.star), x, y - h - 4 + bob, 11, u.shiny ? rb() : R.col, 'center', 900, '#1b1530');
+  if (!pstars(u.star, x, y - h - 5 + bob, u.shiny ? rb() : R.col, 1)) text('★'.repeat(u.star), x, y - h - 4 + bob, 11, u.shiny ? rb() : R.col, 'center', 900, '#1b1530');
   if (!sold && !battle && G.phase === 'prep' && !ghost && u.landed) { const pw = power(u), best = Math.max(...G.units.filter(o => o.loc.b !== 'new').map(power)); text(`⚔${pw}`, x, y + (bench ? 7 : 14), bench ? 9.5 : 10, pw === best ? '#ffd34a' : '#e6e0ff', 'center', 700, '#1b1530'); }
   if (sold) { ctx.strokeStyle = '#ff5a5f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 12, y - h * .75); ctx.lineTo(x + 12, y - h * .25); ctx.moveTo(x + 12, y - h * .75); ctx.lineTo(x - 12, y - h * .25); ctx.stroke(); text(`+${sellValue(u)}G`, x, y + 12, 10, '#ffd34a', 'center', 700, '#1b1530'); }
   if (battle) { const w = 30, k = Math.max(0, u.hp / u.max); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - w / 2, y + 6, w, 4); ctx.fillStyle = '#7ee787'; ctx.fillRect(x - w / 2, y + 6, w * k, 4);
@@ -1000,7 +1020,7 @@ function drawTop(arena) {
   const F = FLOORS[G.fi], where = !G.pos ? '입구' : G.pos.type === 'boss' ? '보스의 방' : `${G.pos.r + 1}/${ROWS}번째 방`;
   text(`${F.name} · ${where}`, 16, 42, 11.5, F.col, 'left', 800);
   const k = G.life / G.maxLife; text(`❤ ${G.life}/${G.maxLife}`, 196, 18, 15, k < .35 ? '#ff4d4d' : '#ff8a8a', 'center', 900);
-  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(151, 36, 90, 7); ctx.fillStyle = k < .35 ? '#ff4d4d' : '#ff6b6b'; ctx.fillRect(151, 36, 90 * k, 7);
+  if (!lifeBar(148, 31, 2)) {ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(151, 36, 90, 7); ctx.fillStyle = k < .35 ? '#ff4d4d' : '#ff6b6b'; ctx.fillRect(151, 36, 90 * k, 7); }
   if (arena) { const sp = BTN.speed; ctx.fillStyle = G.speed === 4 ? '#e5484d' : G.speed > 1 ? '#f0883e' : '#3a2d63'; rr(sp.x, sp.y, sp.w, sp.h, 10); ctx.fill(); text(`⏩ ${G.speed}배`, sp.x + sp.w / 2, sp.y + sp.h / 2, 12, '#fff', 'center', 900); }
   else text(`카드 ${G.cards}장`, VW - 16, 20, 11.5, '#cfc6ff', 'right', 800);
   if (G.fmods && G.fmods.length) text('🔮 ' + G.fmods.map(id => FORTUNE.find(f => f.id === id).n).join('·'), VW - 16, arena ? 51 : 42, 10.5, '#d7a8ff', 'right', 700);
@@ -1016,22 +1036,22 @@ function drawHUD() {
   if (G.phase === 'train' || G.phase === 'trained') {
     ctx.fillStyle = 'rgba(255,159,67,.12)'; rr(12, 560, VW - 24, 70, 14); ctx.fill();
     text('🔥 훈련할 병력을 누르세요', VW / 2, 584, 16, '#ff9f43', 'center', 900); text('판 위·대기석 아무나 ★+1 (★3까지)', VW / 2, 608, 11.5, '#e6d6c0', 'center', 700);
-    const c = BTN.cancel; ctx.fillStyle = '#3e3656'; rr(c.x, c.y, c.w, c.h, 14); ctx.fill(); text('돌아가기', c.x + c.w / 2, c.y + c.h / 2, 14, '#fff', 'center', 900);
+    const c = BTN.cancel; pbtn(c.x, c.y, c.w, c.h, '#3e3656'); text('돌아가기', c.x + c.w / 2, c.y + c.h / 2, 14, '#fff', 'center', 900);
     return;
   }
   const prep = G.phase === 'prep';
   PACKS.forEach((P, i) => { const b = BTN.packs[i], price = priceOf(SUPPLY[i]), can = prep && G.gold >= price && !G.open, pulse = can ? Math.sin(G.t * 5 + i) * 1.5 : 0;
-    ctx.fillStyle = can ? P.c2 : '#3e3656'; rr(b.x, b.y + 4, b.w, b.h, 14); ctx.fill();
+    pbtn(b.x, b.y + 4, b.w, b.h, can ? P.c2 : '#3e3656');
     const gr = ctx.createLinearGradient(0, b.y, 0, b.y + b.h); gr.addColorStop(0, can ? P.c1 : '#5c5474'); gr.addColorStop(1, can ? P.c2 : '#4a4262'); ctx.fillStyle = gr; rr(b.x, b.y - pulse, b.w, b.h, 14); ctx.fill();
     drawMiniPack(b.x + 28, b.y + 34 - pulse, P, can, i); text(P.name, b.x + 76, b.y + 22 - pulse, 13, '#fff', 'center', 900, 'rgba(0,0,0,.35)'); text(`🪙${price}`, b.x + 76, b.y + 43 - pulse, 14, can ? '#fff4b0' : '#bdb6d6', 'center', 900);
     text(i === 0 ? '보급 · 한 장' : i === 1 ? '보급 · 5장' : '영웅↑ 확정', b.x + b.w / 2, b.y + 63 - pulse, 11, 'rgba(255,255,255,.8)', 'center', 800); });
   if (prep && G.sellMode) { const S = G.sellMode; let g = 0; for (const u of S) g += sellValue(u);
-    const f = BTN.fight; ctx.fillStyle = '#3e3656'; rr(f.x, f.y, f.w, f.h, 14); ctx.fill(); text('취소', f.x + f.w / 2, f.y + f.h / 2, 15, '#fff', 'center', 900);
-    const sl = BTN.sell; ctx.fillStyle = S.size ? '#e5484d' : '#4a3d68'; rr(sl.x, sl.y, sl.w, sl.h, 14); ctx.fill(); text(S.size ? `판매 ${S.size}명` : '고르는 중', sl.x + sl.w / 2, sl.y + sl.h / 2 - (S.size ? 7 : 0), 13, '#fff', 'center', 900); if (S.size) text(`+${g}골드`, sl.x + sl.w / 2, sl.y + sl.h / 2 + 10, 11, '#ffe9a0', 'center', 700);
+    const f = BTN.fight; pbtn(f.x, f.y, f.w, f.h, '#3e3656'); text('취소', f.x + f.w / 2, f.y + f.h / 2, 15, '#fff', 'center', 900);
+    const sl = BTN.sell; pbtn(sl.x, sl.y, sl.w, sl.h, S.size ? '#e5484d' : '#4a3d68'); text(S.size ? `판매 ${S.size}명` : '고르는 중', sl.x + sl.w / 2, sl.y + sl.h / 2 - (S.size ? 7 : 0), 13, '#fff', 'center', 900); if (S.size) text(`+${g}골드`, sl.x + sl.w / 2, sl.y + sl.h / 2 + 10, 11, '#ffe9a0', 'center', 700);
     text('팔 병력을 모두 누르세요 · 한 번 더 누르면 취소', VW / 2, 714, 11.5, '#ffb3a8', 'center', 700); return; }
-  const f = BTN.fight, boss = G.pos && G.pos.type === 'boss'; ctx.fillStyle = prep ? (boss ? '#b3261e' : '#e5484d') : '#3e3656'; rr(f.x, f.y, f.w, f.h, 14); ctx.fill();
+  const f = BTN.fight, boss = G.pos && G.pos.type === 'boss'; pbtn(f.x, f.y, f.w, f.h, prep ? (boss ? '#b3261e' : '#e5484d') : '#3e3656');
   text(prep ? (boss ? '👑 보스전 시작' : G.pos.type === 'elite' ? '💀 정예 전투 시작' : '⚔️ 전투 시작') : G.phase === 'battle' ? '⚔️ 전투 중…' : '정리 중…', f.x + f.w / 2, f.y + f.h / 2, 15, '#fff', 'center', 900);
-  const sl = BTN.sell, s = G.sel; ctx.fillStyle = prep ? (s ? '#2f9e44' : '#3a5a8a') : '#3e3656'; rr(sl.x, sl.y, sl.w, sl.h, 14); ctx.fill(); text(s ? `판매 +${sellValue(s)}` : '여러 명 판매', sl.x + sl.w / 2, sl.y + sl.h / 2, 13, prep ? '#fff' : '#8f86b3', 'center', 900);
+  const sl = BTN.sell, s = G.sel; pbtn(sl.x, sl.y, sl.w, sl.h, prep ? (s ? '#2f9e44' : '#3a5a8a') : '#3e3656'); text(s ? `판매 +${sellValue(s)}` : '여러 명 판매', sl.x + sl.w / 2, sl.y + sl.h / 2, 13, prep ? '#fff' : '#8f86b3', 'center', 900);
   if (s) { const U = UNITS[s.u], st = stats(s); ctx.font = '700 12px G,sans-serif'; raceIcon(U.race, VW / 2 - ctx.measureText(`${U.name} ${'★'.repeat(s.star)} · ${RAR[s.r].name} · ${U.race}`).width / 2 - 12, 708, 1.1); text(`${U.name} ${'★'.repeat(s.star)} · ${RAR[s.r].name} · ${U.race}`, VW / 2, 708, 12, RAR[s.r].col === '#c8783c' ? '#f2c08f' : RAR[s.r].col, 'center', 900);
     text(`전투력 ${power(s)} · 체력 ${Math.round(st.hp)} · 공격 ${Math.round(st.dmg)} · ${st.cd.toFixed(2)}초 · ${BASE[s.u].range > 80 ? '원거리' : '근접'}`, VW / 2, 726, 11, '#cfc6ff', 'center', 700); }
   else text(prep ? '병력을 끌어 판 위에 올리세요 · 같은 병력 3장 = ★ 합체' : '병력이 알아서 싸워요', VW / 2, 714, 11.5, '#a99fd6', 'center', 700);
@@ -1097,6 +1117,7 @@ function drawMap() {
 }
 function drawMenu() {
   dungeonBg(.45);
+  emblem('red', VW / 2, 128, 3); ctx.globalAlpha = .5; ctx.fillStyle = '#0a0518'; ctx.fillRect(60, 92, VW - 120, 92); ctx.globalAlpha = 1;
   text('카드팩', VW / 2, 104, 18, '#cfc6ff', 'center', 700, '#120d22'); text('던전 원정', VW / 2, 140, 38, '#ffd34a', 'center', 700, '#3a1d00');
   text('팩에서 나온 병력으로 던전 끝까지!', VW / 2, 176, 12, '#e6e0ff', 'center', 700, '#120d22');
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(195, 268, 150, 14, 0, 0, 7); ctx.fill();
@@ -1108,7 +1129,7 @@ function drawMenu() {
     text(U.name, b.x + 12, b.y + 18, 13, '#fff', 'left', 700); text(U.txt, b.x + 12, b.y + 38, 11, '#cfc6ff', 'left', 400);
     for (let k = 0; k < U.cost.length; k++) px(b.x + 12 + k * 12, b.y + 54, 8, 8, k < l ? '#d7a8ff' : 'rgba(255,255,255,.18)');
     text(maxed ? '완료' : `💎 ${c}`, b.x + b.w - 12, b.y + 62, 12, maxed ? '#7ee787' : can ? '#fff' : '#8f86b3', 'right', 700); });
-  const s = BTN.start, pl = Math.sin(G.t * 4) * 2; ctx.fillStyle = '#8a1f1f'; rr(s.x, s.y + 4, s.w, s.h, 16); ctx.fill(); ctx.fillStyle = '#e5484d'; rr(s.x, s.y - pl, s.w, s.h, 16); ctx.fill();
+  const s = BTN.start, pl = Math.sin(G.t * 4) * 2; pbtn(s.x, s.y - pl, s.w, s.h, '#e5484d');
   text('⚔️ 원정 떠나기', s.x + s.w / 2, s.y + s.h / 2 - pl, 20, '#fff', 'center', 700, 'rgba(0,0,0,.3)');
   text(`최고 기록 ${META.best}번째 방 · 정복 ${META.clears}회`, VW / 2, 628, 12, '#cfc6ff', 'center', 700, '#120d22');
   text('지하 2층 · 층마다 방 6줄 + 보스', VW / 2, 656, 11, '#a99fd6', 'center', 400, '#120d22');
@@ -1116,7 +1137,8 @@ function drawMenu() {
 }
 function panel(y, h, title, sub, col) {
   ctx.fillStyle = 'rgba(8,5,20,.6)'; ctx.fillRect(0, 58, VW, VH - 58);
-  ctx.fillStyle = '#2a2147'; rr(22, y, VW - 44, h, 18); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+  if (!ppanel(22, y, VW - 44, h)) { ctx.fillStyle = '#2a2147'; rr(22, y, VW - 44, h, 18); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
+  else { ctx.fillStyle = col; ctx.globalAlpha = .9; ctx.fillRect(40, y + 16, VW - 80, 3); ctx.globalAlpha = 1; }
   text(title, VW / 2, y + 32, 20, col, 'center', 700, '#120d22'); text(sub, VW / 2, y + 56, 11.5, '#cfc6ff', 'center', 400);
 }
 function drawShop() {
@@ -1127,12 +1149,12 @@ function drawShop() {
     text(heal ? `체력 회복 +${HEAL.hp}` : PACKS[i].name, b.x + 62, b.y + 22, 14, '#fff', 'left', 700);
     text(heal ? `지금 ${G.life}/${G.maxLife}` : i === 2 ? '영웅 이상 1장 확정' : `보급보다 ${SUPPLY[i] - SHOP[i]}골드 싸요`, b.x + 62, b.y + 42, 11, '#cfc6ff', 'left', 400);
     text(`🪙${price}`, b.x + b.w - 14, b.y + b.h / 2, 15, can ? '#ffd34a' : '#8f86b3', 'right', 700); }
-  const l = BTN.leave; ctx.fillStyle = '#3e3656'; rr(l.x, l.y, l.w, l.h, 14); ctx.fill(); text('떠나기', l.x + l.w / 2, l.y + l.h / 2, 15, '#fff', 'center', 700);
+  const l = BTN.leave; pbtn(l.x, l.y, l.w, l.h, '#3e3656'); text('떠나기', l.x + l.w / 2, l.y + l.h / 2, 15, '#fff', 'center', 700);
 }
 function drawCamp() {
   panel(190, 330, '야영지', '하나만 고를 수 있어요', '#ff9f43');
   for (const [b, ic, t1, t2] of [[BTN.rest, iconFire, '휴식', `체력 +${Math.min(REST_HP, G.maxLife - G.life)}`], [BTN.train, iconStar, '훈련', '병력 하나 ★+1']]) {
-    ctx.fillStyle = 'rgba(255,159,67,.14)'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 2; ctx.stroke();
+    pbtn(b.x, b.y, b.w, b.h, 'rgba(255,159,67,.14)'); ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 2; ctx.stroke();
     ic(b.x + b.w / 2, b.y + 52, 4); text(t1, b.x + b.w / 2, b.y + 110, 18, '#fff', 'center', 700); text(t2, b.x + b.w / 2, b.y + 136, 12, '#ffd9b0', 'center', 400); }
 }
 // 별 보는 법 (토글 표)
@@ -1142,7 +1164,7 @@ function drawLegend() {
     ['h', '별 개수 = 합체 단계 (같은 병력·같은 별 3장)'], ['r', '★', '#cfc6ff', '', '1단계', '새로 뽑은 병력'], ['r', '★★', '#cfc6ff', '', '2단계', '능력 ×1.8'], ['r', '★★★', '#cfc6ff', '', '3단계', '능력 ×3.2'],
     ['h', '특별'], ['r', '✦', 'rb', '무지개', '반짝이', '1.2% · +50% · 판매 3배']];
   let h = 0; for (const r of rows) h += r[0] === 'h' ? 26 : 34; h += 72;
-  ctx.fillStyle = '#231a3d'; rr(x0, y0, w, h, 16); ctx.fill(); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 2; ctx.stroke();
+  if (!ppanel(x0, y0, w, h)) { ctx.fillStyle = '#231a3d'; rr(x0, y0, w, h, 16); ctx.fill(); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 2; ctx.stroke(); }
   text('별 보는 법', VW / 2, y0 + 20, 16, '#ffd34a', 'center', 700);
   let y = y0 + 40;
   for (const r of rows) {
@@ -1154,8 +1176,8 @@ function drawLegend() {
   text('아무 곳이나 누르면 닫혀요', VW / 2, y + 44, 10.5, '#8f86b3', 'center', 400);
 }
 function drawOver() {
-  if (G.phase !== 'over') return; const E = G.end; ctx.fillStyle = 'rgba(10,5,25,.82)'; ctx.fillRect(0, 0, VW, VH); ctx.fillStyle = '#2a2147'; rr(45, 210, VW - 90, 240, 22); ctx.fill();
-  ctx.strokeStyle = E.clear ? '#ffd34a' : '#ff7b72'; ctx.lineWidth = 2; ctx.stroke();
+  if (G.phase !== 'over') return; const E = G.end; ctx.fillStyle = 'rgba(10,5,25,.82)'; ctx.fillRect(0, 0, VW, VH); if (!ppanel(45, 210, VW - 90, 240)) { ctx.fillStyle = '#2a2147'; rr(45, 210, VW - 90, 240, 22); ctx.fill(); ctx.strokeStyle = E.clear ? '#ffd34a' : '#ff7b72'; ctx.lineWidth = 2; ctx.stroke(); }
+  wings(E.clear ? 'green' : 'red', VW / 2, 222, 3);
   text(E.clear ? '🏆 던전 정복!' : '💀 원정 실패', VW / 2, 254, 24, '#fff', 'center', 700);
   text(`${FLOORS[G.fi].name} · ${G.round}번째 방까지 · 카드 ${G.cards}장`, VW / 2, 296, 13, '#cfc6ff', 'center', 400);
   text(`💎 영혼석 +${E.souls}`, VW / 2, 340, 22, '#d7a8ff', 'center', 700, '#120d22');
@@ -1192,6 +1214,7 @@ function drawBanner() {
   const x = (inK - 1) * VW + outK * VW; ctx.save(); ctx.translate(x, 0); ctx.globalAlpha = .92;
   const g = ctx.createLinearGradient(0, 0, VW, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.2, b.boss ? 'rgba(40,0,0,.88)' : 'rgba(20,12,50,.88)'); g.addColorStop(.8, b.boss ? 'rgba(40,0,0,.88)' : 'rgba(20,12,50,.88)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, y - 30, VW, 60);
   ctx.fillStyle = b.col; ctx.fillRect(40, y - 30, VW - 80, 2); ctx.fillRect(40, y + 28, VW - 80, 2); ctx.globalAlpha = 1;
+  wings(b.boss ? 'red' : b.col === '#7ee787' ? 'green' : b.col === '#ffd34a' ? 'silver' : 'cyan', VW / 2, y - 4, 3); ctx.globalAlpha = .45; ctx.fillStyle = '#0a0518'; ctx.fillRect(70, y - 22, VW - 140, 46); ctx.globalAlpha = 1;
   text(b.s, VW / 2, y - 6, b.boss ? 30 : 26, b.col, 'center', 900, '#1b1530'); text(b.sub, VW / 2, y + 16, 12, '#e6e0ff', 'center', 800); ctx.restore();
 }
 </script>
