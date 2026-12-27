@@ -546,7 +546,7 @@ function drawDiscard() {
   text(`판매할 병력 ${D.need}명을 고르세요`, VW / 2, 134, 14, '#fff', 'center', 700);
   text(`판 위 ${cap()}명 + 대기석 ${BENCH}칸 · 새 카드도 고를 수 있어요`, VW / 2, 156, 11, '#a99fd6', 'center', 400);
   L.forEach((u, i) => { const t = discardTile(i), R = RAR[u.r], on = D.sel.has(u), cx = t.x + t.w / 2, race = UNITS[u.u].race;
-    ctx.fillStyle = on ? 'rgba(229,72,77,.25)' : 'rgba(255,255,255,.06)'; rr(t.x, t.y, t.w, t.h, 9); ctx.fill(); ctx.strokeStyle = on ? '#e5484d' : R.col; ctx.lineWidth = on ? 3 : 2; ctx.stroke();
+    if (!czSlot(t.x, t.y, t.w, t.h)) { ctx.fillStyle = 'rgba(255,255,255,.06)'; rr(t.x, t.y, t.w, t.h, 9); ctx.fill(); } if (on) { ctx.fillStyle = 'rgba(229,72,77,.3)'; rr(t.x + 2, t.y + 2, t.w - 4, t.h - 6, 9); ctx.fill(); } ctx.strokeStyle = on ? '#e5484d' : R.col; ctx.lineWidth = on ? 3 : 2; rr(t.x + 1, t.y + 1, t.w - 2, t.h - 4, 10); ctx.stroke();
     if (u.loc.b === 'new') { ctx.fillStyle = '#ffd34a'; rr(t.x + 3, t.y + 3, 30, 14, 6); ctx.fill(); text('NEW', t.x + 18, t.y + 10.5, 10, '#1b1530', 'center', 700); }
     else text(u.loc.b === 'board' ? '판 위' : '대기', t.x + 5, t.y + 11, 10, '#a99fd6', 'left', 400);
     if (u.shiny) { glow('light_03', cx, t.y + 40, 70, rb(), .5, G.t); text('✦', t.x + t.w - 9, t.y + 24, 12, rb(), 'center', 900); }
@@ -883,24 +883,26 @@ function pickDown(x, y) { const P = G.pick; if (P.sel < 0) { [82, 195, 308].forE
   if (P.t > 1.2 && hitR({ ...BTN.leave, y: BTN.leave.y + 20 }, x, y)) takeReward(); }
 
 
-// ───────── 도트 UI (Pixel UI pack 3, BDragon1727) ─────────
-const UI = {}; for (const n of ['00', '01', '04']) { const im = new Image(); im.onload = () => { UI[n] = im; }; im.src = `/games/dungeon-run/ui/${n}.png`; }
-const UIT = {};
-function uiPart(sh, sx, sy, sw, sh2, col, amt = 1) { // 시트 일부를 잘라 색 입히기(명암 유지)
-  const key = [sh, sx, sy, col, amt].join(); if (UIT[key]) return UIT[key]; const im = UI[sh]; if (!im) return null;
-  const c = document.createElement('canvas'); c.width = sw; c.height = sh2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, sx, sy, sw, sh2, 0, 0, sw, sh2);
-  if (col) { x.globalAlpha = amt; x.globalCompositeOperation = 'color'; x.fillStyle = col; x.fillRect(0, 0, sw, sh2); x.globalCompositeOperation = 'soft-light'; x.fillRect(0, 0, sw, sh2); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(im, sx, sy, sw, sh2, 0, 0, sw, sh2); }
-  return (UIT[key] = c); }
-function nine(c, L, T, Rr, B, dx, dy, dw, dh, k) { if (!c) return false; const sw = c.width, sh = c.height, xs = [0, L, sw - Rr, sw], ys = [0, T, sh - B, sh], DX = [dx, dx + L * k, dx + dw - Rr * k, dx + dw], DY = [dy, dy + T * k, dy + dh - B * k, dy + dh];
-  ctx.save(); ctx.imageSmoothingEnabled = false; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const w = DX[i + 1] - DX[i], h = DY[j + 1] - DY[j]; if (w > 0 && h > 0) ctx.drawImage(c, xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], Math.round(DX[i]), Math.round(DY[j]), Math.ceil(w), Math.ceil(h)); } ctx.restore(); return true; }
-function pbtn(x, y, w, h, col) { // 도트 알약 버튼 (색 입힘), 못 불러오면 예전 둥근 사각형
-  const c = uiPart('00', 16, 18, 31, 12, col, 1); if (nine(c, 4, 4, 4, 4, x, y, w, h, 3)) return; ctx.fillStyle = col; rr(x, y, w, h, 14); ctx.fill(); }
-function ppanel(x, y, w, h, col) { const c = uiPart('00', 64, 85, 48, 22, col || '#6a4fc0', .55); if (nine(c, 6, 6, 6, 6, x, y, w, h, 3)) return true; return false; }
-function pstars(n, x, y, col, k = 1) { const c = uiPart('00', 65, 114, 14, 12, col === '#f5b301' ? null : col, 1); if (!c) return false; ctx.save(); ctx.imageSmoothingEnabled = false; const w = 14 * k, gap = 12 * k; for (let i = 0; i < n; i++) ctx.drawImage(c, Math.round(x - (n - 1) * gap / 2 - w / 2 + i * gap), Math.round(y - 6 * k), w, 12 * k); ctx.restore(); return true; }
-function lifeBar(x, y, k) { const fr = uiPart('04', 0, 3, 48, 11, null), fill = uiPart('04', 51, 6, 42, 5, null); if (!fr || !fill) return false; ctx.save(); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(fr, x, y, 48 * k, 11 * k); const w = Math.round(42 * k * G.life / G.maxLife); if (w > 0) ctx.drawImage(fill, 0, 0, Math.max(1, w / k), 5, x + 3 * k, y + 3 * k, w, 5 * k); ctx.restore(); return true; }
-function wings(kind, x, y, k) { const ys = { silver: 8, cyan: 40, green: 72, red: 104 }, c = uiPart('01', 0, ys[kind], 80, 18, null); if (!c) return; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round(x - 40 * k), Math.round(y - 9 * k), 80 * k, 18 * k); ctx.restore(); }
-function emblem(kind, x, y, k) { const c = uiPart('01', kind === 'blue' ? 176 : 80, 100, 80, 40, null); if (!c) return; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round(x - 40 * k), Math.round(y - 20 * k), 80 * k, 40 * k); ctx.restore(); }
+// ───────── 코지 UI (Cozy UI Pack DEMO, dobo_ui) ─────────
+const CZ = {}; for (const n of ['btn', 'box-cream', 'box-tan', 'plank', 'slot', 'slot-sel', 'heart']) { const im = new Image(); im.onload = () => { CZ[n] = im; }; im.src = `/games/dungeon-run/cozy/${n}.png`; }
+const CZT = {};
+function czTint(n, col) { const key = n + col; if (CZT[key]) return CZT[key]; const im = CZ[n]; if (!im) return null; if (!col) return im;
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); return (CZT[key] = c); }
+function nine(c, L, T, Rr, B, dx, dy, dw, dh, k) { if (!c) return false; const sw = c.width || c.naturalWidth, sh = c.height || c.naturalHeight, xs = [0, L, sw - Rr, sw], ys = [0, T, sh - B, sh], DX = [dx, dx + L * k, dx + dw - Rr * k, dx + dw], DY = [dy, dy + T * k, dy + dh - B * k, dy + dh];
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const w = DX[i + 1] - DX[i], h = DY[j + 1] - DY[j]; if (w > 0 && h > 0) ctx.drawImage(c, xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], DX[i], DY[j], w + .5, h + .5); } ctx.restore(); return true; }
+function pbtn(x, y, w, h, col) { // 둥근 코지 버튼에 색 입힘(곱하기), 못 불러오면 예전 둥근 사각형
+  const c = czTint('btn', col); const k = Math.min(h / 161, w / 180); if (nine(c, 80, 60, 80, 70, x, y, w, h, k)) return; ctx.fillStyle = col; rr(x, y, w, h, 14); ctx.fill(); }
+function ppanel(x, y, w, h, col) { return nine(czTint('box-cream', '#5a4796'), 48, 48, 48, 58, x, y, w, h, .5); }
+function pstars() { return false; } // 별은 글자 별 그대로
+function lifeBar(x, y, k) { const hi = CZ.heart; if (!hi) return false; const bx = 154, by = 33, bw = 86, bh = 10, f = G.life / G.maxLife;
+  ctx.fillStyle = '#7a4a32'; rr(bx - 2, by - 2, bw + 4, bh + 4, 7); ctx.fill(); ctx.fillStyle = '#3a2418'; rr(bx, by, bw, bh, 5); ctx.fill();
+  if (f > 0) { ctx.fillStyle = f < .35 ? '#ff4d4d' : '#f2606b'; rr(bx, by, Math.max(8, bw * f), bh, 5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(bx + 4, by + 2, Math.max(0, bw * f - 8), 2); }
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(hi, bx - 16, by - 7, 24, 24); ctx.restore(); return true; }
+const PLANK_TINT = { red: '#ffb0a0', green: null, cyan: '#c8e8ff', silver: null, blue: '#c8e8ff' };
+function wings(kind, x, y, k) { const c = czTint('plank', PLANK_TINT[kind]); if (!c) return; const h = 18 * k, w = 92 * k; nine(c, 60, 150, 60, 150, x - w / 2, y - h / 2, w, h, h / 384); }
+function emblem(kind, x, y, k) { const c = czTint('plank', null); if (!c) return; const h = 30 * k, w = 96 * k; nine(c, 60, 150, 60, 150, x - w / 2, y - h / 2, w, h, h / 384); }
+function czSlot(x, y, w, h, sel) { return nine(czTint(sel ? 'slot-sel' : 'slot', '#8a72a8'), 34, 34, 34, 44, x, y, w, h, .4); }
 
 // ───────── 입력 ─────────
 const BTN = { packs: [0, 1, 2].map(i => ({ x: 12 + i * 124, y: 564, w: 118, h: 74 })), fight: { x: 12, y: 648, w: 240, h: 46 }, sell: { x: 260, y: 648, w: 118, h: 46 }, speed: { x: 300, y: 12, w: 78, h: 30 },
@@ -967,7 +969,7 @@ function drawArena() {
   if (prep) { text(`판 위 ${onBoard().length} / ${cap()}`, VW / 2, 438, 11, onBoard().length >= cap() ? '#ffd34a' : '#cfe8d4', 'center', 800); }
   // 대기석
   ctx.fillStyle = '#2a2140'; ctx.fillRect(0, 448, VW, 70); text('대기석', 12, 458, 10, '#a99fd6', 'left', 800);
-  for (let i = 0; i < BENCH; i++) { ctx.fillStyle = 'rgba(255,255,255,.07)'; rr(BENCH_X(i) - 22, BENCH_Y - 46, 44, 52, 8); ctx.fill(); }
+  for (let i = 0; i < BENCH; i++) { if (!czSlot(BENCH_X(i) - 22, BENCH_Y - 46, 44, 52)) { ctx.fillStyle = 'rgba(255,255,255,.07)'; rr(BENCH_X(i) - 22, BENCH_Y - 46, 44, 52, 8); ctx.fill(); } }
 }
 function drawUnitAt(u, x, y, ghost) {
   if (!u.landed && !ghost) return; const R = RAR[u.r], battle = G.phase !== 'prep' && u.loc.b === 'board' && u.hp !== undefined;
@@ -1117,7 +1119,7 @@ function drawMap() {
 }
 function drawMenu() {
   dungeonBg(.45);
-  emblem('red', VW / 2, 128, 3); ctx.globalAlpha = .5; ctx.fillStyle = '#0a0518'; ctx.fillRect(60, 92, VW - 120, 92); ctx.globalAlpha = 1;
+  emblem('red', VW / 2, 128, 3);
   text('카드팩', VW / 2, 104, 18, '#cfc6ff', 'center', 700, '#120d22'); text('던전 원정', VW / 2, 140, 38, '#ffd34a', 'center', 700, '#3a1d00');
   text('팩에서 나온 병력으로 던전 끝까지!', VW / 2, 176, 12, '#e6e0ff', 'center', 700, '#120d22');
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(195, 268, 150, 14, 0, 0, 7); ctx.fill();
@@ -1214,7 +1216,7 @@ function drawBanner() {
   const x = (inK - 1) * VW + outK * VW; ctx.save(); ctx.translate(x, 0); ctx.globalAlpha = .92;
   const g = ctx.createLinearGradient(0, 0, VW, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.2, b.boss ? 'rgba(40,0,0,.88)' : 'rgba(20,12,50,.88)'); g.addColorStop(.8, b.boss ? 'rgba(40,0,0,.88)' : 'rgba(20,12,50,.88)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, y - 30, VW, 60);
   ctx.fillStyle = b.col; ctx.fillRect(40, y - 30, VW - 80, 2); ctx.fillRect(40, y + 28, VW - 80, 2); ctx.globalAlpha = 1;
-  wings(b.boss ? 'red' : b.col === '#7ee787' ? 'green' : b.col === '#ffd34a' ? 'silver' : 'cyan', VW / 2, y - 4, 3); ctx.globalAlpha = .45; ctx.fillStyle = '#0a0518'; ctx.fillRect(70, y - 22, VW - 140, 46); ctx.globalAlpha = 1;
+  wings(b.boss ? 'red' : b.col === '#7ee787' ? 'green' : b.col === '#ffd34a' ? 'silver' : 'cyan', VW / 2, y - 4, 3);
   text(b.s, VW / 2, y - 6, b.boss ? 30 : 26, b.col, 'center', 900, '#1b1530'); text(b.sub, VW / 2, y + 16, 12, '#e6e0ff', 'center', 800); ctx.restore();
 }
 </script>

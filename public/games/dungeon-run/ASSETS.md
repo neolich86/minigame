@@ -7,6 +7,6 @@
 | 카드 개봉 빛줄기·빛기둥·번쩍임 | fx/rays_thin.png, rays_wide.png, pillar.png, flash.png | Wan(wan2.6-t2i)으로 직접 생성 2026-12-27 (4장 약 $0.12), 밝기를 투명도로 바꾸고 가장자리를 흐리게. 원본 tools/wan/out/pack-light/ | 자체 |
 | 근접 병력 휘두르기 자세 (기사·늑대·곰·벌 × 준비·휘두름 8장) | /games/pack-battler/px/wind-*.png, slash-*.png | Wan(wan2.6-image, 기존 도트 그림을 참고 이미지로) 2026-12-27 (8장 약 $0.24), 64px·28색 도트로 줄임. 원본 tools/wan/out/pack-battler-px/ | 자체 |
 | 칼 궤적 | fx/slash_02.png, slash_03.png | Kenney "Particle Pack" 1.1 | CC0 |
-| 버튼·창 테두리·체력 막대·별·날개 장식·엠블럼 | ui/00.png, 01.png, 04.png | "Pixel UI pack 3" = BDragon1727 "Basic Pixel Health bar and Scroll bar" (bdragon1727.itch.io/basic-pixel-health-bar-and-scroll-bar), 제임스웹 제공 압축 파일 | ⚠ 비상업 무료. 상업용(광고 포함)은 제작자 페이지에서 금액 상관없이 후원(contribute any value) 필요, 재판매·재배포 금지 — 공개 전 후원 필요 |
+| 버튼·창·대기석 칸·체력 하트·나무 판자(배너·제목) | cozy/*.png | dobo_ui "Cozy UI Pack" 무료 DEMO (dobo-ui.itch.io/cozy-ui), 제임스웹 제공 압축 파일 | 제작자 페이지 사용 조건: 개인·상업 프로젝트에 사용·수정 가능, 재판매·재배포 금지, 암호화폐/NFT·생성형 AI 학습 금지 (DEMO 별도 조건은 없음, 2026-12-27 확인) |
 | 종족·지도 아이콘 (방패·발자국·날개·상자·동전·모닥불) | 코드로 그린 도트 | 직접 제작 | 자체 |
 | 글꼴 | /games/isekai-hero/assets/Galmuri11*.woff2 | Galmuri | OFL |
