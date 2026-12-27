@@ -1,0 +1,279 @@
+{
+  "at": "2026-12-27T06:27:45.182Z",
+  "secretFound": [
+    "DASHSCOPE_API_KEY"
+  ],
+  "keyPresent": true,
+  "results": [
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-knight.png",
+      "bytes": 2344441,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "bf4cc9f7-d57f-9243-8b85-ffb1d8328f5c"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-mage.png",
+      "bytes": 2301838,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "8aaf6337-d371-9cc5-960f-d9fb9a8abdc5"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-archer.png",
+      "bytes": 2196671,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "d4918723-35b3-9484-b72b-7fb9a8d28c9a"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-wolf.png",
+      "bytes": 2291386,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "53b179a8-2336-9d3c-870f-f1174df686fd"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-bear.png",
+      "bytes": 2307936,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "0ea5f3b7-ad62-9282-880e-299f1572ceed"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-dragon.png",
+      "bytes": 2341801,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "2d311a0d-ce78-95e2-9fd0-31f2334e159b"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-bee.png",
+      "bytes": 2232939,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "c7538b57-254a-9676-9231-f49255c39ff6"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-spider.png",
+      "bytes": 1818143,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "c5024b39-a6ab-9a75-8959-cf323ea7aac3"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-slime.png",
+      "bytes": 2228142,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "0e1535f3-2c18-9f6b-951a-9b69c600a361"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-goblin.png",
+      "bytes": 2084749,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "22b18030-513a-99b7-8d52-af993a8e8917"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-bat.png",
+      "bytes": 2085007,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "5cc945ad-41ce-9ac2-b400-0313117ef7a5"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-zombie.png",
+      "bytes": 2298140,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "febd4328-e793-939f-874b-5ba1fe94d3f5"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-skeleton.png",
+      "bytes": 1728757,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "ecf38026-d8e2-91c9-a97d-3947bb08253b"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-orc.png",
+      "bytes": 2257757,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "d65ebb9c-7f7a-92e2-a2c5-d6136f9edab7"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-devil.png",
+      "bytes": 2310979,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "8cf55c7d-fc16-9467-aead-0521bfc6bb37"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-golem.png",
+      "bytes": 2310521,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "e8ced26f-888c-93e2-aa7d-ed0b75544ea1"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-slimeking.png",
+      "bytes": 2315076,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "9828360e-2548-9d6f-a9fd-17423a70a82b"
+    },
+    {
+      "prompt": "The same character as in the reference image, keep exactly the same face, colors",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler/atk-demonknight.png",
+      "bytes": 2372156,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*1280"
+      },
+      "request_id": "c14e5522-cd7d-9c5f-960b-7992437794c7"
+    }
+  ]
+}
