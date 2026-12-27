@@ -42,3 +42,5 @@
 - 데이터 보안: 개인정보 수집 없음, 진행은 기기 안에만 저장 / AdMob 이 광고 ID 등 기기 정보를 씀(광고 목적) — 다른 앱과 같은 답변
 - 타깃 연령: 13세 이상 권장 (AdMob 가족 정책 피하기)
 - 크레딧: 보스 그림·이펙트 elie automata (게임 처음 화면에 표기)
+- 개인정보처리방침: https://playwithme.kr/privacy/pack-dungeon
+- 서비스 약관: https://playwithme.kr/terms

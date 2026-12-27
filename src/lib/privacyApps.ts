@@ -41,6 +41,10 @@ export const PRIVACY_APPS: PrivacyApp[] = [
     login: "none", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-19",
   },
   {
+    slug: "pack-dungeon", name: { en: "Pack & Dungeon (팩 앤 던전)", ko: "팩 앤 던전" }, pkg: "kr.minigame.packdungeon",
+    login: "none", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-27",
+  },
+  {
     slug: "snack-hole-sort", name: { en: "Snack Hole Sort (쏙쏙 구멍 정리)", ko: "쏙쏙 구멍 정리" }, pkg: "kr.minigame.holesort",
     login: "none", analytics: true, visitCount: true, rankings: false, ads: ["rewarded"], updated: "2026-12-19",
   },
