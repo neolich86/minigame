@@ -1,0 +1,226 @@
+{
+ "negative": "text, letters, watermark, logo, frame, border, multiple characters, duplicate, cropped, blurry, smooth 3D render, realistic",
+ "items": [
+  {
+   "imageFile": "tools/wan/out/pack-battler/knight.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/knight.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-knight.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-knight.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/mage.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/mage.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-mage.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-mage.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/archer.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/archer.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-archer.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-archer.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/wolf.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/wolf.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-wolf.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-wolf.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/bear.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/bear.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-bear.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-bear.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/dragon.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/dragon.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-dragon.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-dragon.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/bee.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/bee.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-bee.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-bee.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/spider.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/spider.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-spider.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-spider.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/slime.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/slime.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-slime.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-slime.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/goblin.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/goblin.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-goblin.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-goblin.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/bat.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/bat.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-bat.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-bat.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/zombie.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/zombie.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-zombie.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-zombie.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/skeleton.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/skeleton.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-skeleton.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-skeleton.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/orc.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/orc.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-orc.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-orc.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/devil.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/devil.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-devil.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-devil.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/golem.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/golem.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-golem.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-golem.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/slimeking.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/slimeking.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-slimeking.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-slimeking.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/demonknight.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/demonknight.png",
+   "size": "1024*1024"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/atk-demonknight.png",
+   "prompt": "Redraw the character from the reference image as a 16-bit retro pixel art game sprite. Keep exactly the same character, pose, colors, outfit and equipment. Chunky visible square pixels, clean dark 1-pixel outline, limited color palette, flat cel shading, no anti-aliasing, no blur. Full body, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler-px/atk-demonknight.png",
+   "size": "1024*1024"
+  },
+  {
+   "prompt": "16-bit retro pixel art game background of a fantasy battle arena seen from a high three-quarter top-down view, upper half dark corrupted purple ground with broken stone ruins and glowing cracks, lower half bright green grass meadow with square stone floor tiles, a faint glowing line divides the halves, chunky visible pixels, limited palette, no characters, no text, vertical composition",
+   "out": "tools/wan/out/pack-battler-px/bg-arena.png",
+   "size": "832*1472"
+  }
+ ]
+}
