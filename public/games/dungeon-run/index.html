@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>카드팩 던전 원정 (샘플)</title>
+<title>팩 앤 던전 · Pack & Dungeon (샘플)</title>
 <meta name="robots" content="noindex">
 <style>
 html,body{margin:0;height:100%;background:#1b1530;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
@@ -390,7 +390,7 @@ function skillHit(f) {
   G.fx.push({ k: 'wave', x: f.x, y: f.y, col: f.col, r: f.r * 1.15, t: .45, T: .45 });
 }
 function banner(s, sub, col, boss, T = 1.7) { G.banner = { s, sub, col, boss, t: 0, T }; }
-// ───────── 카드팩 던전 원정 (로그라이트 샘플 v0.1) ─────────
+// ───────── 팩 앤 던전 · Pack & Dungeon (로그라이트 샘플) ─────────
 // 카드팩에서 나온 병력으로 파티를 꾸려 갈림길 지도를 따라 내려간다. 방을 깰 때마다 카드팩 보상.
 // 지하 1층 보스 슬라임킹, 지하 2층 보스 데몬 나이트. 한 판마다 새로 시작, 영혼석으로 영구 성장.
 
@@ -1119,7 +1119,7 @@ function drawMap() {
 function drawMenu() {
   dungeonBg(.45);
   emblem('red', VW / 2, 128, 3);
-  text('카드팩', VW / 2, 104, 18, '#cfc6ff', 'center', 700, '#120d22'); text('던전 원정', VW / 2, 140, 38, '#ffd34a', 'center', 700, '#3a1d00');
+  text('팩 앤 던전', VW / 2, 122, 38, '#ffd34a', 'center', 700, '#3a1d00'); text('PACK & DUNGEON', VW / 2, 156, 13, '#fff1d6', 'center', 700, '#3a1d00');
   text('팩에서 나온 병력으로 던전 끝까지!', VW / 2, 176, 12, '#e6e0ff', 'center', 700, '#120d22');
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(195, 268, 150, 14, 0, 0, 7); ctx.fill();
   spr('archer0', 64, 268, 54, false); spr('knight0', 118, 270, 60, false); spr('mage0', 170, 268, 56, false); spr('demonknight1', 290, 272, 86, true);
