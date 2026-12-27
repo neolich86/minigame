@@ -1192,10 +1192,10 @@ function drawMap() {
   }
   // 아래 패널: 파티
   ctx.fillStyle = 'rgba(25,18,48,.94)'; ctx.fillRect(0, 646, VW, VH - 646); ctx.fillStyle = '#3a2d63'; ctx.fillRect(0, 646, VW, 2);
-  text(R.length ? (G.pos ? '빛나는 방 중 하나로 가세요' : '입구에서 첫 방을 고르세요') : G.phase === 'map' ? '' : '', VW / 2, 662, 12.5, '#fff4b0', 'center', 800);
+  text(R.length ? (G.pos ? '빛나는 방 중 하나로 가세요' : '입구에서 첫 방을 고르세요') : G.phase === 'map' ? '' : '', 14, 664, 12.5, '#fff4b0', 'left', 800);
   const party = onBoard().concat(G.units.filter(u => u.loc.b === 'bench')).slice(0, 11), n = party.length;
   party.forEach((u, i) => { const x = VW / 2 + (i - (n - 1) / 2) * 33, y = 716; ctx.strokeStyle = RACE_COL[UNITS[u.u].race]; ctx.lineWidth = 2; ctx.globalAlpha = i < onBoard().length ? 1 : .55; ctx.beginPath(); ctx.ellipse(x, y, 13, 4, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; spr(u.u + '0', x, y, 30, false, i < onBoard().length ? 1 : .55); if (u.star > 1) text('★'.repeat(u.star), x, y - 36, 9, u.shiny ? rb() : RAR[u.r].col, 'center', 900, '#1b1530'); });
-  text(`파티 ${onBoard().length}명 · 대기 ${G.units.length - onBoard().length}명`, 14, 680, 10.5, '#a99fd6', 'left', 700);
+  text(`파티 ${onBoard().length}명 · 대기 ${G.units.length - onBoard().length}명`, VW - 14, 664, 10.5, '#a99fd6', 'right', 700);
 }
 function drawMenu() {
   dungeonBg(.45);
