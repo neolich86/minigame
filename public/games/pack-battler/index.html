@@ -123,8 +123,12 @@ function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ct
 // Wan 그림 (없으면 예전 스프라이트 시트)
 const ART = {}, BGA = new Image(); BGA.src = '/games/pack-battler/a/bg-arena.webp';
 for (const id of ['knight', 'mage', 'archer', 'wolf', 'bear', 'dragon', 'bee', 'spider', 'slime', 'goblin', 'bat', 'zombie', 'skeleton', 'orc', 'devil', 'golem', 'slimeking', 'demonknight']) { const im = new Image(); im.onload = () => { ART[id] = im; if (ENEMY[id]) ENEMY[id].face = 1; }; im.src = `/games/pack-battler/a/${id}.webp`; }
+const ATK_R = {"knight": 0.956, "mage": 0.962, "archer": 0.998, "wolf": 0.933, "bear": 1.066, "dragon": 0.863, "bee": 0.95, "spider": 0.96, "slime": 0.908, "goblin": 0.923, "bat": 0.958, "zombie": 0.944, "skeleton": 0.987, "orc": 0.879, "devil": 0.963, "golem": 0.952, "slimeking": 0.827, "demonknight": 0.96}; // 공격 그림 크기 보정
+for (const id in ATK_R) { const im = new Image(); im.onload = () => { ART['atk-' + id] = im; }; im.src = `/games/pack-battler/a/atk-${id}.webp`; }
 function spr(name, cx, by, h, flip, alpha = 1, filter, rot = 0) {
   const m = /^(.*?)([01])$/.exec(name), im = m && ART[m[1]];
+  const ai = m && m[2] === '1' && ART['atk-' + m[1]];
+  if (ai) { const H = h * 1.12 * (ATK_R[m[1]] || 1), w = H * ai.naturalWidth / ai.naturalHeight; ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (flip ? -3 : 3), by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(ai, -w / 2, -H, w, H); ctx.restore(); return; }
   if (im) { const atk = m[2] === '1', H = h * 1.12, w = H * im.naturalWidth / im.naturalHeight; ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (atk ? (flip ? -5 : 5) : 0), by); if (rot) ctx.rotate(rot); if (atk) ctx.rotate(flip ? -.12 : .12); if (flip) ctx.scale(-1, 1); if (atk) ctx.scale(1.06, 1.06); ctx.drawImage(im, -w / 2, -H, w, H); ctx.restore(); return; }
   if (!FR || !FR[name] || !IMG.complete) return; const [sx, sy, sw, sh] = FR[name], w = h * sw / sh;
   ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx, by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG, sx, sy, sw, sh, -w / 2, -h, w, h); ctx.restore();
@@ -571,7 +575,7 @@ function drawUnitAt(u, x, y, ghost) {
     if (u.r >= 2) { const full = u.r === 3 ? 6 : 8, kk = 1 - Math.max(0, u.sk) / full; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - w / 2, y + 11, w, 3); ctx.fillStyle = R.glow; ctx.fillRect(x - w / 2, y + 11, w * kk, 3); } }
 }
 function drawEnemy(e) {
-  if (e.dead) return; const E = ENEMY[e.type], fr = { devil: 1, golem: 1, bat: 1, demonknight: 1 }[e.type] ? 0 : Math.floor((G.t + e.anim) * 4) % 2, bob = E.fly ? Math.sin((G.t + e.anim) * 6) * 5 - 10 : 0, size = E.size * (E.boss ? .9 : .85);
+  if (e.dead) return; const E = ENEMY[e.type], fr = ART[e.type] ? (e.atk > 0 ? 1 : 0) : { devil: 1, golem: 1, bat: 1, demonknight: 1 }[e.type] ? 0 : Math.floor((G.t + e.anim) * 4) % 2, bob = E.fly ? Math.sin((G.t + e.anim) * 6) * 5 - 10 : 0, size = E.size * (E.boss ? .9 : .85);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, size * .3, 5, 0, 0, 7); ctx.fill();
   spr(e.type + fr, e.x, e.y + 6 + bob, size, (e.face * E.face) < 0, 1, e.hit > 0 ? 'brightness(2.2)' : e.slow > 0 ? 'hue-rotate(80deg) saturate(.6)' : e.burn > 0 ? 'sepia(.4) saturate(2)' : null);
   if (e.stun > 0) text('💫', e.x, e.y - size + 2, 12, '#fff');

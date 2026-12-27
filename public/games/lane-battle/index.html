@@ -123,8 +123,12 @@ function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ct
 // Wan 그림 (없으면 예전 스프라이트 시트)
 const ART = {}, BGA = new Image(); BGA.src = '/games/pack-battler/a/bg-arena.webp';
 for (const id of ['knight', 'mage', 'archer', 'wolf', 'bear', 'dragon', 'bee', 'spider', 'slime', 'goblin', 'bat', 'zombie', 'skeleton', 'orc', 'devil', 'golem', 'slimeking', 'demonknight']) { const im = new Image(); im.onload = () => { ART[id] = im; if (ENEMY[id]) ENEMY[id].face = 1; }; im.src = `/games/pack-battler/a/${id}.webp`; }
+const ATK_R = {"knight": 0.956, "mage": 0.962, "archer": 0.998, "wolf": 0.933, "bear": 1.066, "dragon": 0.863, "bee": 0.95, "spider": 0.96, "slime": 0.908, "goblin": 0.923, "bat": 0.958, "zombie": 0.944, "skeleton": 0.987, "orc": 0.879, "devil": 0.963, "golem": 0.952, "slimeking": 0.827, "demonknight": 0.96}; // 공격 그림 크기 보정
+for (const id in ATK_R) { const im = new Image(); im.onload = () => { ART['atk-' + id] = im; }; im.src = `/games/pack-battler/a/atk-${id}.webp`; }
 function spr(name, cx, by, h, flip, alpha = 1, filter, rot = 0) {
   const m = /^(.*?)([01])$/.exec(name), im = m && ART[m[1]];
+  const ai = m && m[2] === '1' && ART['atk-' + m[1]];
+  if (ai) { const H = h * 1.12 * (ATK_R[m[1]] || 1), w = H * ai.naturalWidth / ai.naturalHeight; ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (flip ? -3 : 3), by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(ai, -w / 2, -H, w, H); ctx.restore(); return; }
   if (im) { const atk = m[2] === '1', H = h * 1.12, w = H * im.naturalWidth / im.naturalHeight; ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (atk ? (flip ? -5 : 5) : 0), by); if (rot) ctx.rotate(rot); if (atk) ctx.rotate(flip ? -.12 : .12); if (flip) ctx.scale(-1, 1); if (atk) ctx.scale(1.06, 1.06); ctx.drawImage(im, -w / 2, -H, w, H); ctx.restore(); return; }
   if (!FR || !FR[name] || !IMG.complete) return; const [sx, sy, sw, sh] = FR[name], w = h * sw / sh;
   ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx, by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG, sx, sy, sw, sh, -w / 2, -h, w, h); ctx.restore();
@@ -417,7 +421,7 @@ function fxNum(c, s, col) { const p = cardXY(c); if (p) G.nums.push({ x: p.x, y:
 function buff(c, v) { c.buff = (c.buff || 0) + v; fxNum(c, (v > 0 ? '+' : '') + v, v > 0 ? '#7ee787' : '#ff7b72'); const p = cardXY(c); if (p) G.fx.push({ k: 'wave', x: p.x, y: p.y, col: v > 0 ? '#7ee787' : '#ff7b72', r: 34, t: .35, T: .35, flat: 1 }); }
 function reveal(c) {
   const m = G.m, L = m.lanes[c.lane], me = c.side, foe = 1 - me, mine = L.cards[me].filter(x => x.shown && x !== c), theirs = L.cards[foe].filter(x => x.shown);
-  c.shown = true; c.flip = 0; const p = cardXY(c); if (p) { burst(p.x, p.y, RAR[c.r].glow, 8 + c.r * 6, { star: c.r >= 2 }); if (c.r >= 2) G.shake = .2; }
+  c.shown = true; c.flip = 0; c.revT = G.t; const p = cardXY(c); if (p) { burst(p.x, p.y, RAR[c.r].glow, 8 + c.r * 6, { star: c.r >= 2 }); if (c.r >= 2) G.shake = .2; }
   switch (c.u) {
     case 'knight': mine.forEach(x => buff(x, 1)); break;
     case 'mage': case 'devil': { const t = nearestTop(theirs, L); if (t) buff(t, -2); break; }
@@ -500,7 +504,7 @@ function drawMini(c, x, y, w, h, faceUp, L, ghost) {
   if (!faceUp) { ctx.fillStyle = '#4b3a85'; rr(-w / 2, -h / 2, w, h, 8); ctx.fill(); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 1.5; rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 6); ctx.stroke(); text('?', 0, 0, 18, '#ffd34a', 'center', 900); ctx.restore(); return; }
   const mon = c.side === 1; ctx.fillStyle = mon ? '#8a2b3a' : R.col; rr(-w / 2, -h / 2, w, h, 8); ctx.fill();
   const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, mon ? '#3a1724' : '#2a2147'); g.addColorStop(1, mon ? '#5a2232' : '#3d2f6b'); ctx.fillStyle = g; rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 6); ctx.fill();
-  ctx.save(); rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 6); ctx.clip(); spr(c.u + '0', 0, h / 2 - 4, h * .82); ctx.restore();
+  ctx.save(); rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 6); ctx.clip(); spr(c.u + (G.t - (c.revT ?? -9) < .7 ? '1' : '0'), 0, h / 2 - 4, h * .82); ctx.restore();
   if (c.r >= 2 && !mon) { ctx.strokeStyle = R.glow; ctx.lineWidth = 2; ctx.globalAlpha = (ghost ? .6 : 1) * (.5 + .5 * Math.sin(G.t * 5)); rr(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 8); ctx.stroke(); ctx.globalAlpha = ghost ? .6 : 1; }
   const s = w / 60; ctx.fillStyle = '#2f6fe4'; ctx.beginPath(); ctx.arc(-w / 2 + 9 * s, -h / 2 + 9 * s, 9 * s, 0, 7); ctx.fill(); text(D(c).cost, -w / 2 + 9 * s, -h / 2 + 9.5 * s, 11 * s, '#fff', 'center', 900);
   const pw = power(c, L), base = D(c).pow + RBON[c.r], col = pw > base ? '#7ee787' : pw < base ? '#ff8a80' : '#ffffff';
