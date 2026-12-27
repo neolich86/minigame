@@ -1,0 +1,129 @@
+{
+  "at": "2026-12-27T08:37:32.883Z",
+  "secretFound": [
+    "DASHSCOPE_API_KEY"
+  ],
+  "keyPresent": true,
+  "results": [
+    {
+      "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/wind-knight.png",
+      "bytes": 1110815,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "d54566e1-3774-950f-be06-73a78be3a929"
+    },
+    {
+      "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/slash-knight.png",
+      "bytes": 1089662,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "38475728-b97d-9696-8e7d-379cb35bbe51"
+    },
+    {
+      "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/wind-wolf.png",
+      "bytes": 1096502,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "28666770-44d1-92ea-9561-b9fbf7da0ea1"
+    },
+    {
+      "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/slash-wolf.png",
+      "bytes": 1029664,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "2dd3bbfd-8842-92fe-a099-301d39cfb080"
+    },
+    {
+      "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/wind-bear.png",
+      "bytes": 1096694,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "47450eba-bdc4-951b-9fda-c49363a53119"
+    },
+    {
+      "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/slash-bear.png",
+      "bytes": 1084386,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "ba836423-ed22-9fbb-81ba-7b0bc380303a"
+    },
+    {
+      "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/wind-bee.png",
+      "bytes": 901053,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "ac2f3d76-510d-9dc5-a141-e5e4835cbbf3"
+    },
+    {
+      "prompt": "Redraw the same character from the reference image as a 16-bit retro pixel art g",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/pack-battler-px/slash-bee.png",
+      "bytes": 908666,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "7c795dd8-6519-9d20-a0a7-28a8c0da6f39"
+    }
+  ]
+}
