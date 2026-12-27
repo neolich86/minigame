@@ -7,7 +7,9 @@
 <meta name="robots" content="noindex">
 <style>
 html,body{margin:0;height:100%;background:#1b1530;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
-canvas{display:block;width:100%;height:100%}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+@font-face{font-family:G;src:url(/games/isekai-hero/assets/Galmuri11.woff2) format('woff2');font-display:swap}
+@font-face{font-family:G;font-weight:700;src:url(/games/isekai-hero/assets/Galmuri11-Bold.woff2) format('woff2');font-display:swap}
 </style>
 </head>
 <body>
@@ -119,17 +121,18 @@ function openDown(x, y) {
 function openMove(x) { const o = G.open; if (o.phase === 'pack' && o.tearing) o.tear = Math.max(o.tear, Math.min(1, Math.abs(x - o.dragX) / (PK.w * .8))); }
 function openUp() { const o = G.open; if (o.phase === 'pack' && o.tearing) { o.tearing = false; o.auto = true; } }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight} ${size}px "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 3.5; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+function text(s, x, y, size, color, align = 'center', weight = 800, stroke) { ctx.font = `${weight >= 700 ? 700 : 400} ${Math.round(size)}px G,"Apple SD Gothic Neo","Noto Sans KR",sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = 3.5; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
 // Wan 그림 (없으면 예전 스프라이트 시트)
-const ART = {}, BGA = new Image(); BGA.src = '/games/pack-battler/a/bg-arena.webp';
-for (const id of ['knight', 'mage', 'archer', 'wolf', 'bear', 'dragon', 'bee', 'spider', 'slime', 'goblin', 'bat', 'zombie', 'skeleton', 'orc', 'devil', 'golem', 'slimeking', 'demonknight']) { const im = new Image(); im.onload = () => { ART[id] = im; if (ENEMY[id]) ENEMY[id].face = 1; }; im.src = `/games/pack-battler/a/${id}.webp`; }
-const ATK_R = {"knight": 0.956, "mage": 0.962, "archer": 0.998, "wolf": 0.933, "bear": 1.066, "dragon": 0.863, "bee": 0.95, "spider": 0.96, "slime": 0.908, "goblin": 0.923, "bat": 0.958, "zombie": 0.944, "skeleton": 0.987, "orc": 0.879, "devil": 0.963, "golem": 0.952, "slimeking": 0.827, "demonknight": 0.96}; // 공격 그림 크기 보정
-for (const id in ATK_R) { const im = new Image(); im.onload = () => { ART['atk-' + id] = im; }; im.src = `/games/pack-battler/a/atk-${id}.webp`; }
+function bgDraw(sx, sy, sw, sh, dx, dy, dw, dh) { const k = BGA.naturalWidth / 540; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(BGA, sx * k, sy * k, sw * k, sh * k, dx, dy, dw, dh); ctx.restore(); }
+const ART = {}, BGA = new Image(); BGA.src = '/games/pack-battler/px/bg-arena.png';
+for (const id of ['knight', 'mage', 'archer', 'wolf', 'bear', 'dragon', 'bee', 'spider', 'slime', 'goblin', 'bat', 'zombie', 'skeleton', 'orc', 'devil', 'golem', 'slimeking', 'demonknight']) { const im = new Image(); im.onload = () => { ART[id] = im; if (ENEMY[id]) ENEMY[id].face = 1; }; im.src = `/games/pack-battler/px/${id}.png`; }
+const ATK_R = {"knight": 0.963, "mage": 0.954, "archer": 1.001, "wolf": 0.936, "bear": 1.089, "dragon": 0.861, "bee": 0.935, "spider": 0.967, "slime": 0.931, "goblin": 0.926, "bat": 0.952, "zombie": 0.916, "skeleton": 0.981, "orc": 0.896, "devil": 0.958, "golem": 0.939, "slimeking": 0.821, "demonknight": 0.957}; // 공격 그림 크기 보정
+for (const id in ATK_R) { const im = new Image(); im.onload = () => { ART['atk-' + id] = im; }; im.src = `/games/pack-battler/px/atk-${id}.png`; }
 function spr(name, cx, by, h, flip, alpha = 1, filter, rot = 0) {
   const m = /^(.*?)([01])$/.exec(name), im = m && ART[m[1]];
   const ai = m && m[2] === '1' && ART['atk-' + m[1]];
-  if (ai) { const H = h * 1.12 * (ATK_R[m[1]] || 1), w = H * ai.naturalWidth / ai.naturalHeight; ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (flip ? -3 : 3), by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(ai, -w / 2, -H, w, H); ctx.restore(); return; }
-  if (im) { const atk = m[2] === '1', H = h * 1.12, w = H * im.naturalWidth / im.naturalHeight; ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (atk ? (flip ? -5 : 5) : 0), by); if (rot) ctx.rotate(rot); if (atk) ctx.rotate(flip ? -.12 : .12); if (flip) ctx.scale(-1, 1); if (atk) ctx.scale(1.06, 1.06); ctx.drawImage(im, -w / 2, -H, w, H); ctx.restore(); return; }
+  if (ai) { const H = h * 1.12 * (ATK_R[m[1]] || 1), w = H * ai.naturalWidth / ai.naturalHeight; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (flip ? -3 : 3), by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(ai, -w / 2, -H, w, H); ctx.restore(); return; }
+  if (im) { const atk = m[2] === '1', H = h * 1.12, w = H * im.naturalWidth / im.naturalHeight; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx + (atk ? (flip ? -5 : 5) : 0), by); if (rot) ctx.rotate(rot); if (atk) ctx.rotate(flip ? -.12 : .12); if (flip) ctx.scale(-1, 1); if (atk) ctx.scale(1.06, 1.06); ctx.drawImage(im, -w / 2, -H, w, H); ctx.restore(); return; }
   if (!FR || !FR[name] || !IMG.complete) return; const [sx, sy, sw, sh] = FR[name], w = h * sw / sh;
   ctx.save(); ctx.globalAlpha = alpha; if (filter) ctx.filter = filter; ctx.translate(cx, by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(IMG, sx, sy, sw, sh, -w / 2, -h, w, h); ctx.restore();
 }
@@ -549,7 +552,7 @@ addEventListener('keydown', e => { if (G.open && (e.code === 'Space' || e.code =
 // ───────── 그리기 ─────────
 function drawArena() {
   const g = ctx.createLinearGradient(0, 60, 0, 450); g.addColorStop(0, '#3a2a4f'); g.addColorStop(.5, '#2b5a3c'); g.addColorStop(1, '#22482f'); ctx.fillStyle = g; ctx.fillRect(0, 60, VW, 390);
-  if (BGA.complete && BGA.naturalWidth) { ctx.drawImage(BGA, 0, 150, 540, 540, 0, 60, VW, 390); ctx.fillStyle = 'rgba(10,8,25,.28)'; ctx.fillRect(0, 60, VW, 390); }
+  if (BGA.complete && BGA.naturalWidth) { bgDraw(0, 150, 540, 540, 0, 60, VW, 390); ctx.fillStyle = 'rgba(10,8,25,.28)'; ctx.fillRect(0, 60, VW, 390); }
   else { ctx.fillStyle = 'rgba(255,90,70,.08)'; ctx.fillRect(0, 60, VW, 196); } // 적 진영
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([6, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(14, 256); ctx.lineTo(VW - 14, 256); ctx.stroke(); ctx.setLineDash([]);
   const prep = G.phase === 'prep';
