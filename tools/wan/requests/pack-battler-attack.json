@@ -1,0 +1,113 @@
+{
+ "negative": "text, letters, watermark, logo, frame, border, multiple characters, duplicate, cropped, cut off, background scenery",
+ "items": [
+  {
+   "imageFile": "tools/wan/out/pack-battler/knight.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: swinging the sword forward in a powerful slash. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-knight.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/mage.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: thrusting the staff forward and casting a glowing blue magic orb. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-mage.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/archer.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: drawing the bow string fully back and aiming. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-archer.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/wolf.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: lunging forward and slashing with the sword. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-wolf.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/bear.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: raising the battle axe overhead for a heavy strike. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-bear.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/dragon.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: throwing a big fireball from its hand. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-dragon.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/bee.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: thrusting the spear forward. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-bee.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/spider.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: shooting the crossbow. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-spider.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/slime.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: bouncing forward to body slam, squashed shape. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-slime.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/goblin.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: stabbing forward with the dagger. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-goblin.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/bat.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: diving forward with fangs bared. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-bat.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/zombie.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: lunging forward swiping with both arms. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-zombie.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/skeleton.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: shooting an arrow from the bow. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-skeleton.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/orc.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: swinging the club down hard. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-orc.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/devil.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: thrusting the trident forward. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-devil.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/golem.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: punching forward with a big rock fist. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-golem.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/slimeking.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: slamming down and wobbling, squashed shape. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-slimeking.png",
+   "size": "1280*1280"
+  },
+  {
+   "imageFile": "tools/wan/out/pack-battler/demonknight.png",
+   "prompt": "The same character as in the reference image, keep exactly the same face, colors, outfit, equipment and soft 3D chibi figurine art style. Now in a dynamic attack pose: slashing the large sword diagonally. Full body visible, three-quarter view facing right, isolated on plain pure white background, centered with margin, no text",
+   "out": "tools/wan/out/pack-battler/atk-demonknight.png",
+   "size": "1280*1280"
+  }
+ ]
+}

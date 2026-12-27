@@ -43,12 +43,17 @@ async function call(host, body) {
 }
 
 async function gen(item, def) {
+  // 참고 그림(imageFile: 저장소 안 파일 경로)이 있으면 wan2.6-image 로 편집·재구성
+  const ref = item.imageFile ? `data:image/png;base64,${fs.readFileSync(path.join(ROOT, item.imageFile)).toString('base64')}` : null;
+  const model = item.model || def.model || (ref ? 'wan2.6-image' : 'wan2.6-t2i');
+  const content = [{ text: item.prompt }]; if (ref) content.push({ image: ref });
   const body = {
-    model: item.model || def.model || 'wan2.6-t2i',
-    input: { messages: [{ role: 'user', content: [{ text: item.prompt }] }] },
+    model,
+    input: { messages: [{ role: 'user', content }] },
     parameters: {
       size: item.size || def.size || '1280*1280',
       n: 1, prompt_extend: false, watermark: false,
+      ...(ref ? { enable_interleave: false } : {}),
       ...(item.negative || def.negative ? { negative_prompt: item.negative || def.negative } : {}),
     },
   };
