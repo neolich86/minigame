@@ -815,17 +815,30 @@ const priceOf = b => Math.ceil(b * (hasF('poor') ? 1.5 : 1));
 
 // ── 물음표 방 ──
 const ROUL = [{ n: '2배', col: '#ffd34a', w: 24 }, { n: '꽝', col: '#3e3260', w: 22 }, { n: '카드 5장', col: '#a86aff', w: 12 }, { n: '저주', col: '#b3261e', w: 16 }, { n: '3배', col: '#ff9f43', w: 8 }, { n: '카드 1장', col: '#4a9cff', w: 18 }];
+// 거는 단계: 많이 걸수록 좋은 칸(2배·3배·카드 5장)이 넓어지고 꽝·저주가 좁아진다. 순서는 ROUL과 같음
+const BET_TIERS = [
+  { n: '5골드', w: [24, 22, 12, 16, 8, 18] },
+  { n: '10골드', w: [28, 16, 14, 12, 12, 18] },
+  { n: '전부', min: 15, w: [30, 12, 16, 8, 16, 18] }];
+const betAmt = i => i === 2 ? G.gold : i ? 10 : 5;
+const betOk = i => i === 2 ? G.gold >= BET_TIERS[2].min : G.gold >= betAmt(i);
+// 칸 i의 시작 각도(현재 그려지는 비율 M.w 기준)
+function roulSegs(M) { const tot = M.w.reduce((a, b) => a + b, 0); let a = 0; return M.w.map(w => { const s = { a, d: w / tot * Math.PI * 2 }; a += s.d; return s; }); }
 function pickW(L) { let tot = 0; for (const o of L) tot += o.w; let x = Math.random() * tot; for (const o of L) { x -= o.w; if (x <= 0) return o; } return L[L.length - 1]; }
 function enterMystery() {
   const x = Math.random(), k = x < .4 ? 'roulette' : x < .7 ? 'mimic' : 'fortune';
   G.myst = { k, stage: k === 'roulette' ? 'bet' : k === 'mimic' ? 'chest' : 'pick', t: 0 }; G.phase = 'myst';
   if (k === 'fortune') { const L = FORTUNE.map(f => ({ ...f, w: f.good ? 2 : 1.2 })), out = []; while (out.length < 3) { const f = pickW(L.filter(o => !out.includes(o))); out.push(f); } G.myst.cards = out; }
-  if (k === 'roulette') G.myst.ang = Math.random() * 7;
+  if (k === 'roulette') { G.myst.ang = Math.random() * 7; G.myst.tier = betOk(2) ? 2 : betOk(1) ? 1 : 0; G.myst.w = BET_TIERS[G.myst.tier].w.slice(); }
 }
-function rouletteBet(all) { const M = G.myst; if (M.stage !== 'bet') return; const bet = all ? G.gold : 5; if (bet <= 0 || G.gold < bet) return toast('골드가 모자라요', '#ffb3a8');
-  G.gold -= bet; M.bet = bet; M.res = pickW(ROUL); const idx = ROUL.indexOf(M.res), seg = Math.PI * 2 / ROUL.length, cur = M.ang % (Math.PI * 2);
-  // 바늘(위쪽)에 결과 칸 가운데가 오도록: 칸 i의 가운데 각도 = ang + (i + .5) * seg  →  -π/2
-  let target = -Math.PI / 2 - (idx + .5) * seg + (Math.random() - .5) * seg * .6; while (target < cur) target += Math.PI * 2; target += Math.PI * 2 * 5;
+function rouletteTier(i) { const M = G.myst; if (M.stage !== 'bet') return; if (!betOk(i)) return toast(i === 2 ? `전부 걸기는 ${BET_TIERS[2].min}골드부터예요` : '골드가 모자라요', '#ffb3a8'); M.tier = i; }
+// 예전 호출 호환: true = 전부, false = 5골드, 숫자 = 단계
+function rouletteBet(t) { const M = G.myst; if (M.stage !== 'bet') return; const i = t === true ? 2 : t === false ? 0 : t == null ? M.tier : t;
+  if (!betOk(i)) return toast('골드가 모자라요', '#ffb3a8'); M.tier = i; const bet = betAmt(i);
+  G.gold -= bet; M.bet = bet; M.w = BET_TIERS[i].w.slice(); M.res = pickW(ROUL.map((o, k) => ({ ...o, w: M.w[k] }))); const idx = ROUL.findIndex(o => o.n === M.res.n), sg = roulSegs(M)[idx], cur = M.ang % (Math.PI * 2);
+  M.res = ROUL[idx];
+  // 바늘(위쪽)에 결과 칸 안쪽이 오도록
+  let target = -Math.PI / 2 - (sg.a + sg.d / 2) + (Math.random() - .5) * sg.d * .6; while (target < cur) target += Math.PI * 2; target += Math.PI * 2 * 5;
   M.a0 = M.ang; M.a1 = target; M.t = 0; M.stage = 'spin'; M.T = 2.8; }
 function rouletteDone() { const M = G.myst, r = M.res.n; M.stage = 'result'; M.t = 0; G.shake = .25;
   if (r === '2배') { G.gold += M.bet * 2; M.msg = `${M.bet * 2}골드를 받았어요!`; burst(195, 330, '#ffd34a', 40, { star: 1 }); }
@@ -841,6 +854,7 @@ function fortunePick(i) { const M = G.myst; if (M.stage !== 'pick') return; M.se
 function mystLeave() { G.myst = null; leaveRoom(); }
 function updateMyst(dt) { const M = G.myst; if (!M) return; M.t += dt;
   if (M.stage === 'result' && M.pack !== undefined && M.t > 1) { const k = M.pack; M.pack = undefined; openPack(k); }
+  if (M.k === 'roulette' && M.stage === 'bet') { const T = BET_TIERS[M.tier].w; M.w = M.w.map((w, k) => w + (T[k] - w) * Math.min(1, dt * 8)); }
   if (M.stage === 'spin') { M.ang = M.a0 + (M.a1 - M.a0) * ease(Math.min(1, M.t / M.T)) ; if (M.t >= M.T) rouletteDone(); }
   if (M.stage === 'opening' && M.t > 1) { if (M.real) { M.stage = 'treasure'; M.t = 0; openPack(1); } else { M.stage = 'mimic'; M.t = 0; G.shake = .5; G.flash = { col: '#ff3b3b', t: .25, T: .25 }; } }
   if (M.stage === 'reveal' && M.t > 1.3 && !M.applied) { M.applied = true; const f = M.cards[M.sel]; G.fmods = (G.fmods || []).concat(f.id); } }
@@ -886,17 +900,23 @@ function drawMyst() {
   const M = G.myst; if (!M) return;
   if (M.k === 'roulette') {
     panel(130, 500, '행운의 룰렛', M.stage === 'bet' ? '골드를 걸고 돌려 보세요' : M.stage === 'spin' ? '두근두근…' : M.msg, '#ffd34a');
-    const cx = 195, cy = 330, R = 112, seg = Math.PI * 2 / ROUL.length;
+    const cx = 195, cy = 318, R = 108, segs = roulSegs(M);
     glow('light_03', cx, cy, 300, M.stage === 'spin' ? rb() : '#ffd34a', .35, G.t * .5);
-    ROUL.forEach((s, i) => { const a0 = M.ang + i * seg; ctx.fillStyle = s.col; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a0, a0 + seg); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#120d22'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a0 + seg / 2); text(s.n, R * .62, 0, 12, s.col === '#3e3260' ? '#cfc6ff' : '#1b1530', 'center', 700); ctx.restore(); });
+    ROUL.forEach((s, i) => { const a0 = M.ang + segs[i].a, seg = segs[i].d; ctx.fillStyle = s.col; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a0, a0 + seg); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#120d22'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a0 + seg / 2); text(s.n, R * .62, 0, seg < .55 ? 10 : 12, s.col === '#3e3260' ? '#cfc6ff' : '#1b1530', 'center', 700); ctx.restore(); });
     ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(cx, cy, R + 3, 0, 7); ctx.stroke();
     for (let i = 0; i < 18; i++) { const a = i / 18 * 7 + G.t * (M.stage === 'spin' ? 4 : .5), on = (Math.floor(G.t * 6) + i) % 2; ctx.fillStyle = on ? '#fff6c9' : '#b77b00'; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), 3.5, 0, 7); ctx.fill(); }
     ctx.fillStyle = '#241a3e'; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 3; ctx.stroke(); iconStar(cx, cy, 1.6);
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#120d22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy - R + 14); ctx.lineTo(cx - 12, cy - R - 16); ctx.lineTo(cx + 12, cy - R - 16); ctx.closePath(); ctx.fill(); ctx.stroke();
     if (M.stage === 'result') { glow('flash', cx, cy - R, 160, M.res.col === '#3e3260' ? '#8f86b3' : M.res.col, .9, G.t); text(M.res.n, cx, cy + R + 32, 22, M.res.col === '#3e3260' ? '#cfc6ff' : M.res.col, 'center', 700, '#120d22'); }
-    if (M.stage === 'bet') { const b1 = BTN.bet5, b2 = BTN.betAll; for (const [b, s2, can] of [[b1, '5골드 걸기', G.gold >= 5], [b2, `전부 걸기 (${G.gold})`, G.gold > 0]]) { pbtn(b.x, b.y, b.w, b.h, can ? '#e5a30c' : '#3e3656'); text(s2, b.x + b.w / 2, b.y + b.h / 2, 14, can ? '#1b1530' : '#8f86b3', 'center', 700); }
-      text('2배 · 3배 · 카드 · 꽝 · 저주', VW / 2, 474, 11, '#a99fd6', 'center', 400); }
+    if (M.stage === 'bet') {
+      // 확률 한 줄: 좋은 칸 합계
+      const tot = M.w.reduce((a, b) => a + b, 0), good = Math.round((M.w[0] + M.w[4]) / tot * 100), bad = Math.round((M.w[1] + M.w[3]) / tot * 100);
+      text(`2·3배 ${good}%  ·  꽝·저주 ${bad}%`, VW / 2, 446, 12, '#e9e2ff', 'center', 700);
+      BTN.tier.forEach((b, i) => { const can = betOk(i), sel = M.tier === i; pbtn(b.x, b.y, b.w, b.h, sel ? '#e5a30c' : can ? '#6b5a99' : '#3e3656');
+        text(i === 2 ? `전부 (${G.gold})` : BET_TIERS[i].n, b.x + b.w / 2, b.y + b.h / 2 - 1, 13, sel ? '#1b1530' : can ? '#fff' : '#8f86b3', 'center', 700);
+        if (i === 2 && !can) text(`${BET_TIERS[2].min}골드부터`, b.x + b.w / 2, b.y + b.h + 9, 9, '#8f86b3', 'center', 400); });
+      const sp = BTN.spin, can = betOk(M.tier); pbtn(sp.x, sp.y, sp.w, sp.h, can ? '#e5a30c' : '#3e3656'); text(can ? `${betAmt(M.tier)}골드 걸고 돌리기` : '골드가 모자라요', sp.x + sp.w / 2, sp.y + sp.h / 2, 15, can ? '#1b1530' : '#8f86b3', 'center', 700); }
     if (M.stage === 'bet' || M.stage === 'result') { const l = BTN.leave; pbtn(l.x, l.y + 30, l.w, l.h, '#3e3656'); text(M.stage === 'bet' ? '그냥 지나가기' : '계속', l.x + l.w / 2, l.y + 30 + l.h / 2, 15, '#fff', 'center', 700); }
   } else if (M.k === 'mimic') {
     const opening = M.stage === 'opening', mim = M.stage === 'mimic';
@@ -924,7 +944,7 @@ function drawMyst() {
   }
 }
 function mystDown(x, y) { const M = G.myst;
-  if (M.k === 'roulette') { if (M.stage === 'bet') { if (hitR(BTN.bet5, x, y)) return rouletteBet(false); if (hitR(BTN.betAll, x, y)) return rouletteBet(true); }
+  if (M.k === 'roulette') { if (M.stage === 'bet') { for (let i = 0; i < 3; i++) if (hitR(BTN.tier[i], x, y)) return rouletteTier(i); if (hitR(BTN.spin, x, y)) return rouletteBet(); }
     if ((M.stage === 'bet' || M.stage === 'result') && hitR({ ...BTN.leave, y: BTN.leave.y + 30 }, x, y)) return mystLeave(); return; }
   if (M.k === 'mimic') { if (M.stage === 'chest') { if (hitR(BTN.bet5, x, y)) return mimicOpen(); if (hitR(BTN.betAll, x, y)) return mystLeave(); }
     if (M.stage === 'mimic' && hitR(BTN.leave, x, y)) return mimicFight(); if (M.stage === 'treasure' && hitR(BTN.leave, x, y)) return mystLeave(); return; }
@@ -958,7 +978,7 @@ function czSlot(x, y, w, h, sel) { return nine(czTint(sel ? 'slot-sel' : 'slot',
 // ───────── 입력 ─────────
 const BTN = { packs: [0, 1, 2].map(i => ({ x: 12 + i * 124, y: 564, w: 118, h: 74 })), fight: { x: 12, y: 648, w: 240, h: 46 }, sell: { x: 260, y: 648, w: 118, h: 46 }, speed: { x: 300, y: 12, w: 78, h: 30 },
   upg: [0, 1, 2, 3].map(i => ({ x: 16 + (i % 2) * 183, y: 328 + Math.floor(i / 2) * 84, w: 175, h: 76 })), start: { x: 40, y: 556, w: 310, h: 58 }, mode: ['normal', 'hard', 'endless'].map((m, i) => ({ m, x: 16 + i * 121, y: 498, w: 115, h: 48 })),
-  shop: [0, 1, 2, 3].map(i => ({ x: 38, y: 222 + i * 74, w: 314, h: 64 })), leave: { x: 95, y: 534, w: 200, h: 48 }, bet5: { x: 40, y: 490, w: 150, h: 48 }, betAll: { x: 200, y: 490, w: 150, h: 48 },
+  shop: [0, 1, 2, 3].map(i => ({ x: 38, y: 222 + i * 74, w: 314, h: 64 })), leave: { x: 95, y: 534, w: 200, h: 48 }, bet5: { x: 40, y: 490, w: 150, h: 48 }, betAll: { x: 200, y: 490, w: 150, h: 48 }, tier: [0, 1, 2].map(i => ({ x: 40 + i * 106, y: 462, w: 98, h: 40 })), spin: { x: 70, y: 514, w: 250, h: 44 },
   rest: { x: 38, y: 262, w: 152, h: 166 }, train: { x: 200, y: 262, w: 152, h: 166 }, cancel: { x: 12, y: 648, w: 366, h: 46 }, legend: { x: 300, y: 64, w: 82, h: 26 }, cfYes: { x: 205, y: 440, w: 140, h: 48 }, cfNo: { x: 45, y: 440, w: 140, h: 48 } };
 const hitR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 const toLocal = e => ({ x: e.clientX / SC - OX, y: e.clientY / SC });
@@ -1279,7 +1299,7 @@ function frame(now) {
   drawOpen(); drawDiscard(); drawConfirm(); if (TOAST && G.discard && !G.open) text(TOAST.s, VW / 2, 640, 15, TOAST.col, 'center', 900, '#1b1530'); drawOver(); requestAnimationFrame(frame);
 }
 newGame(); if (q.has('run')) startRun(); requestAnimationFrame(frame);
-if (q.has('test')) window.__dr = { MODES, FLOORS, BAL, makeMap, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, rouletteBet, mimicOpen, mimicFight, fortunePick, mystLeave, pickReward, takeReward, updateMyst, UNITS, BASE, saveMeta };
+if (q.has('test')) window.__dr = { MODES, FLOORS, BAL, makeMap, get G() { return G; }, get META() { return META; }, update, startRun, reachable, enterNode, buyPack, summonAll, startBattle, mergeAll, dropUnit, stats, onBoard, cap, afterResult, rest, train, heal, leaveRoom, openDown, newGame, autoDiscard, discardConfirm, discardDown, rouletteBet, rouletteTier, BET_TIERS, mimicOpen, mimicFight, fortunePick, mystLeave, pickReward, takeReward, updateMyst, UNITS, BASE, saveMeta };
 
 function drawBanner() {
   const b = G.banner; if (!b || G.open) return; const t = b.t, T = b.T, inK = ease(t / .25), outK = t > T - .3 ? ease((t - (T - .3)) / .3) : 0, y = 100;
