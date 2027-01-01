@@ -51,6 +51,10 @@ let FR = {}; fetch('/games/toast-tycoon/a/toast.json').then(r => r.json()).then(
 // 손님 부품 (사용자 제공 캐릭터 부품 시트)
 const PP = new Image(); PP.src = '/games/toast-tycoon/a/people.webp';
 let PF = {};
+// 도마 위에 올린 버터(녹는 버터)·뿌린 소스 — Wan으로 만든 그림
+const MELT = new Image(); MELT.src = '/games/toast-tycoon/a/melt.webp';
+const SAUCE = new Image(); SAUCE.src = '/games/toast-tycoon/a/sauce.webp';
+function img(im, cx, cy, w, sy = 1, rot = 0) { if (!ok(im)) return false; const h = w * im.naturalHeight / im.naturalWidth * sy; ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore(); return true; }
 const ok = im => im.complete && im.naturalWidth;
 // 가운데-아래 기준, 폭 w (높이는 비율대로)
 function spr(n, cx, by, w, filter, alpha = 1) {
@@ -367,6 +371,7 @@ function text(t, x, y, size, col, align = 'center', weight = 800, outline) {
   ctx.fillStyle = col; ctx.fillText(t, x, y);
 }
 function drizzle(cx, y, w) {
+  if (img(SAUCE, cx, y, w * .95, .78, -.06)) return;
   ctx.strokeStyle = '#c8321e'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
   for (let i = 0; i <= 8; i++) { const xx = cx - w / 2 + w * i / 8, yy = y + (i % 2 ? -7 : 5); i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
   ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -376,7 +381,9 @@ const PILE_W = { butter: .55, ham: .78, cheese: .72, bacon: .82, egg: .8, lettuc
 function pile(cx, by, w, fill, sauce) {
   const bh = spr('bread', cx, by, w);
   let y = by - bh * .28;
-  fill.forEach((k, i) => { const ww = w * (PILE_W[k] || .7); spr(k, cx + (i % 2 ? 6 : -6), y, ww); y -= 11; });
+  fill.forEach((k, i) => { const ww = w * (PILE_W[k] || .7), x = cx + (i % 2 ? 6 : -6);
+    if (k === 'butter' && img(MELT, x, y - ww * .3, ww * 1.05, .92)) { y -= 11; return; } // 접시 없이 녹아내리는 버터
+    spr(k, x, y, ww); y -= 11; });
   if (sauce) drizzle(cx, y - bh * .12, w * .6);
 }
 
