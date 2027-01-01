@@ -1,0 +1,69 @@
+{
+  "at": "2027-01-01T03:17:53.382Z",
+  "secretFound": [
+    "DASHSCOPE_API_KEY"
+  ],
+  "keyPresent": true,
+  "results": [
+    {
+      "prompt": "Redraw only the butter in the same cute semi-realistic game food illustration st",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/toast-butter-1.png",
+      "bytes": 1054325,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "40105d4c-4183-9828-b480-799a61b1e8f4"
+    },
+    {
+      "prompt": "Redraw only the butter in the same cute semi-realistic game food illustration st",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/toast-butter-2.png",
+      "bytes": 1052007,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1024*1024"
+      },
+      "request_id": "9631dcc6-3f94-9794-9f4a-cd676180b957"
+    },
+    {
+      "prompt": "Cute semi-realistic mobile game food illustration: a thick glossy red tomato ket",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/toast-sauce-1.png",
+      "bytes": 1271401,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*720"
+      },
+      "request_id": "7f169478-2337-9a9a-a33b-085c49768b89"
+    },
+    {
+      "prompt": "Cute semi-realistic mobile game food illustration: glossy red ketchup squeezed i",
+      "ok": true,
+      "host": "https://dashscope-intl.aliyuncs.com",
+      "out": "tools/wan/out/toast-sauce-2.png",
+      "bytes": 1230936,
+      "usage": {
+        "image_count": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "size": "1280*720"
+      },
+      "request_id": "8a694b09-f3ed-988a-b4aa-6d29ab2ab72c"
+    }
+  ]
+}
