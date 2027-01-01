@@ -1,0 +1,13 @@
+{
+  "negative": "plate, dish, tray, bowl, knife, bread, toast, table, text, watermark, shadow box, frame",
+  "items": [
+    { "imageFile": "tools/wan/ref/toast-butter.png", "size": "1024*1024", "out": "tools/wan/out/toast-butter-1.png",
+      "prompt": "Redraw only the butter in the same cute semi-realistic game food illustration style: a single pat of butter that is softly melting, the cube slightly slumped with rounded edges, a glossy translucent melted butter puddle spreading out around its base, viewed from slightly above. Remove the metal dish completely. Isolated on a pure flat white background, nothing else." },
+    { "imageFile": "tools/wan/ref/toast-butter.png", "size": "1024*1024", "out": "tools/wan/out/toast-butter-2.png",
+      "prompt": "Redraw only the butter in the same cute semi-realistic game food illustration style: a small square slice of butter melting on a hot surface, glossy golden melted butter pooling and flowing outward in a soft irregular puddle, warm highlights, viewed from above at a slight angle. No dish, no plate. Isolated on a pure flat white background, nothing else." },
+    { "size": "1280*720", "out": "tools/wan/out/toast-sauce-1.png",
+      "prompt": "Cute semi-realistic mobile game food illustration: a thick glossy red tomato ketchup drizzle in a loose wavy zigzag line, seen from directly above, smooth rounded sauce stream with bright white shiny highlights and slightly darker edges, a few small blobs where the line turns. Isolated on a pure flat white background, nothing else." },
+    { "size": "1280*720", "out": "tools/wan/out/toast-sauce-2.png",
+      "prompt": "Cute semi-realistic mobile game food illustration: glossy red ketchup squeezed in three overlapping loose wavy lines, top-down view, thick rounded sauce with shiny specular highlights, natural uneven thickness. Isolated on a pure flat white background, nothing else." }
+  ]
+}
